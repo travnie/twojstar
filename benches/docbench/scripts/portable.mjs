@@ -276,6 +276,7 @@ const assets = {
 };
 
 const portablePdfScripts = [
+  `<script>${safeScript(pdfLib)}</script>`,
   `<script>globalThis.__docbenchPdfAssets=${JSON.stringify(assets)}</script>`,
   `<script type="module">${safeScript(pdfAppPortable)}</script>`,
 ].join("\n");
@@ -321,10 +322,6 @@ const portable = html
   .replace(
     '<script src="/vendor/jsonrepair.min.js"></script>',
     `<script>${safeScript(jsonrepair)}</script>`,
-  )
-  .replace(
-    '<script src="/vendor/pdf-lib.min.js"></script>',
-    `<script>${safeScript(pdfLib)}</script>`,
   )
   .replace(
     '<script src="/vendor/fflate.min.js"></script>',

@@ -119,6 +119,23 @@ async function ensurePdfJs() {
   return state.pdfjs;
 }
 
+async function ensurePdfLib() {
+  if (globalThis.PDFLib?.PDFDocument) return;
+  // PDF opens are serialized by openFiles. A failed request can be retried.
+  const script = document.createElement("script");
+  script.src = "/vendor/pdf-lib.min.js";
+  try {
+    await new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Could not load the PDF editing engine. Try again."));
+      document.head.append(script);
+    });
+    if (!globalThis.PDFLib?.PDFDocument) throw new Error("PDF editing engine is unavailable.");
+  } finally {
+    script.remove();
+  }
+}
+
 async function ensureQpdf() {
   if (state.qpdfRunner) return state.qpdfRunner;
   state.qpdfModule = state.qpdfModule || await import(
@@ -158,9 +175,15 @@ async function makeSource(file) {
   const signature = new TextDecoder("ascii").decode(bytes.slice(0, 5));
   if (signature !== "%PDF-") throw new Error(`${file.name}: not a PDF file.`);
 
+  await Promise.all([ensurePdfJs(), ensurePdfLib()]);
   const pdf = await openPdfDocument(bytes);
-  const outline = await readPdfOutline(pdf);
-  const attachments = await readPdfAttachments(bytes);
+  let outline, attachments;
+  try {
+    [outline, attachments] = await Promise.all([readPdfOutline(pdf), readPdfAttachments(bytes)]);
+  } catch (error) {
+    await Promise.allSettled([closePdfDocument(pdf)]);
+    throw error;
+  }
   let metadata;
   try {
     metadata = await readPdfMetadata(bytes);
