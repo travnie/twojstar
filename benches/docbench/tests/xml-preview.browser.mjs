@@ -435,6 +435,22 @@ frame.addEventListener("load", async () => {
     filesPreview.querySelector('button[aria-label="Preview entry: stest2.txt"]').click();
     await until(() => filesPreview.querySelector('.files-zip-entry-preview [role="status"]')?.textContent === "Entry decoded locally");
 
+    doc.getElementById("files-clear").click();
+    win.DocBenchFiles.importFile(new win.File(["one"], "one.txt", { type: "text/plain" }));
+    win.DocBenchFiles.importFile(new win.File(["two"], "two.txt", { type: "text/plain" }));
+    const firstFile = doc.querySelector("#files-list .files-item");
+    firstFile.focus();
+    firstFile.click();
+    if (doc.activeElement !== firstFile || firstFile.getAttribute("aria-current") !== "true") {
+      throw Error("Clicking an inactive file replaced its preview button");
+    }
+    firstFile.click();
+    firstFile.dispatchEvent(new win.MouseEvent("dblclick", { bubbles: true }));
+    const fileDialog = doc.getElementById("files-preview-dialog");
+    await until(() => fileDialog.open && fileDialog.textContent.includes("one.txt"));
+    fileDialog.close();
+    await until(() => doc.activeElement === firstFile);
+
     delete document.documentElement.dataset.stage;
     document.documentElement.dataset.result = "passed";
   } catch (error) {
