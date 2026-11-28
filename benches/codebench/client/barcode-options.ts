@@ -23,7 +23,9 @@
     [15, [43, 59, 77, 99, 139]],
     [17, [43, 59, 77, 99, 139]],
   ].flatMap(([height, widths]) => widths.map((width) => [`R${height}x${width}`, `${height} × ${width}`]));
-  const state = {};
+  const state = new Map(Object.entries(defaults).map(([format, options]) => [
+    format, new Map(Object.entries(options)),
+  ]));
   const matrixFixed = new Set([
     "datamatrix", "datamatrixrectangular", "datamatrixrectangularextension",
     "gs1datamatrix", "gs1dldatamatrix",
@@ -46,11 +48,6 @@
   textToggle.closest("label")?.insertAdjacentElement("afterend", panel);
   const fields = $("#bAdvancedFields");
   const note = $("#bAdvancedNote");
-
-  function valuesFor(format) {
-    if (!state[format] && defaults[format]) state[format] = { ...defaults[format] };
-    return state[format] || {};
-  }
 
   function renderBarcode() {
     queueMicrotask(() => {
@@ -98,50 +95,52 @@
       return;
     }
 
-    if (!defaults[format]) {
+    const values = state.get(format);
+    if (!values) {
       panel.hidden = true;
       return;
     }
 
     panel.hidden = false;
-    const values = valuesFor(format);
     if (format === "qrcode") {
       fields.append(
-        makeSelect("ec", "Error correction", [["L", "L — 7%"], ["M", "M — 15%"], ["Q", "Q — 25%"], ["H", "H — 30%"]], values.ec),
-        makeNumber("version", "Version · blank = auto", values.version, 1, 40),
+        makeSelect("ec", "Error correction", [["L", "L — 7%"], ["M", "M — 15%"], ["Q", "Q — 25%"], ["H", "H — 30%"]], values.get("ec")),
+        makeNumber("version", "Version · blank = auto", values.get("version"), 1, 40),
       );
       note.textContent = "Plain QR only. The styled QR tab has its own visual controls.";
     } else if (format === "microqrcode") {
       fields.append(
-        makeSelect("ec", "Error correction", [["L", "L"], ["M", "M"], ["Q", "Q"]], values.ec),
-        makeSelect("version", "Version", [["", "Auto"], ["M1", "M1"], ["M2", "M2"], ["M3", "M3"], ["M4", "M4"]], values.version),
+        makeSelect("ec", "Error correction", [["L", "L"], ["M", "M"], ["Q", "Q"]], values.get("ec")),
+        makeSelect("version", "Version", [["", "Auto"], ["M1", "M1"], ["M2", "M2"], ["M3", "M3"], ["M4", "M4"]], values.get("version")),
       );
       note.textContent = "Micro QR capacity and available EC levels depend on the chosen version; invalid combinations are reported by the encoder.";
     } else if (format === "rectangularmicroqrcode") {
       fields.append(
-        makeSelect("ec", "Error correction", [["M", "M"], ["H", "H"]], values.ec),
-        makeSelect("version", "Symbol size (modules)", rmqrSizes, values.version),
+        makeSelect("ec", "Error correction", [["M", "M"], ["H", "H"]], values.get("ec")),
+        makeSelect("version", "Symbol size (modules)", rmqrSizes, values.get("version")),
       );
       note.textContent = "Choose a larger rMQR symbol if the data exceeds the selected size.";
     } else if (format === "azteccode" || format === "azteccodecompact") {
       const maxLayers = format === "azteccodecompact" ? 4 : 32;
       fields.append(
-        makeNumber("ec", "Error correction %", values.ec, 5, 95),
-        makeNumber("layers", "Layers · blank = auto", values.layers, 1, maxLayers),
+        makeNumber("ec", "Error correction %", values.get("ec"), 5, 95),
+        makeNumber("layers", "Layers · blank = auto", values.get("layers"), 1, maxLayers),
       );
       note.textContent = format === "azteccodecompact" ? "Compact Aztec has 1–4 layers." : "Full Aztec has up to 32 layers.";
     } else if (format === "pdf417" || format === "pdf417compact") {
       fields.append(
-        makeSelect("ec", "Error correction", [["", "Auto"], ...Array.from({ length: 9 }, (_, index) => [String(index), `Level ${index}`])], values.ec),
-        makeNumber("columns", "Columns · blank = auto", values.columns, 1, 30),
-        makeNumber("rows", "Rows · blank = auto", values.rows, 3, 90),
+        makeSelect("ec", "Error correction", [["", "Auto"], ...Array.from({ length: 9 }, (_, index) => [String(index), `Level ${index}`])], values.get("ec")),
+        makeNumber("columns", "Columns · blank = auto", values.get("columns"), 1, 30),
+        makeNumber("rows", "Rows · blank = auto", values.get("rows"), 3, 90),
       );
       note.textContent = "PDF417 supports EC levels 0–8, 1–30 columns and 3–90 rows. Leave dimensions blank for automatic layout.";
     }
 
     fields.querySelectorAll("input,select").forEach((control) => {
       const update = () => {
-        values[control.dataset.advancedKey] = control.value;
+        const key = control.dataset.advancedKey;
+        if (!values.has(key)) return;
+        values.set(key, control.value);
         renderBarcode();
       };
       control.addEventListener("input", update);
@@ -152,31 +151,31 @@
   function advancedOptions(options) {
     const next = { ...options };
     const format = options?.bcid;
-    const values = valuesFor(format);
+    const { ec, version, layers, columns, rows } = Object.fromEntries(state.get(format) || []);
     if (format === "codabar") {
       next.bcid = "rationalizedCodabar";
     } else if (format === "qrcode") {
-      next.eclevel = values.ec;
+      next.eclevel = ec;
       next.fixedeclevel = true;
-      if (values.version) next.version = values.version;
+      if (version) next.version = version;
     } else if (format === "microqrcode") {
-      next.eclevel = values.ec;
+      next.eclevel = ec;
       next.fixedeclevel = true;
-      if (values.version) next.version = values.version;
+      if (version) next.version = version;
     } else if (format === "rectangularmicroqrcode") {
-      next.eclevel = values.ec;
+      next.eclevel = ec;
       next.fixedeclevel = true;
-      next.version = values.version;
+      next.version = version;
     } else if (format === "azteccode" || format === "azteccodecompact") {
-      next.eclevel = Number(values.ec || 23);
-      if (values.layers) next.layers = Number(values.layers);
+      next.eclevel = Number(ec || 23);
+      if (layers) next.layers = Number(layers);
     } else if (format === "pdf417" || format === "pdf417compact") {
-      if (values.ec !== "") {
-        next.eclevel = Number(values.ec);
+      if (ec !== "") {
+        next.eclevel = Number(ec);
         next.fixedeclevel = true;
       }
-      if (values.columns) next.columns = Number(values.columns);
-      if (values.rows) next.rows = Number(values.rows);
+      if (columns) next.columns = Number(columns);
+      if (rows) next.rows = Number(rows);
     }
     return next;
   }
