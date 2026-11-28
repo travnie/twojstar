@@ -83,6 +83,21 @@ test("sha256File honors abort signals", async () => {
   await assert.rejects(sha256File(null), TypeError);
 });
 
+test("sha256File digests single-chunk files and honors cancellation at completion", async () => {
+  const data = randomBytes(400_000);
+  const blob = new Blob([data]);
+  const progress = [];
+  assert.equal(await sha256File(blob, {
+    onProgress: (done, size) => progress.push([done, size]),
+  }), reference(data));
+  assert.deepEqual(progress, [[data.length, data.length]]);
+  const controller = new AbortController();
+  await assert.rejects(sha256File(blob, {
+    signal: controller.signal,
+    onProgress: () => controller.abort(),
+  }), { name: "AbortError" });
+});
+
 const entry = (id, name, path, content, size = content.length) => ({
   id, name, path, size,
   file: new Blob([content]),
