@@ -179,18 +179,34 @@ test("invalid duplicate entry sizes fail instead of hiding files", async () => {
   }
 });
 
-test("large read yields within a chunk and preserves digest", async () => {
+test("incremental hashing can be cancelled while yielding to the scheduler", async (t) => {
   const data = randomBytes(1024 * 1024);
   const controller = new AbortController();
-  let readStarted;
-  const reading = new Promise((resolve) => { readStarted = resolve; });
-  const file = {
-    size: data.length,
-    slice: () => ({ arrayBuffer: async () => { readStarted(); return Uint8Array.from(data).buffer; } }),
-  };
-  const pending = sha256File(file, { signal: controller.signal });
-  await reading;
+  const enteredYield = Promise.withResolvers();
+  const resumeHashing = Promise.withResolvers();
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "scheduler");
+  Object.defineProperty(globalThis, "scheduler", {
+    configurable: true,
+    value: {
+      yield() {
+        enteredYield.resolve();
+        return resumeHashing.promise;
+      },
+    },
+  });
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, "scheduler", descriptor);
+    else delete globalThis.scheduler;
+  });
+  const options = { chunkBytes: 512 * 1024 };
+  const progress = [];
+  const pending = sha256File(new Blob([data]), {
+    ...options, signal: controller.signal, onProgress: (read) => progress.push(read),
+  });
+  await enteredYield.promise;
   controller.abort();
+  resumeHashing.resolve();
   await assert.rejects(pending, { name: "AbortError" });
-  assert.equal(await sha256File(new Blob([data])), reference(data));
+  assert.deepEqual(progress, []);
+  assert.equal(await sha256File(new Blob([data]), options), reference(data));
 });
