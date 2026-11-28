@@ -98,6 +98,8 @@ let dupController = null;
 let dupReport = null;
 let dupScanIds = "";
 let dupScanActiveId = null;
+let lastDupResult = null;
+let lastDupScanActiveId = null;
 let hashJob = null;
 const hashCache = new Map();
 
@@ -322,17 +324,24 @@ function renderDuplicateReport(result, focus = true) {
 async function runDuplicateScan() {
   const items = store.visible().map((entry) => store.get(entry.id)).filter(Boolean);
   if (items.length < 2) return;
+  if (zipController || zipJobs.size > 0 || archiveViews.size > 0) {
+    setStatus("Finish or cancel the open archive view before scanning.", true);
+    return;
+  }
   hashJob?.controller.abort();
   const controller = new AbortController();
   dupController = controller;
   dupScanIds = items.map((item) => item.id).join("\n");
   dupScanActiveId = store.activeId();
   dupReport = null;
+  lastDupResult = null;
+  lastDupScanActiveId = null;
   ++selectionRevision;
   releasePreview();
   emptyPreview("Scanning for exact duplicates…");
   renderList();
   setStatus(`Hashing ${items.length} files for exact duplicates…`);
+  let outcome = null;
   try {
     const result = await findDuplicateGroups(items, {
       signal: controller.signal,
@@ -340,19 +349,24 @@ async function runDuplicateScan() {
     });
     if (dupController !== controller) return;
     const files = result.groups.reduce((sum, group) => sum + group.members.length, 0);
+    lastDupResult = result;
+    lastDupScanActiveId = dupScanActiveId;
     if (store.activeId() === dupScanActiveId) renderDuplicateReport(result);
     setStatus(result.groups.length
       ? `${result.groups.length} duplicate groups · ${files} files`
       : `No exact duplicates among ${result.scanned} files`);
   } catch (error) {
     if (dupController !== controller) return;
-    if (error?.name === "AbortError") setStatus("Duplicate scan canceled.");
-    else setStatus(error?.message || "Duplicate scan failed.", true);
+    if (error?.name === "AbortError") outcome = { message: "Duplicate scan canceled." };
+    else outcome = { message: error?.message || "Duplicate scan failed.", failed: true };
   } finally {
     if (dupController === controller) {
       dupController = null;
       renderList();
-      if (!dupReport && store.activeId() === dupScanActiveId) showActive();
+      if (!dupReport && !filesPanel.hidden && store.activeId() === dupScanActiveId) {
+        const restore = showActive();
+        if (outcome) restore.then(() => setStatus(outcome.message, Boolean(outcome.failed)));
+      }
     }
   }
 }
@@ -407,8 +421,13 @@ function renderList() {
         range: event.shiftKey,
         visibleIds: ids,
       });
-      if (dupReport && store.activeId() === entry.id
-        && !event.ctrlKey && !event.metaKey && !event.shiftKey) showActive();
+      if (store.activeId() === entry.id
+        && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (dupReport) showActive();
+        else if (lastDupResult && entry.id === lastDupScanActiveId) {
+          renderDuplicateReport(filterDupReport(lastDupResult));
+        }
+      }
     });
     button.addEventListener("dblclick", () => openDialog());
     row.append(checkbox, button);
@@ -429,7 +448,8 @@ function renderList() {
   selectVisible.disabled = !ids.length;
   packZipButton.disabled = selectedCount === 0 || Boolean(zipController);
   compressionSelect.disabled = Boolean(zipController);
-  duplicatesButton.disabled = dupController ? false : store.count() < 2;
+  duplicatesButton.disabled = dupController ? false
+    : store.count() < 2 || Boolean(zipController) || zipJobs.size > 0 || archiveViews.size > 0;
   duplicatesButton.textContent = dupController ? "Cancel scan" : "Find duplicates";
   hashButton.disabled = !store.activeId() || Boolean(hashJob) || Boolean(dupController);
 
