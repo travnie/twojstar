@@ -276,7 +276,7 @@ const assets = {
 };
 
 const portablePdfScripts = [
-  `<script>${safeScript(pdfLib)}</script>`,
+  `<script id="docbench-pdf-lib" type="text/plain">${safeScript(pdfLib)}</script>`,
   `<script>globalThis.__docbenchPdfAssets=${JSON.stringify(assets)}</script>`,
   `<script type="module">${safeScript(pdfAppPortable)}</script>`,
 ].join("\n");

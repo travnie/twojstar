@@ -72,6 +72,10 @@ jobs:
         working-directory: benches/docbench
         run: node tests/archive-worker.browser.mjs
 
+      - name: Test hosted and portable PDF loading in Chrome
+        working-directory: benches/docbench
+        run: node tests/pdf-loading.browser.mjs
+
       - name: Fail on stale generated files
         # Builds regenerate synced/emitted files; any tracked diff means a committed copy is stale.
         run: |

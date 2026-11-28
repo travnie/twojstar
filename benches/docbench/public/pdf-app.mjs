@@ -121,18 +121,28 @@ async function ensurePdfJs() {
 
 async function ensurePdfLib() {
   if (globalThis.PDFLib?.PDFDocument) return;
-  // PDF opens are serialized by openFiles. A failed request can be retried.
   const script = document.createElement("script");
-  script.src = "/vendor/pdf-lib.min.js";
+  const embedded = $("#docbench-pdf-lib");
+  script.textContent = embedded?.textContent ?? await fetchPdfLib();
+  document.head.append(script);
+  script.remove();
+  if (!globalThis.PDFLib?.PDFDocument) throw new Error("PDF editing engine is unavailable.");
+}
+
+async function fetchPdfLib() {
+  // Bound the whole download so a stalled request releases the PDF open queue.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    await new Promise((resolve, reject) => {
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("Could not load the PDF editing engine. Try again."));
-      document.head.append(script);
+    const response = await fetch("/vendor/pdf-lib.min.js", {
+      mode: "same-origin", redirect: "error", signal: controller.signal,
     });
-    if (!globalThis.PDFLib?.PDFDocument) throw new Error("PDF editing engine is unavailable.");
+    if (!response.ok) throw new Error(`PDF engine request returned HTTP ${response.status}.`);
+    return await response.text();
+  } catch (error) {
+    throw new Error("Could not load the PDF editing engine. Try again.", { cause: error });
   } finally {
-    script.remove();
+    clearTimeout(timeout);
   }
 }
 
