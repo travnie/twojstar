@@ -95,7 +95,10 @@ ${sample ? `<h2>Example</h2><pre><code>${escape(sample)}</code></pre>` : ""}
 
 const clientPath = fileURLToPath(new URL("../shared/format-reference.js", import.meta.url));
 const client = await readFile(clientPath, "utf8");
-await writeFile("public/format-reference.js", `(${client.trim()})(${json(indexUrl)}, ${json(entries)});\n`);
+const clientEntries = Object.fromEntries(formats.map(([id, { name, summary, source, mode, sample, eol }]) => [
+  id, { name, summary, source, mode, sample, eol, url: formatUrl(id) },
+]));
+await writeFile("public/format-reference.js", `(${client.trim()})(${json(clientEntries)});\n`);
 
 const urls = [origin + "/", indexUrl, ...formats.map(([id]) => formatUrl(id))];
 await writeFile("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
