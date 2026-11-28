@@ -4,6 +4,8 @@
 
 Code Bench is promoted and served at https://codebench.bartek.lol/. User content is processed in the browser and is not uploaded to a Code Bench backend.
 
+- [Barcode symbologies and interactive examples](https://codebench.bartek.lol/barcodes/)
+
 ## Main capabilities
 
 - Generate and style QR codes.

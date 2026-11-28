@@ -5,6 +5,8 @@ Promotional URL: https://codebench.bartek.lol/
 
 Description: Complete LLM-oriented description of the Code Bench browser application.
 
+- [Barcode symbologies and interactive examples](https://codebench.bartek.lol/barcodes/)
+
 ## Code Bench
 
 Code Bench is a local-first QR code and barcode studio. User-entered payloads are processed in the browser rather than uploaded to a Code Bench backend.

@@ -9,12 +9,20 @@
   const defaults = {
     qrcode: { ec: "M", version: "" },
     microqrcode: { ec: "L", version: "" },
-    rectangularmicroqrcode: { ec: "M" },
+    rectangularmicroqrcode: { ec: "M", version: "R7x43" },
     azteccode: { ec: "23", layers: "" },
     azteccodecompact: { ec: "23", layers: "" },
     pdf417: { ec: "", columns: "", rows: "" },
     pdf417compact: { ec: "", columns: "", rows: "" },
   };
+  const rmqrSizes = [
+    [7, [43, 59, 77, 99, 139]],
+    [9, [43, 59, 77, 99, 139]],
+    [11, [27, 43, 59, 77, 99, 139]],
+    [13, [27, 43, 59, 77, 99, 139]],
+    [15, [43, 59, 77, 99, 139]],
+    [17, [43, 59, 77, 99, 139]],
+  ].flatMap(([height, widths]) => widths.map((width) => [`R${height}x${width}`, `${height} × ${width}`]));
   const state = {};
   const matrixFixed = new Set([
     "datamatrix", "datamatrixrectangular", "datamatrixrectangularextension",
@@ -110,8 +118,11 @@
       );
       note.textContent = "Micro QR capacity and available EC levels depend on the chosen version; invalid combinations are reported by the encoder.";
     } else if (format === "rectangularmicroqrcode") {
-      fields.append(makeSelect("ec", "Error correction", [["M", "M"], ["H", "H"]], values.ec, true));
-      note.textContent = "rMQR supports M and H error correction. Symbol dimensions stay automatic so the payload can choose the smallest fitting rectangle.";
+      fields.append(
+        makeSelect("ec", "Error correction", [["M", "M"], ["H", "H"]], values.ec),
+        makeSelect("version", "Symbol size (modules)", rmqrSizes, values.version),
+      );
+      note.textContent = "Choose a larger rMQR symbol if the data exceeds the selected size.";
     } else if (format === "azteccode" || format === "azteccodecompact") {
       const maxLayers = format === "azteccodecompact" ? 4 : 32;
       fields.append(
@@ -142,7 +153,9 @@
     const next = { ...options };
     const format = options?.bcid;
     const values = valuesFor(format);
-    if (format === "qrcode") {
+    if (format === "codabar") {
+      next.bcid = "rationalizedCodabar";
+    } else if (format === "qrcode") {
       next.eclevel = values.ec;
       next.fixedeclevel = true;
       if (values.version) next.version = values.version;
@@ -153,6 +166,7 @@
     } else if (format === "rectangularmicroqrcode") {
       next.eclevel = values.ec;
       next.fixedeclevel = true;
+      next.version = values.version;
     } else if (format === "azteccode" || format === "azteccodecompact") {
       next.eclevel = Number(values.ec || 23);
       if (values.layers) next.layers = Number(values.layers);
@@ -181,4 +195,10 @@
     renderBarcode();
   });
   rebuild();
+  const initialFormat = new URLSearchParams(location.search).get("format");
+  if (initialFormat && [...type.options].some((option) => option.value === initialFormat)) {
+    goTab("bar");
+    type.value = initialFormat;
+    type.dispatchEvent(new Event("change", { bubbles: true }));
+  }
 })();

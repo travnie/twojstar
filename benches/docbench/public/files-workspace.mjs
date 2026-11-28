@@ -14,6 +14,7 @@ const { formatBytes, bindFileDrop } = globalThis.BenchLocalFiles;
 const fileInput = getNode("#files-input");
 const list = getNode("#files-list");
 const metadata = getNode("#files-metadata");
+const fileReference = getNode("#file-format-reference");
 const preview = getNode("#files-preview");
 const heading = getNode("#files-selected");
 const status = getNode("#files-status");
@@ -1019,6 +1020,7 @@ async function showActive() {
   const revision = ++selectionRevision;
   releasePreview();
   metadata.replaceChildren();
+  globalThis.benchFormatReference?.render(fileReference, "");
   if (!activeId) {
     if (inspectorSheet.open) inspectorSheet.close();
     heading.removeAttribute("data-i18n-skip");
@@ -1039,6 +1041,9 @@ async function showActive() {
     const info = await inspectLocalFile(file);
     if (revision !== selectionRevision) return;
     appendMetadata(info, performance.now() - start);
+    const format = info.format === "zip" && info.extensionHint === "docx"
+      ? "docx" : info.format || globalThis.DocBenchTextFormats.formatHintFromFilename(file.name) || "";
+    globalThis.benchFormatReference?.render(fileReference, format);
     updateTool(entry, info);
     metadata.prepend(field("Virtual path", entry.path));
     setStatus(info.mismatch ? "Signature mismatch" : info.label, info.mismatch);
