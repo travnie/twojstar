@@ -86,6 +86,7 @@ export function createSha256() {
 
   function digest() {
     if (finalized) return finalized;
+    // High 32 bits of the bit count; bitwise shifts would truncate large byte counts.
     const bitHigh = Math.floor(totalBytes / 0x20000000);
     const bitLow = ((totalBytes % 0x20000000) * 8) >>> 0;
     block[buffered] = 0x80;
@@ -126,7 +127,16 @@ export async function sha256File(file, { signal, chunkBytes = SHA256_CHUNK_BYTES
   for (let offset = 0; offset < size; offset += chunk) {
     signal?.throwIfAborted();
     const end = Math.min(size, offset + chunk);
-    hasher.update(new Uint8Array(await file.slice(offset, end).arrayBuffer()));
+    const bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+    signal?.throwIfAborted();
+    // Keep synchronous compression bursts short, including in portable builds.
+    const workBytes = 256 * 1024;
+    for (let position = 0; position < bytes.length; position += workBytes) {
+      signal?.throwIfAborted();
+      hasher.update(bytes.subarray(position, position + workBytes));
+      if (position + workBytes < bytes.length) await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    signal?.throwIfAborted();
     onProgress?.(end, size);
     if (end < size) await new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -145,7 +155,9 @@ export async function findDuplicateGroups(items, { signal, chunkBytes, onProgres
   const bySize = new Map();
   for (const item of list) {
     const size = Number(item.size);
-    if (!Number.isSafeInteger(size) || size < 0) continue;
+    if (!Number.isSafeInteger(size) || size < 0 || size !== item.file.size) {
+      throw new TypeError("Expected entry size to match its File or Blob.");
+    }
     const bucket = bySize.get(size);
     if (bucket) bucket.push(item);
     else bySize.set(size, [item]);

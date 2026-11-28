@@ -142,3 +142,40 @@ test("findDuplicateGroups reports no groups for unique content and aborts cleanl
   await assert.rejects(findDuplicateGroups([{ id: "x" }]), TypeError);
   assert.deepEqual((await findDuplicateGroups([])).groups, []);
 });
+
+test("aborting a pending read suppresses progress and hashing", async () => {
+  const controller = new AbortController();
+  let finishRead;
+  const file = {
+    size: 1,
+    slice: () => ({ arrayBuffer: () => new Promise((resolve) => { finishRead = resolve; }) }),
+  };
+  let progress = 0;
+  const pending = sha256File(file, { signal: controller.signal, onProgress: () => { progress += 1; } });
+  controller.abort();
+  finishRead(new Uint8Array([1]).buffer);
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(progress, 0);
+});
+
+test("invalid duplicate entry sizes fail instead of hiding files", async () => {
+  for (const size of [-1, NaN, 0.5, 99]) {
+    await assert.rejects(findDuplicateGroups([entry("a", "a", "a", "abc", size)]), TypeError);
+  }
+});
+
+test("large read yields within a chunk and preserves digest", async () => {
+  const data = randomBytes(1024 * 1024);
+  const controller = new AbortController();
+  let readStarted;
+  const reading = new Promise((resolve) => { readStarted = resolve; });
+  const file = {
+    size: data.length,
+    slice: () => ({ arrayBuffer: async () => { readStarted(); return Uint8Array.from(data).buffer; } }),
+  };
+  const pending = sha256File(file, { signal: controller.signal });
+  await reading;
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(await sha256File(new Blob([data])), reference(data));
+});

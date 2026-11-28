@@ -79,6 +79,7 @@ const zipJobs = new Map();
 const archiveViews = new Map();
 const gzipReads = new Map();
 let selectionRevision = 0;
+let inspectorRevision = 0;
 let viewMode = "list";
 let query = "";
 let folder = "";
@@ -239,6 +240,12 @@ function setHashField(hex) {
   }
 }
 
+function cancelHash() {
+  const job = hashJob;
+  hashJob = null;
+  job?.controller.abort();
+}
+
 async function hashActiveFile() {
   const id = store.activeId();
   const entry = id ? store.get(id) : null;
@@ -257,18 +264,19 @@ async function hashActiveFile() {
     const hex = await sha256File(entry.file, {
       signal: controller.signal,
       onProgress: (done, total) => {
-        if (hashJob?.controller === controller && store.activeId() === id) {
+        if (hashJob?.controller === controller && !controller.signal.aborted && store.activeId() === id && !dupController) {
           setStatus(`Hashing SHA-256 · ${formatBytes(done)} / ${formatBytes(total)}`);
         }
       },
     });
+    if (hashJob?.controller !== controller || controller.signal.aborted || !store.get(id)) return;
     hashCache.set(id, { size: entry.size, modified: entry.modified, hex });
     if (store.activeId() === id && !dupController) {
       setHashField(hex);
       setStatus("SHA-256 computed locally");
     }
   } catch (error) {
-    if (store.activeId() === id && !dupController) {
+    if (hashJob?.controller === controller && store.activeId() === id && !dupController) {
       if (error?.name === "AbortError") setStatus("Hashing canceled");
       else setStatus(error?.message || "Hashing failed", true);
     }
@@ -330,7 +338,7 @@ async function runDuplicateScan() {
     setStatus("Finish or cancel the running archive job before scanning.", true);
     return;
   }
-  hashJob?.controller.abort();
+  cancelHash();
   const controller = new AbortController();
   dupController = controller;
   dupScanIds = items.map((item) => item.id).join("\n");
@@ -339,7 +347,7 @@ async function runDuplicateScan() {
   lastDupResult = null;
   lastDupScanActiveId = null;
   dupRestorePending = false;
-  ++selectionRevision;
+  const scanRevision = ++selectionRevision;
   releasePreview();
   emptyPreview("Scanning for exact duplicates…");
   renderList();
@@ -348,14 +356,19 @@ async function runDuplicateScan() {
   try {
     const result = await findDuplicateGroups(items, {
       signal: controller.signal,
-      onProgress: (index, total, done, size) => setStatus(`Hashing ${index}/${total} · ${formatBytes(done)} of ${formatBytes(size)}`),
+      onProgress: (index, total, done, size) => {
+        if (dupController === controller && !controller.signal.aborted) {
+          setStatus(`Hashing ${index}/${total} · ${formatBytes(done)} of ${formatBytes(size)}`);
+        }
+      },
     });
     if (dupController !== controller) return;
+    controller.signal.throwIfAborted();
     const files = result.groups.reduce((sum, group) => sum + group.members.length, 0);
     lastDupResult = result;
     lastDupScanActiveId = dupScanActiveId;
     lastDupScanIds = dupScanIds;
-    if (store.activeId() === dupScanActiveId) renderDuplicateReport(result);
+    if (selectionRevision === scanRevision && !filesPanel.hidden) renderDuplicateReport(result);
     setStatus(result.groups.length
       ? `${result.groups.length} duplicate groups · ${files} files`
       : `No exact duplicates among ${result.scanned} files`);
@@ -367,13 +380,14 @@ async function runDuplicateScan() {
     if (dupController === controller) {
       dupController = null;
       renderList();
-      if (!dupReport && store.activeId() === dupScanActiveId) {
+      if (!dupReport && selectionRevision === scanRevision) {
         if (filesPanel.hidden) {
           dupRestorePending = true;
         } else {
           const restore = showActive();
+          const restoreRevision = selectionRevision;
           if (outcome) restore.then(() => {
-            if (!dupController && store.activeId() === dupScanActiveId) {
+            if (!dupController && !hashJob && selectionRevision === restoreRevision && !filesPanel.hidden) {
               setStatus(outcome.message, Boolean(outcome.failed));
             }
           });
@@ -1218,7 +1232,8 @@ async function openInTool() {
 
 async function showActive() {
   const activeId = store.activeId();
-  if (hashJob) hashJob.controller.abort();
+  cancelHash();
+  dupRestorePending = false;
   dupReport = null;
   updateTool(null, null);
   if (activeRendered !== activeId) {
@@ -1227,6 +1242,7 @@ async function showActive() {
     activeRendered = activeId;
   }
   const revision = ++selectionRevision;
+  const inspection = ++inspectorRevision;
   releasePreview();
   metadata.replaceChildren();
   if (!activeId) {
@@ -1248,21 +1264,23 @@ async function showActive() {
   const file = entry.file;
   heading.dataset.i18nSkip = "";
   heading.textContent = entry.path;
-  setStatus("Inspecting…");
+  if (!dupController) setStatus("Inspecting…");
   const start = performance.now();
   try {
     const info = await inspectLocalFile(file);
-    if (store.activeId() !== activeId) return;
+    if (inspection !== inspectorRevision || store.activeId() !== activeId) return;
     appendMetadata(info, performance.now() - start);
     const cached = cachedHash(entry);
     if (cached) setHashField(cached);
     updateTool(entry, info);
     metadata.prepend(field("Virtual path", entry.path));
-    if (!dupController && !dupReport) setStatus(info.mismatch ? "Signature mismatch" : info.label, info.mismatch);
+    if (revision === selectionRevision && !dupController && !hashJob && !dupReport) {
+      setStatus(info.mismatch ? "Signature mismatch" : info.label, info.mismatch);
+    }
     await renderPreview(file, info, revision);
   } catch (error) {
-    if (store.activeId() !== activeId) return;
-    setStatus("Inspection failed", true);
+    if (revision !== selectionRevision || store.activeId() !== activeId) return;
+    if (!dupController && !hashJob) setStatus("Inspection failed", true);
     emptyPreview(error.message || "Could not read the file.");
   }
 }
@@ -1538,7 +1556,7 @@ new MutationObserver(() => {
   if (filesPanel.hidden && audioDockId) closeAudioDock();
   if (filesPanel.hidden && !zipFinalizing) zipController?.abort();
   if (filesPanel.hidden) {
-    hashJob?.controller.abort();
+    cancelHash();
     dupController?.abort();
   }
   if (filesPanel.hidden) {
@@ -1553,7 +1571,7 @@ new MutationObserver(() => {
 window.addEventListener("pagehide", (event) => {
   if (event.persisted) return;
   if (!zipFinalizing) zipController?.abort();
-  hashJob?.controller.abort();
+  cancelHash();
   dupController?.abort();
   closeAudioDock();
   releasePreview();
