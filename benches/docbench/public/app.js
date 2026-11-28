@@ -738,7 +738,7 @@
     formatSelect.value = requestedFormat;
     eolSelect.value = example.eol;
     editor.value = example.sample;
-    state.filename = `example.${textFormats.preferredExtension(requestedFormat)}`;
+    state.filename = `untitled.${textFormats.preferredExtension(requestedFormat)}`;
     filenameLabel.textContent = state.filename;
   }
   activateModeTab(initialTab);

@@ -9,7 +9,7 @@
   const defaults = {
     qrcode: { ec: "M", version: "" },
     microqrcode: { ec: "L", version: "" },
-    rectangularmicroqrcode: { ec: "M", version: "R7x43" },
+    rectangularmicroqrcode: { ec: "M", version: "R7x59" },
     azteccode: { ec: "23", layers: "" },
     azteccodecompact: { ec: "23", layers: "" },
     pdf417: { ec: "", columns: "", rows: "" },
