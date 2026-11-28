@@ -117,12 +117,28 @@ export function toHex(bytes) {
 
 export const SHA256_CHUNK_BYTES = 4 * 1024 * 1024;
 
+function yieldHashWork() {
+  return globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 export async function sha256File(file, { signal, chunkBytes = SHA256_CHUNK_BYTES, onProgress } = {}) {
   if (!file || typeof file.slice !== "function" || !Number.isSafeInteger(file.size) || file.size < 0) {
     throw new TypeError("Expected a File or Blob with slice() and a non-negative integer size.");
   }
   const size = file.size;
   const chunk = Math.max(1, Math.min(Math.floor(chunkBytes) || SHA256_CHUNK_BYTES, Math.max(size, 1)));
+  signal?.throwIfAborted();
+  const subtle = globalThis.crypto?.subtle;
+  if (size > 0 && size <= SHA256_CHUNK_BYTES && size <= chunk && subtle) {
+    const bytes = await file.slice(0, size).arrayBuffer();
+    signal?.throwIfAborted();
+    const digest = await subtle.digest("SHA-256", bytes);
+    signal?.throwIfAborted();
+    onProgress?.(size, size);
+    signal?.throwIfAborted();
+    return toHex(new Uint8Array(digest));
+  }
+
   const hasher = createSha256();
   for (let offset = 0; offset < size; offset += chunk) {
     signal?.throwIfAborted();
@@ -134,11 +150,11 @@ export async function sha256File(file, { signal, chunkBytes = SHA256_CHUNK_BYTES
     for (let position = 0; position < bytes.length; position += workBytes) {
       signal?.throwIfAborted();
       hasher.update(bytes.subarray(position, position + workBytes));
-      if (position + workBytes < bytes.length) await new Promise((resolve) => setTimeout(resolve, 0));
+      if (position + workBytes < bytes.length) await yieldHashWork();
     }
     signal?.throwIfAborted();
     onProgress?.(end, size);
-    if (end < size) await new Promise((resolve) => setTimeout(resolve, 0));
+    if (end < size) await yieldHashWork();
   }
   signal?.throwIfAborted();
   return toHex(hasher.digest());
