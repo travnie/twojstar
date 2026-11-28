@@ -91,7 +91,11 @@ const server = createServer(async (req, res) => {
     case "/pdf-lib-requests": return res.writeHead(200, { "Cache-Control": "no-store" }).end(String(pdfLibRequests));
     case "/vendor/pdf-lib.min.js":
       if (++pdfLibRequests === 1) return res.writeHead(503, { "Cache-Control": "no-store" }).end();
-      if (pdfLibRequests === 2) return;
+      if (pdfLibRequests === 2) {
+        res.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-store" });
+        res.write("/* Download stalled");
+        return;
+      }
       break;
   }
   try {
