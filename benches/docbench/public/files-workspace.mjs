@@ -97,6 +97,7 @@ let zipFinalizing = false;
 let dupController = null;
 let dupReport = null;
 let dupScanIds = "";
+let dupScanActiveId = null;
 let hashJob = null;
 const hashCache = new Map();
 
@@ -325,7 +326,11 @@ async function runDuplicateScan() {
   const controller = new AbortController();
   dupController = controller;
   dupScanIds = items.map((item) => item.id).join("\n");
+  dupScanActiveId = store.activeId();
   dupReport = null;
+  ++selectionRevision;
+  releasePreview();
+  emptyPreview("Scanning for exact duplicates…");
   renderList();
   setStatus(`Hashing ${items.length} files for exact duplicates…`);
   try {
@@ -334,8 +339,8 @@ async function runDuplicateScan() {
       onProgress: (index, total, done, size) => setStatus(`Hashing ${index}/${total} · ${formatBytes(done)} of ${formatBytes(size)}`),
     });
     if (dupController !== controller) return;
-    renderDuplicateReport(result);
     const files = result.groups.reduce((sum, group) => sum + group.members.length, 0);
+    if (store.activeId() === dupScanActiveId) renderDuplicateReport(result);
     setStatus(result.groups.length
       ? `${result.groups.length} duplicate groups · ${files} files`
       : `No exact duplicates among ${result.scanned} files`);
@@ -1031,6 +1036,7 @@ async function renderWasmArchive(file, info, revision, target, password = "") {
 }
 
 async function renderPreview(file, info, revision, target = preview) {
+  if (!isCurrentPreview(target, revision)) return;
   releasePreview(target);
   const isCurrent = () => isCurrentPreview(target, revision);
   if (info.signature === "sevenz" || info.signature === "rar") {
@@ -1203,7 +1209,7 @@ async function showActive() {
   if (!entry) return;
   toolActions.hidden = false;
   hashButton.hidden = false;
-  hashButton.disabled = Boolean(hashJob);
+  hashButton.disabled = Boolean(hashJob) || Boolean(dupController);
   const file = entry.file;
   heading.dataset.i18nSkip = "";
   heading.textContent = entry.path;

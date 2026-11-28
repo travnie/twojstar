@@ -41,6 +41,7 @@
   ["Select all but one copy per group","Zaznacz wszystkie kopie oprócz jednej z grupy"],
   ["Duplicate scan canceled.","Anulowano skanowanie duplikatów."],
   ["Duplicate scan failed.","Skanowanie duplikatów nie powiodło się."],
+  ["Scanning for exact duplicates…","Skanowanie w poszukiwaniu dokładnych duplikatów…"],
   ["SHA-256 over full contents, hashed locally. Same bytes with different names or paths count as duplicates.","SHA-256 pełnej zawartości, liczony lokalnie. Te same bajty pod innymi nazwami lub ścieżkami to duplikaty."],
   ["ZIP packing","Pakowanie ZIP"],
   ["ZIP packing progress","Postęp pakowania ZIP"],
