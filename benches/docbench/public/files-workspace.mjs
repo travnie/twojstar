@@ -352,6 +352,7 @@ async function runDuplicateScan() {
     if (dupController === controller) {
       dupController = null;
       renderList();
+      if (!dupReport && store.activeId() === dupScanActiveId) showActive();
     }
   }
 }
