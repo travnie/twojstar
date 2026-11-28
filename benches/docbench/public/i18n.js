@@ -42,7 +42,7 @@
   ["Duplicate scan canceled.","Anulowano skanowanie duplikatów."],
   ["Duplicate scan failed.","Skanowanie duplikatów nie powiodło się."],
   ["Scanning for exact duplicates…","Skanowanie w poszukiwaniu dokładnych duplikatów…"],
-  ["Finish or cancel the open archive view before scanning.","Dokończ lub anuluj otwarty widok archiwum przed skanowaniem."],
+  ["Finish or cancel the running archive job before scanning.","Dokończ lub anuluj bieżące zadanie archiwum przed skanowaniem."],
   ["SHA-256 over full contents, hashed locally. Same bytes with different names or paths count as duplicates.","SHA-256 pełnej zawartości, liczony lokalnie. Te same bajty pod innymi nazwami lub ścieżkami to duplikaty."],
   ["ZIP packing","Pakowanie ZIP"],
   ["ZIP packing progress","Postęp pakowania ZIP"],
