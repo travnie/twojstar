@@ -447,9 +447,13 @@ frame.addEventListener("load", async () => {
     firstFile.click();
     firstFile.dispatchEvent(new win.MouseEvent("dblclick", { bubbles: true }));
     const fileDialog = doc.getElementById("files-preview-dialog");
-    await until(() => fileDialog.open && fileDialog.textContent.includes("one.txt"));
+    if (!fileDialog.open || !fileDialog.textContent.includes("one.txt")) {
+      throw Error("Double-click did not open the selected file preview");
+    }
+    const closed = new Promise(resolve => fileDialog.addEventListener("close", resolve, { once: true }));
     fileDialog.close();
-    await until(() => doc.activeElement === firstFile);
+    await closed;
+    if (doc.activeElement !== firstFile) throw Error("Closing preview did not restore file focus");
 
     delete document.documentElement.dataset.stage;
     document.documentElement.dataset.result = "passed";
