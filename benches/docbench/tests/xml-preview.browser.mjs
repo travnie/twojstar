@@ -47,6 +47,14 @@ frame.addEventListener("load", async () => {
     Object.defineProperty(fixture, "webkitRelativePath", { value: virtualPath });
     const imported = win.DocBenchFiles.importFile(fixture);
     if (!imported.ok) throw Error("Could not import mobile inspector fixture");
+    const checkbox = doc.querySelector("#files-list .files-checkbox");
+    checkbox.focus();
+    checkbox.click();
+    if (checkbox.checked || doc.activeElement !== checkbox || !checkbox.isConnected) {
+      throw Error("Toggling file selection replaced the focused checkbox");
+    }
+    checkbox.click();
+    if (!checkbox.checked) throw Error("Could not reselect the imported file");
     const tool = doc.getElementById("files-open-tool");
     for (let i = 0; i < 30 && tool.hidden; i++) await wait(40);
     inspect.click();
