@@ -101,6 +101,7 @@ let dupScanActiveId = null;
 let lastDupResult = null;
 let lastDupScanActiveId = null;
 let lastDupScanIds = "";
+let dupRestorePending = false;
 let hashJob = null;
 const hashCache = new Map();
 
@@ -337,6 +338,7 @@ async function runDuplicateScan() {
   dupReport = null;
   lastDupResult = null;
   lastDupScanActiveId = null;
+  dupRestorePending = false;
   ++selectionRevision;
   releasePreview();
   emptyPreview("Scanning for exact duplicates…");
@@ -365,13 +367,17 @@ async function runDuplicateScan() {
     if (dupController === controller) {
       dupController = null;
       renderList();
-      if (!dupReport && !filesPanel.hidden && store.activeId() === dupScanActiveId) {
-        const restore = showActive();
-        if (outcome) restore.then(() => {
-          if (!dupController && store.activeId() === dupScanActiveId) {
-            setStatus(outcome.message, Boolean(outcome.failed));
-          }
-        });
+      if (!dupReport && store.activeId() === dupScanActiveId) {
+        if (filesPanel.hidden) {
+          dupRestorePending = true;
+        } else {
+          const restore = showActive();
+          if (outcome) restore.then(() => {
+            if (!dupController && store.activeId() === dupScanActiveId) {
+              setStatus(outcome.message, Boolean(outcome.failed));
+            }
+          });
+        }
       }
     }
   }
@@ -1252,7 +1258,7 @@ async function showActive() {
     if (cached) setHashField(cached);
     updateTool(entry, info);
     metadata.prepend(field("Virtual path", entry.path));
-    setStatus(info.mismatch ? "Signature mismatch" : info.label, info.mismatch);
+    if (!dupController && !dupReport) setStatus(info.mismatch ? "Signature mismatch" : info.label, info.mismatch);
     await renderPreview(file, info, revision);
   } catch (error) {
     if (store.activeId() !== activeId) return;
@@ -1538,6 +1544,10 @@ new MutationObserver(() => {
   if (filesPanel.hidden) {
     archiveViews.get(preview)?.close();
     archiveViews.get(dialogBody)?.close();
+  }
+  if (!filesPanel.hidden && dupRestorePending) {
+    dupRestorePending = false;
+    showActive();
   }
 }).observe(filesPanel, { attributes: true, attributeFilter: ["hidden"] });
 window.addEventListener("pagehide", (event) => {
