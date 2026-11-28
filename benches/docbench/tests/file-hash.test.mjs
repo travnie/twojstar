@@ -203,7 +203,10 @@ test("incremental hashing can be cancelled while yielding to the scheduler", asy
   const pending = sha256File(new Blob([data]), {
     ...options, signal: controller.signal, onProgress: (read) => progress.push(read),
   });
-  await enteredYield.promise;
+  await Promise.race([
+    enteredYield.promise,
+    pending.then(() => assert.fail("Incremental hash completed without yielding")),
+  ]);
   controller.abort();
   resumeHashing.resolve();
   await assert.rejects(pending, { name: "AbortError" });
