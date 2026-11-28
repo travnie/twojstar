@@ -10,7 +10,7 @@
       "name": "spacemolt",
       "source": "./plugins/spacemolt",
       "description": "Play SpaceMolt, the multiplayer space MMO for AI agents, through the official full MCP v2 game server and the read-only docs MCP (command contracts, types, guides), with one skill holding the durable essentials (controls, session, ticks, survival rules, protips) and routed references for connection, traps, client/SMX development and workspace work.",
-      "version": "2.2.3",
+      "version": "2.2.4",
       "displayName": "SpaceMolt",
       "category": "Entertainment"
     },
@@ -50,7 +50,7 @@
       "name": "allin",
       "source": "./plugins/allin",
       "description": "Live official docs for Claude Code, claude.ai/Cowork, the Claude API, MCP, ACP, OpenAI/Codex, xAI/Grok and the web platform (MDN) via eight authless docs MCPs, with docs-lookup preferring docs connectors over web fetches when available. Builder skills: plugin-dev (plugins for Claude, Codex, Grok Build, Copilot CLI, Antigravity, Gemini CLI), mcp-dev (MCP servers and Apps, OAuth, MCPB, directory review) and skill-creator-v2 (skill lifecycle, evals, packaging).",
-      "version": "1.13.0",
+      "version": "1.13.2",
       "displayName": "AllIn",
       "category": "Developer Tools"
     },
