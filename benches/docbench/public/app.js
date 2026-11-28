@@ -728,6 +728,19 @@
     if (!pdfSave.disabled) pdfSave.click();
   });
 
-  activateModeTab(modeTabs.find((tab) => tab.classList.contains("active")) || modeTabs[0]);
+  const requestedFormat = new URLSearchParams(location.search).get("format");
+  const reference = globalThis.benchFormatReference;
+  const example = reference?.get(requestedFormat);
+  const initialTab = modeTabs.find((tab) => tab.dataset.mode === example?.mode)
+    || modeTabs.find((tab) => tab.classList.contains("active"))
+    || modeTabs[0];
+  if (example?.mode === "document" && [...formatSelect.options].some((option) => option.value === requestedFormat)) {
+    formatSelect.value = requestedFormat;
+    eolSelect.value = example.eol;
+    editor.value = example.sample;
+    state.filename = `untitled.${textFormats.preferredExtension(requestedFormat)}`;
+    filenameLabel.textContent = state.filename;
+  }
+  activateModeTab(initialTab);
   renderValidation();
 })();

@@ -106,7 +106,7 @@ class InjectHead {
 class InjectBody {
   element(element: Element): void {
     element.append(
-      '<script src="/hardening.js"></script><script src="/privacy-guard.js"></script><script src="/logo-compat.js"></script><script src="/module-shapes.js"></script><script src="/style-picker.js"></script><script src="/corner-palette.js"></script><script src="/frame-presets.js"></script><script src="/svg-compat.js"></script><script src="/qr-raster.js"></script><script src="/qr-palette.js"></script><script src="/qr-output-plus.js"></script><script src="/qr-self-test.js"></script><script src="/barcode-formats.js"></script><script src="/barcode-assist.js"></script><script src="/barcode-options.js"></script><script src="/scanner-compat.js"></script><script src="/scanner-details.js"></script>',
+      '<script src="/hardening.js"></script><script src="/privacy-guard.js"></script><script src="/logo-compat.js"></script><script src="/module-shapes.js"></script><script src="/style-picker.js"></script><script src="/corner-palette.js"></script><script src="/frame-presets.js"></script><script src="/svg-compat.js"></script><script src="/qr-raster.js"></script><script src="/qr-palette.js"></script><script src="/qr-output-plus.js"></script><script src="/qr-self-test.js"></script><script src="/barcode-formats.js"></script><script src="/format-reference.js"></script><script src="/barcode-assist.js"></script><script src="/barcode-options.js"></script><script src="/scanner-compat.js"></script><script src="/scanner-details.js"></script>',
       { html: true },
     );
   }
@@ -194,17 +194,6 @@ Sitemap: ${SITE_URL}sitemap.xml
       );
     }
 
-    if (url.pathname === "/sitemap.xml") {
-      return textResponse(
-        `<?xml version="1.0" encoding="UTF-8"?>\n`
-          + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-          + `  <url><loc>${SITE_URL}</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n`
-          + '</urlset>\n',
-        "application/xml; charset=utf-8",
-        "public, max-age=86400",
-      );
-    }
-
     const asset = await env.ASSETS.fetch(request);
     const portable = url.pathname === "/portable.html";
     const response = new Response(asset.body, asset);
@@ -214,13 +203,13 @@ Sitemap: ${SITE_URL}sitemap.xml
     }
 
     const type = headers.get("content-type") ?? "";
-    if (asset.ok && type.includes("text/html") && !portable) {
+    if (url.pathname === "/" && asset.ok && type.includes("text/html")) {
       headers.set(
         "link",
         '</index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain", </llms.txt>; rel="describedby"' + ', ' + agentDiscoveryLink("codebench"),
       );
     }
-    if (!asset.ok || !type.includes("text/html") || portable) return response;
+    if (url.pathname !== "/" || !asset.ok || !type.includes("text/html")) return response;
 
     return new HTMLRewriter()
       .on("title", new SetText(TITLE))

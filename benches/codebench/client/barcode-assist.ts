@@ -6,6 +6,7 @@
   const data = $("#bData");
   const hint = $("#bHint");
   const error = $("#bErr");
+  const reference = $("#barcode-reference");
   const structured = window.codebenchStructuredPayloads;
   if (!type || !data || !hint) return;
 
@@ -32,7 +33,7 @@
     "gs1-128": ["GS1 Application Identifier syntax, for example (01)…(17)… .", "(01)09521234543213(17)260101"],
     code11: ["Digits and hyphens.", "12345-67", /^[0-9-]+$/],
     isbn: ["ISBN-10 or ISBN-13; hyphenated forms are accepted.", "978-1-56581-231-4"],
-    pzn: ["German pharmaceutical PZN. The encoder validates length and check digit.", ""],
+    pzn: ["German pharmaceutical PZN. The encoder validates length and check digit.", "0275808"],
     telepen: ["ASCII text.", "CODEBENCH"],
     datamatrix: ["Arbitrary text or bytes. Good general-purpose compact 2D carrier.", "Hello Data Matrix"],
     datamatrixrectangular: ["Arbitrary text; rectangular Data Matrix sizes.", "Hello rectangular DM"],
@@ -54,15 +55,15 @@
     gs1datamatrix: ["GS1 Application Identifier syntax, for example (01)… .", "(01)09521234543213"],
     gs1dlqrcode: ["A GS1 Digital Link URI, usually https://…/01/<GTIN>… .", "https://id.gs1.org/01/09521234543213"],
     gs1dldatamatrix: ["A GS1 Digital Link URI encoded as Data Matrix.", "https://id.gs1.org/01/09521234543213"],
-    databaromni: ["GS1 DataBar Omnidirectional. GTIN data; encoder checks length/check digit.", ""],
-    databarlimited: ["GS1 DataBar Limited. Restricted GTIN range; encoder checks the value.", ""],
+    databaromni: ["GS1 DataBar Omnidirectional. GTIN data; encoder checks length/check digit.", "(01)09521234543213"],
+    databarlimited: ["GS1 DataBar Limited. Restricted GTIN range; encoder checks the value.", "(01)09521234543213"],
     databarexpanded: ["GS1 Application Identifier data; variable length.", "(01)09521234543213(17)260101"],
     postnet: ["US ZIP: 5, 9 or 11 digits.", "12345"],
-    onecode: ["USPS Intelligent Mail: tracking code plus optional routing code.", ""],
+    onecode: ["USPS Intelligent Mail: tracking code plus optional routing code.", "0123456709498765432101234567891"],
     royalmail: ["Royal Mail RM4SCC alphanumeric customer code.", "SN34RD1A"],
     kix: ["PostNL KIX alphanumeric customer code.", "1231FZ13XHS"],
-    auspost: ["Australia Post customer barcode. Format depends on FCC and customer data.", ""],
-    japanpost: ["Japan Post customer barcode: postal code plus address data.", ""],
+    auspost: ["Australia Post customer barcode. Format depends on FCC and customer data.", "1132211324"],
+    japanpost: ["Japan Post customer barcode: postal code plus address data.", "6540123789-A-K-Z"],
   };
 
   const style = document.createElement("style");
@@ -264,7 +265,11 @@
   }
 
   payloadType.addEventListener("change", rebuildPayloadFields);
-  type.addEventListener("change", () => updateRequirement({ seed: type.dataset.codebenchToolWrite !== "true" }));
+  const updateReference = () => window.benchFormatReference.render(reference, type.value);
+  type.addEventListener("change", () => {
+    updateRequirement({ seed: type.dataset.codebenchToolWrite !== "true" });
+    updateReference();
+  });
   data.addEventListener("input", () => updateRequirement());
 
   if (error) {
@@ -275,5 +280,6 @@
 
   rebuildPayloadFields();
   updateRequirement();
+  updateReference();
   hint.hidden = true;
 })();

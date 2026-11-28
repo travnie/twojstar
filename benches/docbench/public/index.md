@@ -4,6 +4,8 @@
 
 Doc Bench runs at https://docbench.bartek.lol/.
 
+- [File formats and local tool capabilities](https://docbench.bartek.lol/formats/)
+
 ## Files (start here)
 
 - Import local files and folders, then search, sort, inspect detected signatures and preview without uploads.

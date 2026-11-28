@@ -1,0 +1,83 @@
+const wiki = "https://en.wikipedia.org/wiki/";
+const rfc = "https://www.rfc-editor.org/rfc/";
+
+const textFormats = {
+  txt: ["Plain text (TXT)", "A plain text file stores characters and line endings without layout or markup. The bytes need a character encoding, commonly UTF-8.", "Edit the text and pick LF, CRLF or CR before downloading.", wiki + "Text_file", "A plain text note.\nA second line.\n"],
+  md: ["Markdown (.md)", "Markdown is a lightweight markup language for headings, links, lists and code in editable plain text.", "Edit the source and preview the rendered document.", "https://spec.commonmark.org/", "# Workshop notes\n\n- Check the **preview**.\n"],
+  csv: ["CSV (Comma-Separated Values)", "CSV stores records as rows of delimited fields. Commas, line breaks and quotes inside fields require quoting under the common RFC 4180 conventions.", "Open the sample in the text editor to inspect the quoted field, then save it as CSV.", rfc + "rfc4180", 'item,quantity\n"Bolts, M6",24\n'],
+  html: ["HTML source (.html)", "HTML describes the structure and content of a web page using elements such as headings, paragraphs and links.", "Edit HTML as source text in Docbench. Use a browser to render it as a web page.", "https://html.spec.whatwg.org/", "<!doctype html>\n<html lang=\"en\">\n<title>Workshop</title>\n<h1>Workshop notes</h1>\n"],
+  json: ["JSON (.json)", "JSON represents objects, arrays and simple values as text. Standard JSON requires double quotes around keys and strings.", "Validate or format the sample and use JSON tools to convert supported data to related formats.", rfc + "rfc8259", '{ "item": "label", "quantity": 3 }\n'],
+  jsonc: ["JSON with Comments (JSONC)", "JSONC extends JSON-style documents with line and block comments. Applications may differ in their rules for trailing commas.", "Validate the sample or convert it to JSON to remove comments.", "https://jsonc.org/", '{\n  // Quantity per box\n  "quantity": 3\n}\n'],
+  json5: ["JSON5 (.json5)", "JSON5 extends JSON with conveniences such as comments, unquoted identifier keys, single-quoted strings and trailing commas.", "Validate the sample or convert compatible values to strict JSON.", "https://spec.json5.org/", "{ item: 'label', quantity: 3, }\n"],
+  jsonl: ["JSON Lines (JSONL / NDJSON)", "JSON Lines stores one complete JSON value per line. Records can be processed independently without one enclosing array.", "Validate the rows and try converting them to a JSON array.", "https://jsonlines.org/", '{"item":"label","quantity":3}\n{"item":"box","quantity":1}\n'],
+  yaml: ["YAML (.yaml / .yml)", "YAML serializes structured data as text. Indentation determines how block mappings and sequences nest.", "Validate or auto-format the sample and inspect the parsed preview.", "https://yaml.org/spec/1.2.2/", "inventory:\n  - item: label\n    quantity: 3\n"],
+  xml: ["XML (.xml)", "XML models structured text with elements, attributes and namespaces. A well-formed document has one root element with properly nested tags.", "Validate and format the sample, then inspect the XML preview.", "https://www.w3.org/TR/xml/", '<inventory>\n  <item quantity="3">label</item>\n</inventory>\n'],
+  ini: ["INI configuration (.ini)", "INI files use section headings and key-value entries. Exact parsing rules depend on the application that reads the file.", "Open and edit INI as text. Test the result in the application that uses it.", wiki + "INI_file", "[workspace]\nname=lab\n"],
+  shell: ["Shell script (.sh)", "A shell script is a text file containing commands for a shell such as sh or Bash. A shebang can tell the OS which interpreter to use.", "Inspect and edit the script as source text and choose line endings before downloading.", "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html", "#!/bin/sh\nprintf '%s\\n' 'Workshop'\n"],
+  powershell: ["PowerShell script (.ps1)", "A PS1 file stores commands, functions and expressions for the PowerShell shell and scripting language.", "Inspect and edit the script as source text. Docbench does not execute it.", "https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_scripts", "Write-Output 'Workshop'\n"],
+  batch: ["Windows batch file (.bat / .cmd)", "A batch file is a sequence of commands for the Windows Command Prompt, typically using .bat or .cmd.", "Edit the sample as text and choose CRLF if the target workflow expects Windows line endings.", "https://learn.microsoft.com/windows-server/administration/windows-commands/windows-commands", "@echo off\r\necho Workshop\r\n"],
+  env: ["Dotenv configuration (.env)", "A dotenv file records environment variable names and values. Quoting, interpolation and multiline rules can vary across loaders.", "Edit variable assignments locally. The sample uses a placeholder and contains no credentials.", "https://nodejs.org/api/environment_variables.html#dotenv", "APP_NAME=workshop\nLOG_LEVEL=info\n"],
+  playlist: ["M3U and M3U8 playlists", "M3U playlists list media paths or URLs. M3U8 uses UTF-8 and is also the extension for HTTP Live Streaming playlists, which have additional tag rules.", "Inspect or edit playlist text in Docbench. Streambench can load playlists for playback.", rfc + "rfc8216", "#EXTM3U\n#EXTINF:0,Example\nhttps://example.com/audio.mp3\n"],
+  config: ["Text configuration and dotfiles", "Configuration files describe an application's settings. Dotfiles start with a dot and are commonly used for per-user configuration on Unix-like systems.", "Open a dotfile as text. The selected application determines its syntax and meaning.", wiki + "Configuration_file", "# Example settings\neditor=plaintext\n"],
+};
+
+const files = {
+  pdf: ["PDF (Portable Document Format)", "PDF packages page content, fonts and graphics to preserve document layout across systems.", "Open a local PDF to preview pages, rearrange them, edit bookmarks or export a new copy.", "https://pdfa.org/resource/iso-32000-2/", "pdf"],
+  docx: ["DOCX (Office Open XML)", "DOCX is a ZIP package of WordprocessingML and supporting files such as styles, relationships and embedded media.", "Open the PDF workspace and select a local DOCX under DOCX to PDF. Check the converted layout before exporting.", "https://ecma-international.org/publications-and-standards/standards/ecma-376/", "pdf"],
+  zip: ["ZIP archive", "ZIP bundles files into entries with compression and a central directory. Some document and application formats also use ZIP internally.", "Open a local ZIP in Files to browse it and extract supported entries. Files can also pack a new ZIP.", "https://support.pkware.com/pkzip/appnote"],
+  sevenz: ["7z archive", "7z is the archive format used by 7-Zip. It supports multiple compression methods, solid archives and encryption.", "Open a local .7z in Files to browse or extract supported entries.", "https://www.7-zip.org/7z.html"],
+  rar: ["RAR archive", "RAR is a compressed archive format used by WinRAR. RAR4 and RAR5 have different headers and support features such as solid compression.", "Open a local RAR in Files to browse or extract supported entries.", "https://www.rarlab.com/technote.htm"],
+  tar: ["TAR archive", "TAR joins files and metadata into sequential records. Compression is often applied separately using gzip or another compressor.", "Open a local .tar in Files to browse members and extract supported entries.", "https://www.gnu.org/software/tar/manual/html_node/Standard.html"],
+  gzip: ["gzip and TAR.GZ", "gzip compresses a stream. A .tar.gz or .tgz file is a TAR archive wrapped in gzip compression.", "Open a local .tar.gz or .tgz in Files to browse the TAR. A plain .gz can be inspected by its header.", rfc + "rfc1952"],
+  bzip2: ["bzip2 compressed file", "bzip2 compresses streams using block sorting. A .tar.bz2 combines TAR archiving with a bzip2 compression layer.", "Open the file in Files to inspect the signature and metadata.", "https://sourceware.org/bzip2/"],
+  xz: ["XZ compressed file", "XZ is a compression container commonly used with LZMA2. A .tar.xz uses it to compress a TAR stream.", "Open the file in Files to inspect the XZ header and metadata.", "https://tukaani.org/xz/format.html"],
+  zstd: ["Zstandard (.zst)", "Zstandard is a compression format designed for fast compression and decompression. It can wrap an individual file or a TAR stream.", "Open a .zst in Files to inspect its signature and metadata.", rfc + "rfc8878"],
+  jpeg: ["JPEG image (.jpg / .jpeg)", "JPEG commonly uses lossy compression for photographs and other continuous-tone images.", "Open an image in Files to inspect the header and see a native preview where available.", "https://jpeg.org/jpeg/"],
+  png: ["PNG image", "Portable Network Graphics is a lossless raster format with optional alpha transparency.", "Inspect or preview a local PNG in Files.", "https://www.w3.org/TR/png-3/"],
+  gif: ["GIF image", "GIF stores indexed-color images and can display sequences of frames as animation.", "Open a GIF in Files for signature inspection and browser-native preview.", wiki + "GIF"],
+  webp: ["WebP image", "WebP can store lossy or lossless raster images, transparency and animation.", "Open an image in Files and preview it where the browser supports WebP.", "https://developers.google.com/speed/webp/docs/riff_container"],
+  avif: ["AVIF image", "AVIF stores images encoded with AV1 in a HEIF-based container. It can carry high bit depth, transparency or image sequences.", "Inspect its signature in Files. Native preview depends on browser support.", "https://aomediacodec.github.io/av1-avif/"],
+  heic: ["HEIC image", "HEIC commonly stores HEVC-encoded images in a HEIF container, including photos taken on Apple devices.", "Inspect the file in Files. Native preview requires HEIC support in the browser.", wiki + "High_Efficiency_Image_File_Format"],
+  heif: ["HEIF image format", "HEIF defines a container for images, sequences and metadata. HEIC is a common HEVC-based use of HEIF.", "Inspect the file in Files. Preview depends on the browser and the codec inside the container.", wiki + "High_Efficiency_Image_File_Format"],
+  jxl: ["JPEG XL (.jxl)", "JPEG XL is a raster image format with lossless and lossy modes and support for features such as high bit depth and animation.", "Inspect the signature in Files. Preview requires native JPEG XL support.", "https://jpeg.org/jpegxl/"],
+  qoi: ["Quite OK Image (QOI)", "QOI is a lossless raster format with a small, simple specification for RGB and RGBA images.", "Inspect a local .qoi header in Files. Native image preview depends on browser support.", "https://qoiformat.org/"],
+  bmp: ["BMP bitmap image", "BMP stores raster data with a bitmap header, pixel information and optional color palette.", "Open a BMP in Files for header inspection and native preview when supported.", wiki + "BMP_file_format"],
+  tiff: ["TIFF image (.tif / .tiff)", "TIFF describes raster images using tagged fields. It can package multiple images and use different compression methods.", "Check the signature in Files. Native preview depends on the browser and TIFF variant.", wiki + "TIFF"],
+  ico: ["ICO icon file", "ICO can package multiple icon images at different resolutions and color depths in one file.", "Inspect a local .ico in Files and preview it if the browser supports it.", wiki + "ICO_(file_format)"],
+  svg: ["SVG (Scalable Vector Graphics)", "SVG is an XML-based format for scalable vector graphics built from shapes, paths and text.", "Inspect SVG source as text in Files.", "https://www.w3.org/TR/SVG2/"],
+  opus: ["Opus audio", "Opus is a lossy audio codec designed for speech and music. An .opus file usually wraps the encoded audio in Ogg.", "Inspect the header in Files and try local playback in a compatible browser.", rfc + "rfc6716"],
+  vorbis: ["Vorbis audio", "Vorbis is a lossy audio codec commonly stored in the Ogg container.", "Open an Ogg Vorbis file in Files to inspect it and try native browser playback.", "https://xiph.org/vorbis/doc/Vorbis_I_spec.html"],
+  flac: ["FLAC audio", "FLAC compresses PCM audio losslessly, preserving the decoded audio samples.", "Inspect a .flac header or play it using the Files workspace in a compatible browser.", rfc + "rfc9639"],
+  mp3: ["MP3 audio", "MP3 stores lossy MPEG Audio Layer III frames. A file can also include tags for metadata such as the title and artist.", "Open a local .mp3 in Files for inspection and native playback when supported.", wiki + "MP3"],
+  wav: ["WAV audio", "WAV is a RIFF-based audio container commonly used for uncompressed PCM, with other encodings possible.", "Inspect a .wav header and try native playback. Browser support varies by encoding.", wiki + "WAV"],
+  aiff: ["AIFF audio", "AIFF is an audio file format from Apple, often used for uncompressed PCM. AIFF-C extends it to compressed audio.", "Inspect the header in Files. Browser playback depends on codec support.", wiki + "Audio_Interchange_File_Format"],
+  m4a: ["M4A audio", "M4A is a file extension for audio packaged in an MPEG-4 container, commonly with AAC or Apple Lossless.", "Inspect a local .m4a in Files and try playing it in a compatible browser.", wiki + "MP4_file_format"],
+  ogg: ["Ogg media container", "Ogg packages streams into pages. It can hold codecs such as Vorbis or Opus.", "Inspect a local Ogg file and use the native player if the browser recognizes its streams.", "https://xiph.org/ogg/doc/"],
+  webm: ["WebM media container", "WebM is a web media container based on Matroska. It commonly carries VP8, VP9 or AV1 video with Opus or Vorbis audio.", "Inspect a local .webm in Files and preview it if the browser supports its codecs.", "https://www.webmproject.org/docs/container/"],
+  matroska: ["Matroska (.mkv / .mka)", "Matroska can hold video, audio, subtitles and other tracks in an extensible binary container.", "Check the signature in Files. Playback depends on the browser and embedded codecs.", rfc + "rfc9559"],
+  ebml: ["Extensible Binary Meta Language (EBML)", "EBML describes nested binary elements using identifiers and variable-length fields. Matroska uses EBML as its underlying representation.", "Inspect a local file in Files. A generic EBML header does not determine the media codec.", rfc + "rfc8794"],
+  mp4: ["MP4 media container", "MP4 packages audio, video and related data in a sequence of boxes. The container can carry several different codecs.", "Check the file in Files and try previewing it in a browser with the required codec.", wiki + "MP4_file_format"],
+  mov: ["QuickTime File Format (.mov)", "MOV is Apple's QuickTime container. It can hold audio, video and metadata in nested structures called atoms.", "Open a .mov in Files for inspection. Native playback depends on the browser and codec.", "https://developer.apple.com/documentation/quicktime-file-format"],
+  isobmff: ["ISO Base Media File Format (ISO-BMFF)", "ISO-BMFF defines a box-based media container framework used by formats such as MP4 and HEIF.", "Inspect the file's header in Files. A generic ISO-BMFF signature cannot identify every embedded codec.", wiki + "ISO_base_media_file_format"],
+};
+
+export const guide = {
+  app: "Docbench",
+  origin: "https://docbench.bartek.lol",
+  path: "/formats/",
+  title: "File format guide",
+  description: "Learn how text, document, archive and media formats work, and see what Docbench can validate, inspect, preview or convert locally.",
+  action: ({ mode }) => ({
+    document: "Open example in the editor",
+    pdf: "Open PDF workspace",
+    files: "Open Files workspace",
+  })[mode],
+  entries: {
+    ...Object.fromEntries(Object.entries(textFormats).map(([id, [name, summary, use, source, sample]]) => [
+      id, { name, summary, use, source, sample: sample.replaceAll("\r\n", "\n"), eol: sample.includes("\r\n") ? "CRLF" : "LF", mode: "document" },
+    ])),
+    ...Object.fromEntries(Object.entries(files).map(([id, [name, summary, use, source, mode = "files"]]) => [
+      id, { name, summary, use, source, mode },
+    ])),
+  },
+};

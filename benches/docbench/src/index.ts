@@ -55,6 +55,8 @@ export default {
 
     if (isHtml) {
       headers.set("cache-control", "no-cache");
+    }
+    if (isHtml && ["/", "/index.html"].includes(pathname)) {
       headers.set(
         "link",
         '</index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain", </llms.txt>; rel="describedby"' + ', ' + agentDiscoveryLink("docbench"),

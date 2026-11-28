@@ -7,6 +7,7 @@ const [
   css,
   enhancementsCss,
   i18nRuntime,
+  formatReference,
   i18n,
   yaml,
   marked,
@@ -56,6 +57,7 @@ const [
   readFile("public/styles.css", "utf8"),
   readFile("public/document-enhancements.css", "utf8"),
   readFile("public/i18n-runtime.js", "utf8"),
+  readFile("public/format-reference.js", "utf8"),
   readFile("public/i18n.js", "utf8"),
   readFile("public/vendor/js-yaml.min.js", "utf8"),
   readFile("public/vendor/marked.umd.js", "utf8"),
@@ -330,6 +332,7 @@ const portable = html
   )
   .replace('<script src="/document-formats.js"></script>', `<script>${safeScript(documentFormats)}</script>`)
   .replace('<script src="/local-files.js"></script>', `<script>${safeScript(localFileUi)}</script>`)
+  .replace('<script src="/format-reference.js"></script>', `<script>${safeScript(formatReference)}</script>`)
   .replace('<script src="/app.js"></script>', `<script>${safeScript(portableApp)}</script>`)
   .replace('<script src="/document-history-core.js"></script>', `<script>${safeScript(historyCore)}</script>`)
   .replace('<script src="/document-history.js"></script>', `<script>${safeScript(historyUi)}</script>`)

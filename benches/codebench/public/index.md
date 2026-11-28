@@ -4,6 +4,8 @@
 
 Code Bench is promoted and served at https://codebench.bartek.lol/. User-entered code payloads are processed in the browser instead of uploaded to a Code Bench backend.
 
+- [Barcode symbologies and interactive examples](https://codebench.bartek.lol/barcodes/)
+
 ## What it does
 
 - Generate and style QR codes, including structured Wi-Fi, contact and event payloads.

@@ -15,6 +15,7 @@ const { formatBytes, bindFileDrop } = globalThis.BenchLocalFiles;
 const fileInput = getNode("#files-input");
 const list = getNode("#files-list");
 const metadata = getNode("#files-metadata");
+const fileReference = getNode("#file-format-reference");
 const preview = getNode("#files-preview");
 const heading = getNode("#files-selected");
 const status = getNode("#files-status");
@@ -1245,6 +1246,7 @@ async function showActive() {
   const inspection = ++inspectorRevision;
   releasePreview();
   metadata.replaceChildren();
+  globalThis.benchFormatReference?.render(fileReference, "");
   if (!activeId) {
     if (inspectorSheet.open) inspectorSheet.close();
     heading.removeAttribute("data-i18n-skip");
@@ -1272,6 +1274,9 @@ async function showActive() {
     appendMetadata(info, performance.now() - start);
     const cached = cachedHash(entry);
     if (cached) setHashField(cached);
+    const format = info.format === "zip" && info.extensionHint === "docx"
+      ? "docx" : info.format || globalThis.DocBenchTextFormats.formatHintFromFilename(file.name) || "";
+    globalThis.benchFormatReference?.render(fileReference, format);
     updateTool(entry, info);
     metadata.prepend(field("Virtual path", entry.path));
     if (revision === selectionRevision && !dupController && !hashJob && !dupReport) {
