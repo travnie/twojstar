@@ -4,6 +4,8 @@ Source: https://docbench.bartek.lol/
 
 Description: Complete LLM-oriented description of the local-first Doc Bench document and PDF studio.
 
+- [File formats and local tool capabilities](https://docbench.bartek.lol/formats/)
+
 ## Document workspace
 
 Open HTTPS UTF-8 text URLs up to 5 MiB when the source permits CORS. CSV and HTML open as plain source.

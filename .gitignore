@@ -87,6 +87,8 @@ local.properties
 /benches/codebench/public/vendor/
 /benches/codebench/public/fonts/
 /benches/codebench/public/portable.html
+/benches/codebench/public/barcodes/
+/benches/codebench/public/sitemap.xml
 /benches/codebench/public/*.js
 !/benches/codebench/public/i18n.js
 !/benches/codebench/public/i18n-runtime.js
@@ -95,6 +97,9 @@ local.properties
 /benches/docbench/public/vendor/
 /benches/docbench/public/fonts/
 /benches/docbench/public/portable.html
+/benches/docbench/public/formats/
+/benches/docbench/public/format-reference.js
+/benches/docbench/public/sitemap.xml
 
 /benches/streambench/public/vendor/
 /benches/streambench/public/portable.html

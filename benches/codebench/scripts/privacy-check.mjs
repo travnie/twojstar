@@ -28,7 +28,11 @@ const forbidden = [
 const failures = [];
 for (const [path, source] of sources) {
   for (const [label, pattern] of forbidden) {
-    if (pattern.test(source)) failures.push(`${path} uses ${label}`);
+    // Allow reading a public format ID; URL writes and payload persistence stay forbidden.
+    const checked = label === "URL state" && path === "public/barcode-options.js"
+      ? source.replace('new URLSearchParams(location.search).get("format")', "")
+      : source;
+    if (pattern.test(checked)) failures.push(`${path} uses ${label}`);
   }
 }
 

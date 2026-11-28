@@ -20,6 +20,7 @@ const helperScripts = [
   "qr-output-plus.js",
   "qr-self-test.js",
   "barcode-formats.js",
+  "format-reference.js",
   "barcode-assist.js",
   "barcode-options.js",
   "scanner-compat.js",

@@ -4,11 +4,13 @@
 
 Doc Bench runs at https://docbench.bartek.lol/. It is part of the TRAVNY Bench family and is designed for document inspection, editing and PDF maintenance while keeping source files on the device.
 
+- [File formats and local tool capabilities](https://docbench.bartek.lol/formats/)
+
 ## Files (default workspace)
 
 - Add local files or folders; inspect signatures, MIME hints, metadata and previews without uploading content.
 - Open supported text and PDFs in existing specialist tools, or convert DOCX locally; unsupported formats remain inspectable.
-- Selection and active preview are independent. ZIP listing is read-only; extraction and packing are future work.
+- Selection and active preview are independent. Browse supported archives, extract eligible entries and pack selected files as ZIP.
 
 ## Documents
 

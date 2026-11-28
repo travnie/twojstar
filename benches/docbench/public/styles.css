@@ -1254,6 +1254,9 @@ footer a:hover {
   background: var(--surface);
 }
 
+.format-guide { margin: 12px 0; }
+.files-inspector .format-guide { margin-inline: 12px; }
+
 .answer-guide summary {
   color: var(--text);
   font-weight: 600;

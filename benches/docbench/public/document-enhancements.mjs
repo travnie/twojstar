@@ -214,6 +214,7 @@ function renderParseError(error) {
 }
 
 function updateFormatButton() {
+  globalThis.benchFormatReference?.render($("#document-format-reference"), formatSelect.value);
   const format = formatSelect.value;
   const enabled = ["json", "jsonc", "json5", "jsonl", "yaml", "xml"].includes(format);
   const jsonFamily = ["json", "jsonc", "json5", "jsonl"].includes(format);
