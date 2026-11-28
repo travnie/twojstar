@@ -1,5 +1,6 @@
 // Canonical local-only virtual file queue; never reads file bytes on insertion.
 let storeSerial = 0;
+const compareNames = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
 
 export function adjacentVisibleId(ids, currentId, step) {
   if (!Array.isArray(ids) || (step !== -1 && step !== 1)) return null;
@@ -91,7 +92,7 @@ export function createFileStore({ limit = 100 } = {}) {
         if (sort === "size") value = a.size - b.size;
         else if (sort === "modified") value = a.modified - b.modified;
         else if (sort === "type") value = a.type.localeCompare(b.type);
-        else value = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+        else value = compareNames(a.name, b.name);
         return (descending ? -1 : 1) * value || a.id.localeCompare(b.id);
       }).map(details);
   }

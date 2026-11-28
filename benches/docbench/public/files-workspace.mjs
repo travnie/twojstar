@@ -411,25 +411,22 @@ function iconFor(entry) {
   return "▤";
 }
 
-function renderList() {
-  if (folder && !store.folders().includes(folder)) folder = "";
-  const entries = currentVisible();
+let renderedRows = [];
+let renderedFileNote = "";
+
+function rebuildFileRows(entries, note) {
   const ids = entries.map((entry) => entry.id);
   const fragment = document.createDocumentFragment();
-  for (const entry of entries) {
+  renderedRows = entries.map((entry) => {
     const row = element("div", "files-row");
-    row.classList.toggle("files-row-active", entry.active);
-    row.classList.toggle("files-row-selected", entry.selected);
     const checkbox = element("input", "files-checkbox");
     checkbox.type = "checkbox";
-    checkbox.checked = entry.selected;
     checkbox.setAttribute("aria-label", "Select " + entry.name);
     checkbox.addEventListener("change", () => {
       store.choose(entry.id, { toggle: true, focus: false });
     });
     const button = element("button", "files-item");
     button.type = "button";
-    button.setAttribute("aria-current", entry.active ? "true" : "false");
     const name = element("span", "files-item-name", entry.name);
     name.dataset.i18nSkip = "";
     button.append(
@@ -459,12 +456,36 @@ function renderList() {
     button.addEventListener("dblclick", () => openDialog());
     row.append(checkbox, button);
     fragment.append(row);
-  }
-  if (!entries.length) {
-    fragment.append(element("p", "files-note", store.count()
-      ? "No files match the current filters." : "Add files to begin."));
-  }
+    return { id: entry.id, row, checkbox, button, active: null, selected: null };
+  });
+  if (note) fragment.append(element("p", "files-note", note));
+  renderedFileNote = note;
   list.replaceChildren(fragment);
+}
+
+function renderList() {
+  const available = store.folders();
+  if (folder && !available.includes(folder)) folder = "";
+  const entries = currentVisible();
+  const note = entries.length ? "" : store.count()
+    ? "No files match the current filters." : "Add files to begin.";
+  if (note !== renderedFileNote || entries.length !== renderedRows.length
+    || entries.some((entry, index) => entry.id !== renderedRows[index].id)) {
+    rebuildFileRows(entries, note);
+  }
+  entries.forEach((entry, index) => {
+    const rendered = renderedRows[index];
+    if (entry.active !== rendered.active) {
+      rendered.row.classList.toggle("files-row-active", entry.active);
+      rendered.button.setAttribute("aria-current", String(entry.active));
+      rendered.active = entry.active;
+    }
+    if (entry.selected !== rendered.selected) {
+      rendered.row.classList.toggle("files-row-selected", entry.selected);
+      rendered.checkbox.checked = entry.selected;
+      rendered.selected = entry.selected;
+    }
+  });
   list.classList.toggle("files-list-grid", viewMode === "grid");
   const selectedCount = store.selectedIds().length;
   count.textContent = store.count() + " · " + selectedCount + " selected";
@@ -472,7 +493,7 @@ function renderList() {
   removeButton.disabled = selectedCount === 0;
   previewButton.disabled = !store.activeId();
   inspectButton.disabled = previewButton.disabled;
-  selectVisible.disabled = !ids.length;
+  selectVisible.disabled = !entries.length;
   packZipButton.disabled = selectedCount === 0 || Boolean(zipController);
   compressionSelect.disabled = Boolean(zipController);
   duplicatesButton.disabled = dupController ? false
@@ -480,15 +501,15 @@ function renderList() {
   duplicatesButton.textContent = dupController ? "Cancel scan" : "Find duplicates";
   hashButton.disabled = !store.activeId() || Boolean(hashJob) || Boolean(dupController);
 
-  const available = store.folders();
-  const requested = folder;
-  folderSelect.replaceChildren(new Option("All folders", ""));
-  for (const path of available) {
-    const option = new Option(path, path);
-    option.dataset.i18nSkip = "";
-    folderSelect.add(option);
+  const options = folderSelect.options;
+  if (options.length !== available.length + 1
+    || available.some((path, index) => path !== options[index + 1].value)) {
+    folderSelect.replaceChildren(new Option("All folders", ""), ...available.map((path) => {
+      const option = new Option(path, path);
+      option.dataset.i18nSkip = "";
+      return option;
+    }));
   }
-  if (requested && !available.includes(requested)) folder = "";
   folderSelect.value = folder;
   viewList.setAttribute("aria-pressed", String(viewMode === "list"));
   viewGrid.setAttribute("aria-pressed", String(viewMode === "grid"));
@@ -1545,9 +1566,11 @@ bindFileDrop(list, addFiles);
 store.subscribe(() => {
   if (audioDockId && !store.get(audioDockId)) closeAudioDock();
   pruneHashCache();
-  const visibleIds = store.visible().map((entry) => entry.id).join("\n");
-  if (dupController && visibleIds !== dupScanIds) dupController.abort();
-  if (lastDupResult && visibleIds !== lastDupScanIds) lastDupResult = null;
+  if (dupController || lastDupResult) {
+    const visibleIds = store.visible().map((entry) => entry.id).join("\n");
+    if (dupController && visibleIds !== dupScanIds) dupController.abort();
+    if (lastDupResult && visibleIds !== lastDupScanIds) lastDupResult = null;
+  }
   renderList();
   if (dupReport) {
     const fresh = filterDupReport(dupReport);
