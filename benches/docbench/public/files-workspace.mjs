@@ -465,7 +465,8 @@ async function runDuplicateScan(requestSignal) {
           const restore = showActive();
           const restoreRevision = selectionRevision;
           if (outcome) restore.then(() => {
-            if (!dupController && !hashJob && selectionRevision === restoreRevision && !filesPanel.hidden) {
+            if (!dupController && hashJob?.id !== store.activeId()
+              && selectionRevision === restoreRevision && !filesPanel.hidden) {
               setStatus(outcome.message, Boolean(outcome.failed));
             }
           });
@@ -1518,13 +1519,13 @@ async function showActive() {
     globalThis.benchFormatReference?.render(fileReference, format);
     updateTool(entry, info);
     metadata.prepend(field("Virtual path", entry.path));
-    if (revision === selectionRevision && !dupController && !hashJob && !dupReport) {
+    if (revision === selectionRevision && !dupController && hashJob?.id !== activeId && !dupReport) {
       setStatus(info.mismatch ? "Signature mismatch" : info.label, info.mismatch);
     }
     await renderPreview(file, info, revision);
   } catch (error) {
     if (revision !== selectionRevision || store.activeId() !== activeId) return;
-    if (!dupController && !hashJob) setStatus("Inspection failed", true);
+    if (!dupController && hashJob?.id !== activeId) setStatus("Inspection failed", true);
     emptyPreview(error.message || "Could not read the file.");
   }
 }
