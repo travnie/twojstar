@@ -435,8 +435,14 @@
               <button id="files-open-tool" class="button compact primary" type="button">Open in tool</button>
               <button id="files-play-audio" class="button compact" type="button" hidden>Play audio</button>
               <button id="files-hash" class="button compact" type="button" hidden>Hash SHA-256</button>
+              <button id="files-read-metadata" class="button compact" type="button" hidden>Read embedded metadata</button>
             </div>
             <dl id="files-metadata" class="files-metadata"></dl>
+            <section id="files-embedded-metadata" class="files-embedded-metadata" aria-label="Embedded metadata" hidden>
+              <p id="files-embedded-status" class="files-note" role="status"></p>
+              <dl id="files-embedded-fields" class="files-metadata"></dl>
+              <img id="files-embedded-cover" alt="Embedded cover art" hidden>
+            </section>
             <details class="answer-guide format-guide" id="file-format-reference" data-i18n-skip hidden>
               <summary>About this file format</summary>
               <p data-format-summary></p>

@@ -20,6 +20,14 @@ within the editor's existing history limit.
 On phones, File details opens the active file's inspector as a bottom sheet.
 The same file properties and contextual actions appear inline on wider screens.
 
+**Read embedded metadata** runs locally on demand. Inspect EXIF, orientation,
+ICC profile names and embedded GPS in supported JPEG, TIFF, PNG and HEIF
+images. Read tags, cover art, codecs, dimensions and track properties in
+supported audio/video containers. Covers up to 2 MiB, first 16 media tracks,
+24 MiB media read budget and 48 MiB image limit. No geocoding or metadata edits.
+[exifr source](https://github.com/MikeKovarik/exifr/tree/v7.1.3) ·
+[Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.5).
+
 ZIP folders list entries from the central directory. Preview entry reads one
 eligible stored or DEFLATE entry up to 8 MiB, verifies CRC-32 and uses the Files
 preview. Back to ZIP restores the folder and selection.
