@@ -430,9 +430,11 @@ function folderButton(path, label, destination) {
   }
   if (path === folder) button.setAttribute("aria-current", "location");
   button.addEventListener("click", () => {
-    if (path && !expandedFolders.has(path)) {
-      expandedFolders.add(path);
-      renderedFolderPath = null;
+    for (let branch = path; branch; branch = branch.slice(0, Math.max(0, branch.lastIndexOf("/")))) {
+      if (!expandedFolders.has(branch)) {
+        expandedFolders.add(branch);
+        renderedFolderPath = null;
+      }
     }
     folder = path;
     renderList();
