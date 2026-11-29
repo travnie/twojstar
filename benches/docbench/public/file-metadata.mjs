@@ -13,7 +13,7 @@ export async function inspectEmbeddedMetadata(file, kind, signal) {
   if (kind === "image" && file.size > MAX_METADATA_IMAGE_BYTES) {
     throw new Error("Image metadata inspection supports up to 48 MiB.");
   }
-  const portableSource = globalThis.__docbenchMetadataWorker;
+  const portableSource = globalThis.__docbenchMetadataWorkers?.[kind];
   const workerUrl = portableSource
     ? URL.createObjectURL(new Blob([portableSource], { type: "text/javascript" }))
     : "";

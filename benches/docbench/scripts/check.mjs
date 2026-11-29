@@ -179,7 +179,7 @@ for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs
   await access(path);
 }
 if (!portableFiles.includes("function inspectEmbeddedMetadata(")
-  || !portableFiles.includes("globalThis.__docbenchMetadataWorker")
+  || !portableFiles.includes("globalThis.__docbenchMetadataWorkers")
   || !portableFiles.includes('id="metadata-licenses"')) {
   throw new Error("Embedded metadata worker or notices missing from portable build.");
 }

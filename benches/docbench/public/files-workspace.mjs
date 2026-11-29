@@ -1435,7 +1435,7 @@ async function showActive() {
     const info = await inspectLocalFile(file);
     if (inspection !== inspectorRevision || store.activeId() !== activeId) return;
     appendMetadata(info, performance.now() - start);
-    embeddedKind = metadataKind(info.signature);
+    embeddedKind = metadataKind(info.format) || (!info.mismatch ? metadataKind(info.extensionHint) : "");
     embeddedButton.hidden = !embeddedKind;
     const cached = cachedHash(entry);
     if (cached) setHashField(cached);
