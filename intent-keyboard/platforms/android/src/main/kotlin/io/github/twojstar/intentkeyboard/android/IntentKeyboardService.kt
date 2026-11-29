@@ -148,9 +148,12 @@ class IntentKeyboardService : InputMethodService() {
 
     private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(44)
 
-    // Short rows leave little slack, so they grow with the system font size.
-    private fun compactRowHeight(base: Int): Int =
-        (dp(base) * resources.configuration.fontScale.coerceIn(1f, 1.5f)).toInt()
+    // Labels fit a short row up to a font scale of about 1.3; growing it earlier would push the
+    // host field off a landscape screen again. Beyond that the rows follow the text.
+    private fun compactRowHeight(base: Int): Int {
+        val growth = (resources.configuration.fontScale / ROW_FITS_FONT_SCALE).coerceIn(1f, 1.3f)
+        return (dp(base) * growth).toInt()
+    }
 
     // The platform button padding would eat most of a short row.
     private fun Button.fitShortRow() {
@@ -859,6 +862,7 @@ class IntentKeyboardService : InputMethodService() {
     private companion object {
         const val AUTO_RENDER_DEBOUNCE_MS = 450L
         const val COMPACT_HEIGHT_DP = 480
+        const val ROW_FITS_FONT_SCALE = 1.3f
         const val STATUS_PREVIEW_PENDING = "Preview updates after a short pause…"
         const val STATUS_RENDERING = "Rendering…"
         const val STATUS_COMMIT_FAILED = "Commit failed. Draft preserved."
