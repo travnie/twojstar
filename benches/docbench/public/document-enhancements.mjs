@@ -1175,20 +1175,33 @@ function renderMarkdown() {
 }
 
 let previewRevision = 0;
+let pendingTransform = false;
 const runtimes = globalThis.DocBenchRuntimes;
 
-function withParsers(kinds, run, fail = renderJsonTransformError, isCurrent = () => true) {
+function withParsers(kinds, run, {
+  fail = renderJsonTransformError, isCurrent = () => true, previewOnly = false, mutates = false,
+} = {}) {
+  if (mutates && pendingTransform) return;
   const missing = kinds.filter(runtimes.needs);
   if (!missing.length) return run();
   const revision = state.documentRevision;
   const source = editor.value;
   const format = formatSelect.value;
-  const current = () => revision === state.documentRevision && source === editor.value
+  const current = () => (previewOnly || revision === state.documentRevision) && source === editor.value
     && format === formatSelect.value && isCurrent();
+  if (mutates) {
+    pendingTransform = true;
+    saveButton.disabled = downloadButton.disabled = true;
+    setStatus("neutral", "Loading parser…");
+  }
   return Promise.all(missing.map(runtimes.load)).then(
     () => { if (current()) run(); },
     (error) => { if (current()) fail(error); },
-  );
+  ).finally(() => {
+    if (!mutates) return;
+    pendingTransform = false;
+    saveButton.disabled = downloadButton.disabled = false;
+  });
 }
 
 function renderEnhancedPreview() {
@@ -1199,9 +1212,11 @@ function renderEnhancedPreview() {
     preview.textContent = editor.value;
     setStatus("neutral", "Loading parser…");
   }
-  return withParsers([format], renderReadyPreview,
-    (error) => renderParseError({ message: error.message }),
-    () => revision === previewRevision);
+  return withParsers([format], renderReadyPreview, {
+    fail: (error) => renderParseError({ message: error.message }),
+    isCurrent: () => revision === previewRevision,
+    previewOnly: true,
+  });
 }
 
 function renderReadyPreview() {
@@ -1449,6 +1464,7 @@ async function chooseSaveHandle(snapshot) {
 }
 
 async function saveDocument() {
+  if (pendingTransform) return;
   const snapshot = currentDocumentSnapshot();
   const linkedHandle = state.handle;
   try {
@@ -1788,7 +1804,7 @@ formatButton.addEventListener("click", (event) => {
   if (format === "yaml" && runtimes.needs(format)) {
     event.stopImmediatePropagation();
     statusBadge.dataset.formatResult = "failed";
-    void withParsers([format], () => formatButton.click());
+    void withParsers([format], () => formatButton.click(), { mutates: true });
     return;
   }
   if (!["jsonc", "json5", "jsonl"].includes(format)) return;
@@ -1802,15 +1818,17 @@ formatButton.addEventListener("click", (event) => {
     } catch (error) {
       renderJsonTransformError(error);
     }
-  });
+  }, { mutates: true });
 }, true);
 
 jsonConvert.addEventListener("click", () => {
   const target = jsonTarget.value;
   const format = formatSelect.value;
   const parsers = format === "json5" ? ["json5", "repair"] : [target];
-  void withParsers(parsers, () => convertCurrentJson(target), renderJsonTransformError,
-    () => jsonTarget.value === target);
+  void withParsers(parsers, () => convertCurrentJson(target), {
+    isCurrent: () => jsonTarget.value === target,
+    mutates: true,
+  });
 });
 
 function convertCurrentJson(target) {
@@ -1840,13 +1858,13 @@ function convertCurrentJson(target) {
 minifyButton.addEventListener("click", () => {
   void withParsers([formatSelect.value], () => {
     try { transformJsonFamily("minify"); } catch (error) { renderJsonTransformError(error); }
-  });
+  }, { mutates: true });
 });
 
 repairButton.addEventListener("click", () => {
   void withParsers(["repair"], () => {
     try { repairJsonDocument(); } catch (error) { renderJsonTransformError(error); }
-  });
+  }, { mutates: true });
 });
 
 validateButton.addEventListener("click", (event) => {
