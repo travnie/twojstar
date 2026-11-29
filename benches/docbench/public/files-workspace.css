@@ -493,8 +493,36 @@
 }
 .files-explorer-search { flex: 1 1 120px; }
 .files-explorer-search input { width: 100%; }
-.files-explorer-folder { flex: 1 1 130px; }
-.files-explorer-folder select { width: 100%; }
+.files-folder-navigation {
+  margin: 0 0 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: .78rem;
+}
+.files-folder-navigation summary { cursor: pointer; }
+.files-folder-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.files-folder-path button + button::before {
+  content: "›";
+  margin-inline-end: .35em;
+  color: var(--muted);
+}
+.files-folder-tree { max-height: 11rem; overflow: auto; }
+.files-folder-tree ul { margin: 0; padding-inline-start: 10px; list-style: none; }
+.files-folder-tree > ul { padding-inline-start: 0; }
+.files-folder-tree li { margin-block: 3px; }
+.files-folder-navigation button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.files-folder-navigation button[aria-current="location"] { border-color: var(--accent); }
 .files-explorer-views { display: flex; gap: 4px; }
 .files-explorer-views [aria-pressed="true"] { border-color: var(--accent); }
 .files-row {

@@ -137,7 +137,7 @@ const filesController = filesWorkspace
   .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
   .replace('import { createZipTree } from "./zip-tree.mjs";', "")
   .replace('import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,\n  extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";', "")
-  .replace('import { createFileStore, adjacentVisibleId, createFileIngress } from "./file-store.mjs";', "")
+  .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders } from "./file-store.mjs";', "")
   .replace('import { isTextFile, resolveFileTool } from "./file-routing.mjs";', "")
   .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";', "")
   .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "");
