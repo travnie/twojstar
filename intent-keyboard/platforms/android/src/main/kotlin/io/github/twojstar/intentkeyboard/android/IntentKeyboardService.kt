@@ -58,6 +58,7 @@ class IntentKeyboardService : InputMethodService() {
     private var previewView: TextView? = null
     private var engineView: TextView? = null
     private var statusView: TextView? = null
+    private var compact = false
     private var modeButton: Button? = null
     private var revertButton: Button? = null
     private var pageButton: Button? = null
@@ -85,9 +86,9 @@ class IntentKeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        // A phone in landscape has little height to spare: shorter keys, one-line draft and
-        // preview, no engine line. The view is rebuilt when the configuration changes.
-        val compact = compactHeight()
+        // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
+        // engine line only for a failure. The view is rebuilt when the configuration changes.
+        compact = resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
         val textPadding = if (compact) 0 else dp(4)
         setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
         // Without its own background the keyboard shows whatever the app draws underneath.
@@ -97,22 +98,22 @@ class IntentKeyboardService : InputMethodService() {
         rawView = TextView(context).also { view ->
             view.textSize = 14f
             view.setPadding(dp(8), textPadding, dp(8), textPadding)
-            if (compact) view.keepEndOnOneLine()
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.START)
             addView(view, matchWidth())
         }
 
         previewView = TextView(context).also { view ->
             view.textSize = 16f
             view.setPadding(dp(8), textPadding, dp(8), textPadding)
-            if (compact) view.keepEndOnOneLine()
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.START)
             addView(view, matchWidth())
         }
 
         engineView = TextView(context).also { view ->
             view.textSize = 11f
             view.gravity = Gravity.END
-            view.setPadding(dp(8), 0, dp(8), dp(6))
-            if (compact) view.visibility = View.GONE
+            view.setPadding(dp(8), 0, dp(8), if (compact) 0 else dp(6))
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.END)
             addView(view, matchWidth())
         }
 
@@ -130,24 +131,34 @@ class IntentKeyboardService : InputMethodService() {
             view.textSize = 12f
             view.gravity = Gravity.CENTER_HORIZONTAL
             view.setPadding(dp(8), textPadding, dp(8), 0)
-            if (compact) view.keepEndOnOneLine()
+            // Status messages say what happened first, so keep their beginning.
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.END)
             addView(view, matchWidth())
         }
 
         refreshViews()
     }
 
-    private fun compactHeight(): Boolean =
-        resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
-
-    private fun TextView.keepEndOnOneLine() {
+    private fun TextView.keepOneLine(cut: TextUtils.TruncateAt) {
         isSingleLine = true
-        ellipsize = TextUtils.TruncateAt.START
+        ellipsize = cut
     }
 
-    private fun keyHeight(): Int = dp(if (compactHeight()) 32 else 42)
+    private fun keyHeight(): Int = if (compact) compactRowHeight(32) else dp(42)
 
-    private fun barHeight(): Int = dp(if (compactHeight()) 34 else 44)
+    private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(44)
+
+    // Short rows leave little slack, so they grow with the system font size.
+    private fun compactRowHeight(base: Int): Int =
+        (dp(base) * resources.configuration.fontScale.coerceIn(1f, 1.5f)).toInt()
+
+    // The platform button padding would eat most of a short row.
+    private fun Button.fitShortRow() {
+        if (!compact) return
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(paddingLeft, 0, paddingRight, 0)
+    }
 
     override fun onWindowShown() {
         super.onWindowShown()
@@ -293,6 +304,7 @@ class IntentKeyboardService : InputMethodService() {
 
         modeButton = Button(context).also { button ->
             button.isAllCaps = false
+            button.fitShortRow()
             button.setOnClickListener { cycleRegister() }
             addView(button, weighted())
         }
@@ -300,12 +312,14 @@ class IntentKeyboardService : InputMethodService() {
         addView(Button(context).apply {
             text = "Render"
             isAllCaps = false
+            fitShortRow()
             setOnClickListener { renderBuffer() }
         }, weighted())
 
         revertButton = Button(context).also { button ->
             button.text = "Revert"
             button.isAllCaps = false
+            button.fitShortRow()
             button.setOnClickListener { revertPreview() }
             addView(button, weighted())
         }
@@ -313,6 +327,7 @@ class IntentKeyboardService : InputMethodService() {
         addView(Button(context).apply {
             text = "Commit"
             isAllCaps = false
+            fitShortRow()
             setOnClickListener { commitBuffer() }
         }, weighted())
     }
@@ -785,6 +800,9 @@ class IntentKeyboardService : InputMethodService() {
             is LocalSemanticRuntimeState.Ready -> "engine: Local · ${compactName(state.displayName)}"
             is LocalSemanticRuntimeState.Failed -> "engine: Mechanical · ${state.message}"
         }
+        // This is the only place a model load failure is explained, so a short keyboard keeps it.
+        val hidden = compact && semanticState !is LocalSemanticRuntimeState.Failed
+        engineView?.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
     private fun compactName(name: String): String =
