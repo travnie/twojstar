@@ -16,6 +16,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -166,8 +167,21 @@ class SetupActivity : Activity() {
             )
         }
 
+        // Pad a wrapper, not the ScrollView: shrinking the ScrollView keeps the focused field
+        // above the keyboard.
+        val screen = FrameLayout(this).apply {
+            addView(
+                root,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            padForSystemBars(includeTop = true, includeIme = true)
+        }
+
         setContentView(
-            root,
+            screen,
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,

@@ -1,10 +1,13 @@
 package io.github.twojstar.intentkeyboard.android
 
+import android.graphics.Color
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Button
@@ -82,6 +85,9 @@ class IntentKeyboardService : InputMethodService() {
     override fun onCreateInputView(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(6), dp(6), dp(6), dp(8))
+        // Without its own background the keyboard shows whatever the app draws underneath.
+        setBackgroundColor(themeBackgroundColor())
+        padForSystemBars(includeTop = false, includeIme = false)
 
         rawView = TextView(context).also { view ->
             view.textSize = 14f
@@ -120,6 +126,28 @@ class IntentKeyboardService : InputMethodService() {
         }
 
         refreshViews()
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        matchNavigationIconsToBackground()
+    }
+
+    private fun themeBackgroundColor(): Int {
+        val attributes = obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
+        return try {
+            attributes.getColor(0, Color.WHITE)
+        } finally {
+            attributes.recycle()
+        }
+    }
+
+    // The system draws its hide and switch-keyboard icons over our background.
+    private fun matchNavigationIconsToBackground() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val light = Color.luminance(themeBackgroundColor()) > 0.5f
+        val mask = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window?.window?.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
