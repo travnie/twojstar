@@ -9,10 +9,12 @@ import {
   readPdfAttachments,
   readPdfMetadata,
   readPdfOutline,
+  readPdfSourceDetails,
   replacePdfAttachments,
   replacePdfMetadata,
   verifyPdfAttachments,
   verifyPdfMetadata,
+  verifyPdfOutputDetails,
   remapOutline,
   remapOutlineToPagePlan,
   replacePdfOutline,
@@ -305,6 +307,7 @@ assert.ok(!mixedXmp.includes("Old mixed title"));
 
 const attachmentDocument = await PDFLib.PDFDocument.create({ updateMetadata: false });
 attachmentDocument.addPage([100, 100]);
+attachmentDocument.setTitle("Source with attachments");
 await attachmentDocument.attach(new TextEncoder().encode("hello attachment"), "note.txt", {
   mimeType: "text/plain",
   description: "Doc Bench attachment test",
@@ -322,6 +325,33 @@ assert.equal(attachments[0].afRelationship, "Data");
 assert.equal(attachments[0].description, "Doc Bench attachment test");
 assert.equal(attachments[0].creationDate, "2023-01-02T03:04:05.000Z");
 assert.equal(attachments[0].modificationDate, "2024-02-03T04:05:06.000Z");
+
+let inspectionLoads = 0;
+const inspectionLibrary = {
+  ...PDFLib,
+  PDFDocument: {
+    load(bytes, options) {
+      inspectionLoads += 1;
+      return PDFLib.PDFDocument.load(bytes, options);
+    },
+  },
+};
+const details = await readPdfSourceDetails(attachmentBytes, inspectionLibrary);
+assert.equal(inspectionLoads, 1, "opening metadata and attachments should share a parse");
+assert.equal(details.metadata.title, "Source with attachments");
+assert.deepEqual(details.attachments, attachments);
+assert.equal(details.attachments[0].sourcePdfBytes, attachmentBytes);
+
+await verifyPdfOutputDetails(attachmentBytes, details.metadata, {}, attachments, inspectionLibrary);
+assert.equal(inspectionLoads, 2, "verifying metadata and attachments should share a parse");
+await assert.rejects(
+  verifyPdfOutputDetails(attachmentBytes, { ...details.metadata, title: "Wrong title" }, {}, attachments, PDFLib),
+  /document metadata changed/,
+);
+await assert.rejects(
+  verifyPdfOutputDetails(attachmentBytes, details.metadata, {}, [{ ...attachments[0], data: new Uint8Array([7]) }], PDFLib),
+  /attachment bytes changed/,
+);
 
 const nestedDocument = await PDFLib.PDFDocument.load(attachmentBytes, { updateMetadata: false });
 const nestedNames = nestedDocument.catalog.lookup(PDFLib.PDFName.of("Names"), PDFLib.PDFDict);
