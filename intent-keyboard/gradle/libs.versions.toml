@@ -1,11 +1,11 @@
 [versions]
-androidGradlePlugin = "9.5.2"
+androidGradlePlugin = "9.5.3"
 androidCompileSdk = "37"
 androidMinSdk = "26"
 coroutines = "1.11.0"
 junit4 = "4.13.2"
 ktor = "3.6.1"
-litertLm = "0.19.1"
+litertLm = "0.20.0"
 serialization = "1.13.0"
 
 [libraries]
