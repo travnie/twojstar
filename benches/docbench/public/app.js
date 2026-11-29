@@ -728,7 +728,7 @@
     if (documentWorkspace.hidden && pdfWorkspace.hidden) return;
     event.preventDefault();
     if (!documentWorkspace.hidden) {
-      saveFile();
+      if (!$("#save-button").disabled) saveFile();
       return;
     }
     const pdfSave = $("#pdf-save-button");

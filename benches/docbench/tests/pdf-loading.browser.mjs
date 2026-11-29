@@ -68,8 +68,28 @@ async function checkDocumentParsers() {
   doc.querySelector("#repair-button").click();
   const save = doc.querySelector("#save-button");
   check(save.disabled && doc.querySelector("#download-button").disabled, "Save can overtake pending repair");
+  let exports = 0;
+  const picker = win.showSaveFilePicker;
+  const click = win.HTMLAnchorElement.prototype.click;
+  win.showSaveFilePicker = async () => {
+    exports++;
+    throw new win.DOMException("Test picker", "AbortError");
+  };
+  win.HTMLAnchorElement.prototype.click = function () {
+    if (this.download) exports++;
+    else click.call(this);
+  };
+  const pressSave = () => editor.dispatchEvent(new win.KeyboardEvent("keydown", {
+    key: "s", ctrlKey: true, bubbles: true, cancelable: true,
+  }));
+  pressSave();
+  check(exports === 0, "Save shortcut can overtake pending repair");
   await until(() => !save.disabled);
   check(JSON.parse(editor.value).name === "example", "JSON repair did not complete");
+  pressSave();
+  check(exports === 1, "Save shortcut did not resume after repair");
+  win.showSaveFilePicker = picker;
+  win.HTMLAnchorElement.prototype.click = click;
 }
 try {
   await navigate("/index.html");
