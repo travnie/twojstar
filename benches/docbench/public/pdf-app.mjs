@@ -7,14 +7,13 @@ import {
   formatPdfSize,
   mergePdfAttachmentSets,
   mergePdfAttachmentSourceSets,
-  readPdfAttachments,
-  readPdfMetadata,
+  normalizePdfMetadata,
   readPdfOutline,
+  readPdfSourceDetails,
   remapOutlineToPagePlan,
   replacePdfAttachments,
   replacePdfMetadata,
-  verifyPdfAttachments,
-  verifyPdfMetadata,
+  verifyPdfOutputDetails,
   replacePdfOutline,
 } from "./pdf-core.mjs";
 import { convertPdfStateToDocx } from "./pdf-to-docx.mjs";
@@ -187,28 +186,17 @@ async function makeSource(file) {
 
   await Promise.all([ensurePdfJs(), ensurePdfLib()]);
   const pdf = await openPdfDocument(bytes);
-  let outline, attachments;
+  let outline, details;
   try {
-    [outline, attachments] = await Promise.all([readPdfOutline(pdf), readPdfAttachments(bytes)]);
+    [outline, details] = await Promise.all([readPdfOutline(pdf), readPdfSourceDetails(bytes)]);
   } catch (error) {
     await Promise.allSettled([closePdfDocument(pdf)]);
     throw error;
   }
-  let metadata;
-  try {
-    metadata = await readPdfMetadata(bytes);
-  } catch (error) {
-    console.warn("Could not read PDF metadata; using empty fields.", error);
-    metadata = {
-      title: "",
-      author: "",
-      subject: "",
-      keywords: "",
-      creator: "",
-      producer: "",
-      creationDate: "",
-      modificationDate: "",
-    };
+  let { metadata } = details;
+  if (metadata === null) {
+    console.warn("Could not read PDF metadata; using empty fields.", details.metadataError);
+    metadata = normalizePdfMetadata();
   }
   return {
     filename: file.name || "document.pdf",
@@ -216,7 +204,7 @@ async function makeSource(file) {
     pdf,
     outline,
     metadata,
-    attachments,
+    attachments: details.attachments,
     pageCount: pdf.numPages,
   };
 }
@@ -934,8 +922,7 @@ async function verifyOutput(bytes, expectedPages, expectedOutline, expectedMetad
     if (JSON.stringify(outlineSignature(outline)) !== JSON.stringify(outlineSignature(expectedOutline))) {
       throw new Error("Output verification failed: bookmark tree, style or destinations changed.");
     }
-    await verifyPdfMetadata(bytes, expectedMetadata, metadataChanges);
-    await verifyPdfAttachments(bytes, expectedAttachments);
+    await verifyPdfOutputDetails(bytes, expectedMetadata, metadataChanges, expectedAttachments);
   } finally {
     await closePdfDocument(pdf);
   }

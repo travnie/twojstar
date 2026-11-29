@@ -497,9 +497,13 @@ function synchronizeCatalogXmp(pdfDocument, changes, PDFLib) {
   if (stripped !== xml) writeCatalogMetadataXml(pdfDocument, stripped, PDFLib);
 }
 
-export async function readPdfMetadata(pdfBytes, PDFLib = globalThis.PDFLib) {
+function loadPdfForRead(pdfBytes, PDFLib) {
   if (!PDFLib?.PDFDocument) throw new Error("PDF mutation engine is unavailable.");
-  const pdfDocument = await PDFLib.PDFDocument.load(pdfBytes, { updateMetadata: false });
+  return PDFLib.PDFDocument.load(pdfBytes, { updateMetadata: false });
+}
+
+export async function readPdfMetadata(pdfBytes, PDFLib = globalThis.PDFLib) {
+  const pdfDocument = await loadPdfForRead(pdfBytes, PDFLib);
   return metadataFromDocument(pdfDocument);
 }
 
@@ -513,8 +517,11 @@ export async function verifyPdfMetadata(
   changes = {},
   PDFLib = globalThis.PDFLib,
 ) {
-  if (!PDFLib?.PDFDocument) throw new Error("PDF mutation engine is unavailable.");
-  const pdfDocument = await PDFLib.PDFDocument.load(pdfBytes, { updateMetadata: false });
+  const pdfDocument = await loadPdfForRead(pdfBytes, PDFLib);
+  verifyDocumentMetadata(pdfDocument, expectedMetadata, changes, PDFLib);
+}
+
+function verifyDocumentMetadata(pdfDocument, expectedMetadata, changes, PDFLib) {
   const actualMetadata = metadataFromDocument(pdfDocument);
   if (JSON.stringify(actualMetadata) !== JSON.stringify(expectedMetadata)) {
     throw new Error("Output verification failed: document metadata changed.");
@@ -877,15 +884,29 @@ function collectPdfAttachmentSpecs(pdfDocument, PDFLib, records = null) {
   return results;
 }
 
-export async function readPdfAttachments(pdfBytes, PDFLib = globalThis.PDFLib) {
-  if (!PDFLib?.PDFDocument) throw new Error("PDF mutation engine is unavailable.");
-  const sourcePdfBytes = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
-  const pdfDocument = await PDFLib.PDFDocument.load(sourcePdfBytes, { updateMetadata: false });
+function attachmentsFromDocument(pdfDocument, sourcePdfBytes, PDFLib) {
   return collectPdfAttachmentSpecs(pdfDocument, PDFLib).map((attachment, sourceSpecIndex) => ({
     ...attachment,
     sourcePdfBytes,
     sourceSpecIndex,
   }));
+}
+
+export async function readPdfAttachments(pdfBytes, PDFLib = globalThis.PDFLib) {
+  const sourcePdfBytes = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
+  const pdfDocument = await loadPdfForRead(sourcePdfBytes, PDFLib);
+  return attachmentsFromDocument(pdfDocument, sourcePdfBytes, PDFLib);
+}
+
+export async function readPdfSourceDetails(pdfBytes, PDFLib = globalThis.PDFLib) {
+  const sourcePdfBytes = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
+  const pdfDocument = await loadPdfForRead(sourcePdfBytes, PDFLib);
+  const attachments = attachmentsFromDocument(pdfDocument, sourcePdfBytes, PDFLib);
+  try {
+    return { attachments, metadata: metadataFromDocument(pdfDocument) };
+  } catch (metadataError) {
+    return { attachments, metadata: null, metadataError };
+  }
 }
 
 function attachmentRecordFor(rawSpec, fileSpec, records, PDFLib) {
@@ -1269,6 +1290,23 @@ export async function verifyPdfAttachments(
 ) {
   const expected = expectedAttachments.map(normalizePdfAttachment);
   const actual = await readPdfAttachments(pdfBytes, PDFLib);
+  verifyAttachmentContents(actual, expected);
+}
+
+export async function verifyPdfOutputDetails(
+  pdfBytes,
+  expectedMetadata,
+  metadataChanges,
+  expectedAttachments,
+  PDFLib = globalThis.PDFLib,
+) {
+  const pdfDocument = await loadPdfForRead(pdfBytes, PDFLib);
+  verifyDocumentMetadata(pdfDocument, expectedMetadata, metadataChanges, PDFLib);
+  const expected = expectedAttachments.map(normalizePdfAttachment);
+  verifyAttachmentContents(collectPdfAttachmentSpecs(pdfDocument, PDFLib), expected);
+}
+
+function verifyAttachmentContents(actual, expected) {
   if (actual.length !== expected.length) {
     throw new Error(`Output verification failed: expected ${expected.length} attachments, got ${actual.length}.`);
   }
