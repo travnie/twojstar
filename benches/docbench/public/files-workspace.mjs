@@ -308,40 +308,46 @@ function cancelHash() {
   job?.controller.abort();
 }
 
-async function hashActiveFile() {
-  const id = store.activeId();
-  const entry = id ? store.get(id) : null;
-  if (!entry || hashJob || dupController) return;
+async function hashLocalFile(id, requestSignal) {
+  const entry = store.get(id);
+  if (!entry) return { ok: false, error: "Unknown or stale file ID." };
+  if (filesPanel.hidden) return { ok: false, error: "Open the Files workspace first." };
+  if (requestSignal?.aborted) return { ok: false, error: "Hashing canceled." };
+  if (hashJob || dupController) return { ok: false, error: "A file hash or duplicate scan is already running." };
   const cached = cachedHash(entry);
   if (cached) {
-    setHashField(cached);
+    if (store.activeId() === id) setHashField(cached);
     setStatus("SHA-256 from cache");
-    return;
+    return { ok: true, id, size: entry.size, sha256: cached, cached: true };
   }
   const controller = new AbortController();
+  const signal = requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal;
   hashJob = { controller, id };
   hashButton.disabled = true;
   setStatus("Hashing SHA-256…");
   try {
     const hex = await sha256File(entry.file, {
-      signal: controller.signal,
+      signal,
       onProgress: (done, total) => {
-        if (hashJob?.controller === controller && !controller.signal.aborted && store.activeId() === id && !dupController) {
+        if (hashJob?.controller === controller && !signal.aborted) {
           setStatus(`Hashing SHA-256 · ${formatBytes(done)} / ${formatBytes(total)}`);
         }
       },
     });
-    if (hashJob?.controller !== controller || controller.signal.aborted || !store.get(id)) return;
-    hashCache.set(id, { size: entry.size, modified: entry.modified, hex });
-    if (store.activeId() === id && !dupController) {
-      setHashField(hex);
-      setStatus("SHA-256 computed locally");
+    if (hashJob?.controller !== controller || signal.aborted || !store.get(id)) {
+      return { ok: false, error: "Hashing canceled." };
     }
+    hashCache.set(id, { size: entry.size, modified: entry.modified, hex });
+    if (store.activeId() === id) setHashField(hex);
+    setStatus("SHA-256 computed locally");
+    return { ok: true, id, size: entry.size, sha256: hex, cached: false };
   } catch (error) {
-    if (hashJob?.controller === controller && store.activeId() === id && !dupController) {
-      if (error?.name === "AbortError") setStatus("Hashing canceled");
+    const canceled = signal.aborted || error?.name === "AbortError";
+    if (hashJob?.controller === controller && !dupController) {
+      if (canceled) setStatus("Hashing canceled");
       else setStatus(error?.message || "Hashing failed", true);
     }
+    return { ok: false, error: canceled ? "Hashing canceled." : "Hashing failed." };
   } finally {
     if (hashJob?.controller === controller) hashJob = null;
     hashButton.disabled = !store.activeId() || Boolean(hashJob) || Boolean(dupController);
@@ -393,15 +399,20 @@ function renderDuplicateReport(result, focus = true) {
   if (focus) title.focus();
 }
 
-async function runDuplicateScan() {
+async function runDuplicateScan(requestSignal) {
+  if (filesPanel.hidden) return { ok: false, error: "Open the Files workspace first." };
+  if (requestSignal?.aborted) return { ok: false, error: "Duplicate scan canceled." };
+  if (dupController) return { ok: false, error: "A duplicate scan is already running." };
   const items = store.visible().map((entry) => store.get(entry.id)).filter(Boolean);
-  if (items.length < 2) return;
+  if (items.length < 2) return { ok: false, error: "Open at least two local files." };
   if (zipController || zipJobs.size > 0) {
-    setStatus("Finish or cancel the running archive job before scanning.", true);
-    return;
+    const error = "Finish or cancel the running archive job before scanning.";
+    setStatus(error, true);
+    return { ok: false, error };
   }
   cancelHash();
   const controller = new AbortController();
+  const signal = requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal;
   dupController = controller;
   dupScanIds = items.map((item) => item.id).join("\n");
   dupScanActiveId = store.activeId();
@@ -417,15 +428,14 @@ async function runDuplicateScan() {
   let outcome = null;
   try {
     const result = await findDuplicateGroups(items, {
-      signal: controller.signal,
+      signal,
       onProgress: (index, total, done, size) => {
-        if (dupController === controller && !controller.signal.aborted) {
+        if (dupController === controller && !signal.aborted) {
           setStatus(`Hashing ${index}/${total} · ${formatBytes(done)} of ${formatBytes(size)}`);
         }
       },
     });
-    if (dupController !== controller) return;
-    controller.signal.throwIfAborted();
+    signal.throwIfAborted();
     const files = result.groups.reduce((sum, group) => sum + group.members.length, 0);
     lastDupResult = result;
     lastDupScanActiveId = dupScanActiveId;
@@ -434,10 +444,11 @@ async function runDuplicateScan() {
     setStatus(result.groups.length
       ? `${result.groups.length} duplicate groups · ${files} files`
       : `No exact duplicates among ${result.scanned} files`);
+    return { ok: true, ...result };
   } catch (error) {
-    if (dupController !== controller) return;
-    if (error?.name === "AbortError") outcome = { message: "Duplicate scan canceled." };
+    if (signal.aborted || error?.name === "AbortError") outcome = { message: "Duplicate scan canceled." };
     else outcome = { message: error?.message || "Duplicate scan failed.", failed: true };
+    return { ok: false, error: outcome.failed ? "Duplicate scan failed." : outcome.message };
   } finally {
     if (dupController === controller) {
       dupController = null;
@@ -1758,13 +1769,14 @@ duplicatesButton.addEventListener("click", () => {
   if (dupController) dupController.abort();
   else void runDuplicateScan();
 });
-hashButton.addEventListener("click", () => void hashActiveFile());
+hashButton.addEventListener("click", () => void hashLocalFile(store.activeId()));
 embeddedButton.addEventListener("click", () => void readActiveMetadata());
 bindFileDrop(getNode("#files-drop-zone"), addFiles);
 bindFileDrop(list, addFiles);
 store.subscribe(() => {
   if (audioDockId && !store.get(audioDockId)) closeAudioDock();
   pruneHashCache();
+  if (hashJob && !store.get(hashJob.id)) cancelHash();
   if (dupController || lastDupResult) {
     const visibleIds = store.visible().map((entry) => entry.id).join("\n");
     if (dupController && visibleIds !== dupScanIds) dupController.abort();
@@ -1830,6 +1842,8 @@ globalThis.DocBenchFiles = Object.freeze({
       size: info.size, mismatch: Boolean(info.mismatch),
       evidence: info.evidence, signature: info.signature || null };
   },
+  hashSha256: hashLocalFile,
+  findDuplicates: runDuplicateScan,
   select: (ids) => store.setSelection(ids),
   focus: (id) => store.setActive(id),
 });

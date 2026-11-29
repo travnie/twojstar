@@ -18,6 +18,10 @@ for (const product of ["codebench", "docbench", "streambench"]) {
     assert.equal(ard.host.identifier, product + ".bartek.lol");
     assert.equal(ard.entries[0].type, "text/html");
     assert.equal(ard.entries[0].url, base + "/");
+    if (product === "docbench") {
+      assert.ok(ard.entries[0].capabilities.includes("sha256_local_file"));
+      assert.ok(ard.entries[0].capabilities.includes("find_duplicate_files"));
+    }
     assert.match(agentDiscoveryLink(product), /rel="ard"/);
     const index = await (await get("/.well-known/agent-skills/index.json")).json();
     const skillResponse = await get("/.well-known/agent-skills/" + product + "-browser-tools/SKILL.md");

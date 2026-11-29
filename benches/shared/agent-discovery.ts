@@ -12,7 +12,7 @@ const CONFIG = {
     name: "Doc Bench",
     host: "docbench.bartek.lol",
     description: "Local-first document and PDF workspace with opt-in browser WebMCP access; no server-side document API.",
-    tools: ["read_file_workspace", "inspect_local_file", "select_local_files", "focus_local_file", "read_document", "set_document_text", "validate_document", "format_document", "undo_document", "redo_document", "inspect_document", "preview_document_repairs"],
+    tools: ["read_file_workspace", "inspect_local_file", "sha256_local_file", "find_duplicate_files", "select_local_files", "focus_local_file", "read_document", "set_document_text", "validate_document", "format_document", "undo_document", "redo_document", "inspect_document", "preview_document_repairs"],
     prompt: "Validate an open local document in Doc Bench",
   },
   streambench: {
@@ -33,6 +33,7 @@ function skill(product: BenchProduct): string {
     "No server-side QR generation API; never send user payloads to a remote discovery endpoint.",
   ] : product === "docbench" ? [
     "Use Doc Bench WebMCP only with the current user's open browser document/workspace.",
+    "Use sha256_local_file with an ID from read_file_workspace. find_duplicate_files scans the open Files queue and returns file IDs, sizes and SHA-256 digests.",
     "Document text may be returned to the calling agent only through an explicit tool call.",
     "Do not send private documents to any remote endpoint. No server-side PDF/document API.",
   ] : [

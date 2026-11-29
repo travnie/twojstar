@@ -268,8 +268,9 @@ workers or headers. See [Workers limits](https://developers.cloudflare.com/worke
 
 All three Benches **already** register browser tools through the shared
 [`webmcp-lifecycle.js`](../shared/webmcp-lifecycle.js) and the experimental
-`document.modelContext` API. Docbench currently exposes document read,
-set, validate, format and text-inspection tools. Codebench has QR/barcode
+`document.modelContext` API. Docbench exposes document read, set, validate,
+format and text inspection, plus Files snapshots, header inspection, SHA-256,
+duplicate scans, focus and selection. Codebench has QR/barcode
 tools and scanner-state reporting; Streambench exposes playlist search and
 playback controls.
 No second parallel tool system or speculative remote MCP server is needed.
@@ -532,7 +533,8 @@ drop/size helper and portable build. They are **not** a file manager yet.
    list (size bucket + full-content SHA-256) with a report and one-click
    selection of all but one copy per group. `public/file-hash.mjs` carries a
    hand-rolled incremental SHA-256 verified against `node:crypto` in tests;
-   no new dependency. WebMCP exposure of hash/inspect remains a follow-up.
+   no new dependency. `sha256_local_file` and `find_duplicate_files` share
+   these visible jobs and return IDs, sizes and digests.
 7. **WebMCP per working slice:** add corresponding capability discovery,
    read/inspect, then safe actions to the existing WebMCP registration.
    Verify agent-visible results, browser restrictions and permission flow
