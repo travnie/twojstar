@@ -132,9 +132,9 @@
     register({
       name: "find_duplicate_files",
       title: "Find exact local file duplicates",
-      description: "Run the visible Files duplicate scan over the imported queue. Returns groups with file IDs, sizes and SHA-256 digests. Names, paths and file contents are excluded.",
+      description: "Scan the imported Files queue and replace the current preview with a duplicate report. Returns grouped file IDs, sizes and SHA-256 digests.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: false },
       async execute(input = {}, { signal } = {}) {
         if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length) {
           return { ok: false, error: "This tool takes no arguments." };

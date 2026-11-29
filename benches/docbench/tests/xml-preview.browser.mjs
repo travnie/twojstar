@@ -504,12 +504,15 @@ frame.addEventListener("load", async () => {
     const { id: distinctId } = win.DocBenchFiles.importFile(new win.File(["abd"], "distinct.txt"));
     const hashTool = win.testWebMcpTools.get("sha256_local_file");
     const duplicateTool = win.testWebMcpTools.get("find_duplicate_files");
-    if (!hashTool || !duplicateTool) throw Error("File diagnostic tools were not registered");
+    if (!hashTool || !duplicateTool || duplicateTool.annotations.readOnlyHint !== false) {
+      throw Error("File diagnostic registration or preview annotation is missing");
+    }
     const digest = await hashTool.execute({ id: originalId });
     const cached = await hashTool.execute({ id: originalId });
     if (!digest.ok || digest.cached || cached.cached !== true
       || digest.sha256 !== "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-      || cached.sha256 !== digest.sha256 || win.DocBenchFiles.snapshot().activeId !== distinctId) {
+      || cached.sha256 !== digest.sha256 || win.DocBenchFiles.snapshot().activeId !== distinctId
+      || inspectionStatus.textContent.includes("SHA-256")) {
       throw Error("Hash tool did not share the cache or preserve the active file");
     }
     win.DocBenchFiles.focus(originalId);
