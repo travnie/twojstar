@@ -6,6 +6,17 @@ Description: Complete LLM-oriented description of the local-first Doc Bench docu
 
 - [File formats and local tool capabilities](https://docbench.bartek.lol/formats/)
 
+## Files workspace
+
+- Import local files and folders. Navigate folders, search, sort, and select
+  files independently of the active preview.
+- Read file signatures and embedded image, audio and video metadata on demand.
+  Compute SHA-256 and group exact duplicates across the imported queue.
+- Browse ZIP/ZIP64, WinZip AES, TAR/TAR.GZ, 7z and RAR. Preview supported nested
+  archives up to three levels, with an 8 MiB budget per previewed entry.
+  Extract eligible entries or pack selected files as standard ZIP.
+- [Shipped formats and resource limits](https://github.com/travnie/twojstar/tree/main/benches/docbench#implemented)
+
 ## Document workspace
 
 Open HTTPS UTF-8 text URLs up to 5 MiB when the source permits CORS. CSV and HTML open as plain source.

@@ -1,7 +1,7 @@
 # File Workbench: research and direction
 
-Status: working product direction / engine evaluation (2026-11-08).
-Not a claim that proposed features already ship.
+Product direction and engine evaluation. Shipping status in the
+[README](README.md). Active work ordered under [Practical sequencing](#practical-sequencing).
 
 Docbench is already a **local-first document and PDF studio**. Expand that
 existing application into a general-purpose file workbench rather than creating
@@ -228,7 +228,7 @@ that do not receive file contents; its memory/CPU quota is not a browser
 processing limit. A server-only conversion would require a separate, explicitly
 approved future product change with visible upload consent, retention/deletion
 policy and matching updates to the local-first contract here and in the
-[ChatGPT file viewer plan](CHATGPT_PLUGIN.md). R2/Containers are **not**
+[ChatGPT file viewer plan](plugin/CHATGPT_PLUGIN.md). R2/Containers are **not**
 authorized or in scope for this workbench implementation.
 
 **UI plane:** evolve the existing Docbench shell; start with the Files
@@ -310,7 +310,7 @@ checks. Register tools only when their implementation actually ships.
 
 **Boundary:** WebMCP runs in the webpage/browser, not an authenticated remote
 file server. The separate
-[ChatGPT file-entrypoint/MCP App plan](CHATGPT_PLUGIN.md) is a host-provided
+[ChatGPT file-entrypoint/MCP App plan](plugin/CHATGPT_PLUGIN.md) is a host-provided
 file resource workflow. It must reuse the same Docbench adapters where
 possible, but retain its own host permission/ETag contract. Neither WebMCP
 nor the MCP App authorizes uploading local file bytes through the Worker.
@@ -498,50 +498,35 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
 
 ## Practical sequencing
 
-Existing baseline: deployed Files tab, bounded signature detection, one-file
-native preview, read-only ZIP central-directory index, shared local-file
-drop/size helper and portable build. They are **not** a file manager yet.
+### Shipped baseline
 
-1. **Explorer UI slice:** same current workspace, list/grid and basic virtual
-   folders; separate focus from multi-selection; search/sort and selection
-   tray; keyboard/mobile handling. Compile Svelte 5 and one credible Dart/
-   Jaspr or other atypical slice before deciding; no Documents/PDF rewrite.
-2. **Preview surfaces:** modal image lightbox and audio mini-player, video
-   viewer, metadata drawer, same virtual-entry APIs, object URL cleanup and
-   constrained native media handling. Keep browser feature fallbacks explicit.
-   Shipped for local files, including the mobile File details sheet.
-3. **First packing operation:** select multiple local files, stream a ZIP with
-   progress/cancel, collision-safe paths and round-trip tests. Benchmark
-   zip.js against existing fflate for constrained small files before picking
-   the primary archive writer; do not copy GB files into RAM.
-4. **Archive explorer:** browse selected nested ZIP entries without full
-   inflation, then 7z/RAR/TAR/modern compression through tested read adapters.
-   Apply safety budgets before extraction, and do not advertise unsupported
-   encryption or writable formats.
-   Shipped for ZIP, ustar, basic GNU TAR, and PAX path/size overrides.
-   Folder tree, individual extraction, 8 MiB previews. TAR validates headers.
-   Single-member gzip TAR decodes locally with 32 MiB compressed and expanded limits.
-5. **Inspector plugins:** exifr / music-metadata / Mediabunny for richer image
-   and audio/video reports. Add JXL/AVIF/HEIC/QOI via lazily loaded decoders
-   only where needed. Preserve baseline browser and portable UX.
-6. **Distinctive diagnostics and Bench Lab:** text token/Unicode analysis from
-   inside safe archive entries, metadata privacy review, image/audio
-   comparisons, duplicates/hashes and reproducible engine benchmarks.
-   Promote proven adapters to the capability registry one at a time.
-   Shipped 2026-11-28: on-demand SHA-256 in the Files inspector (bounded
-   chunked read, cached per file) and exact-duplicate grouping over the file
-   list (size bucket + full-content SHA-256) with a report and one-click
-   selection of all but one copy per group. `public/file-hash.mjs` carries a
-   hand-rolled incremental SHA-256 verified against `node:crypto` in tests;
-   no new dependency. `sha256_local_file` and `find_duplicate_files` share
-   these visible jobs and return IDs, sizes and digests.
-7. **WebMCP per working slice:** add corresponding capability discovery,
-   read/inspect, then safe actions to the existing WebMCP registration.
-   Verify agent-visible results, browser restrictions and permission flow
-   against the visible UI. Reuse the shared lifecycle helper.
-8. **Optional extras:** local batch conversion and offline packaging; a
-   server-only R2/Containers proposal requires separate approval, explicit
-   upload consent and a changed privacy contract.
+1. **File inspector.** Embedded image and media metadata, cached SHA-256 and
+   exact duplicate reports. Incremental SHA-256 tested against `node:crypto`.
+2. **Folders.** Tree navigation, breadcrumbs and total selection size.
+   Independent selection and preview, plus the mobile File details sheet.
+3. **Archive explorer.** ZIP64 and WinZip AES reading, bounded nested previews,
+   TAR/TAR.GZ, 7z and RAR. ZIP creation and safe extraction.
+4. **Browser WebMCP.** SHA-256 and duplicate tools share the visible Files
+   jobs. Header inspection, focus and selection also available.
+
+Performance work covers lazy document parsers and repairs, PDF runtime reuse
+and faster file-list updates. See the [README](README.md) for shipped limits.
+
+### Proposed order
+
+5. **Embedded metadata via WebMCP.** Read image and media properties by
+   existing Files ID. Reuse the inspector's reader and limits. Explicit opt-in
+   for GPS. Return typed metadata without cover bytes.
+6. **PDF preview inside archives.** Render the first page in the archive
+   entry preview under the existing entry budget. Keep the active PDF editor
+   document intact. Release rendering resources on Back or cancel.
+7. **TAR GNU long names.** Read long path records within the existing TAR
+   metadata budget. Preserve path checks and link exclusions.
+8. **Text diagnostics inside archives.** Reuse token and Unicode inspection
+   for bounded text entry previews. Retain the parent archive navigation.
+9. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
+   fixtures. Measure browser memory and mobile usability before adding UI.
+   See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
@@ -554,7 +539,7 @@ rewrite, unsupported all-format claims, unbounded archive extraction.
 ## Existing boundaries and related docs
 
 - [Docbench README](README.md): currently shipped features and build commands.
-- [ChatGPT file viewer idea](CHATGPT_PLUGIN.md): MCP file-entrypoint and Aistee
+- [ChatGPT file viewer idea](plugin/CHATGPT_PLUGIN.md): MCP file-entrypoint and Aistee
   integration; do not duplicate its storage/sync model here.
 - [Benches workspace](../README.md): shared tooling, separate Workers.
 - [Bench scoped rules](../AGENTS.md): local-first and format fidelity.

@@ -75,14 +75,15 @@ URL opening needs HTTPS connections in the HTML CSP. Any injected script could u
 | Archive indexes and folder tree | `public/zip-index.mjs`, `public/tar-index.mjs`, `public/zip-tree.mjs` |
 | 7z/RAR job runner | `public/archive-engine.mjs` |
 | 7z/RAR CLI | `public/archive-7zip-core.mjs`, `public/archive-worker.mjs` |
-| ZIP validation/extraction | `public/zip-extract.mjs` |
+| ZIP validation/extraction and AES worker | `public/zip-extract.mjs`, `public/zip-aes-worker.js` |
+| Browser WebMCP tools and discovery | `public/webmcp.js`, [Bench agent discovery](../shared/agent-discovery.ts) |
 | Document formats, merges and JSON conversion | `public/document-formats.js`, `public/document-merge.mjs`, `public/document-json-convert.mjs` |
 | Undo/Redo | `public/document-history.js` |
 | History model | `public/document-history-core.js` |
 | PDF/editor features | `public/pdf-app.mjs`, `public/pdf-core.mjs`, `public/docx-converter.mjs`, `public/pdf-to-docx.mjs`, `public/document-enhancements.mjs` |
 | Shared file ingress | [`../shared/local-files.js`](../shared/local-files.js); generated consumer copy, **do not edit** |
-| Future archive/codec work | [`FILE_WORKBENCH.md`](FILE_WORKBENCH.md); research, **not shipped** |
-| ChatGPT plugin | [`plugin/`](plugin/) / [`CHATGPT_PLUGIN.md`](CHATGPT_PLUGIN.md) |
+| Roadmap and engine evaluation | [File Workbench](FILE_WORKBENCH.md#practical-sequencing) |
+| ChatGPT plugin | [`plugin/`](plugin/) / [`CHATGPT_PLUGIN.md`](plugin/CHATGPT_PLUGIN.md) |
 
 ```sh
 cd benches

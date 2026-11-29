@@ -24,6 +24,8 @@ Doc Bench runs at https://docbench.bartek.lol/. It is part of the TRAVNY Bench f
 - Render Markdown safely and inspect JSON-family/YAML/XML in structured tree previews.
 - Merge multiple TXT/Markdown files in picker order into a new editable `merged.txt` or `merged.md` document; mixed inputs become Markdown.
 - Smart-merge JSON/JSONC objects and arrays with conflict reporting and lossless scalar lexemes; concatenate JSONL/NDJSON records. JSON5 smart merge is not supported.
+- Convert JSON, JSONC, JSON5 and JSONL locally. JSONL records map to an array.
+  Conversion removes comments and preserves JSON numeric text.
 - Save directly back to a selected local file in supported browsers, with download as the portable fallback.
 
 ## PDF tools
@@ -71,5 +73,3 @@ and file bytes.
 - [Codebench](https://codebench.bartek.lol/): local QR and barcode studio.
 - [Weather](https://weather.travny.workers.dev/): local weather ensemble.
 - [Feeds](https://trvny.github.io/feedseek/): feed directory and generated RSS/Atom feeds.
-
-- JSON tools appear for JSON, JSONC, JSON5 and JSONL. Convert locally between them; JSONL maps records to an array. Conversion removes comments and preserves JSON numeric text.
