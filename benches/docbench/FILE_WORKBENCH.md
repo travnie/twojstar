@@ -380,10 +380,10 @@ and multi-file input; resource limits. Assert byte-exact repair, no overwrite,
 bounded memory and truthful cannot-repair outcomes. ZIP CRC checks alone are
 not recovery.
 
-**Other archive families:** tackle TAR index/extract and ZIP64/AES via
-separately vetted readers (zip.js against fflate). Split 7z/RAR/RAR5 read
-from write/encrypt/repair capabilities, mind codec licenses, solid archives
-and multi-volume constraints. ZIP directory corruption may require restoring
+**Other archive families:** see the [README](README.md) for shipped archive
+formats and limits. Split 7z/RAR/RAR5 read from write/encrypt/repair capabilities.
+Mind codec licenses, solid archives and multi-volume constraints. ZIP directory
+corruption may require restoring
 the whole archive with PAR2 *before* the ZIP parser can read it. Never promise
 a generic magic Fix ZIP action or upload the archive without explicit consent.
 
@@ -569,3 +569,8 @@ and why it wins.
   raw stdout, entry metadata, pinned binary hash. Regression fixtures: 7z,
   RAR3/RAR5, encrypted RAR5, bad CRC, zero-byte files, empty directories,
   symlinks. No host filesystem mount.
+
+- ZIP64 range reads via the bounded ZIP index. WinZip AES via zip.js 2.25.1
+  (BSD-3-Clause) in a disposable worker. Authenticated compressed bytes only;
+  existing bounded DEFLATE and CRC-32 pipeline. Chrome fixtures for ZIP64,
+  AES, wrong password and invalid tag. Hosted and portable nested previews.

@@ -50,6 +50,8 @@ for (const path of [
   "public/vendor/jsonc-parser/impl/scanner.js",
   "public/vendor/pdf-lib.min.js",
   "public/vendor/fflate.min.js",
+  "public/vendor/zip-aes.js",
+  "public/zip-aes-worker.js",
   "public/vendor/docx-to-pdf/index.js",
   "public/vendor/docx-to-pdf/convert.js",
   "public/vendor/docx-to-pdf/docx-to-pdf.wasm",
@@ -171,7 +173,9 @@ for (const marker of ['zipEntryEligibility(entry)', 'planZipExtraction(items)',
   'getDirectoryHandle("DocBench-extract-"', 'ZIP_EXTRACT_LIMITS.memoryBytes']) {
   if (!filesWorkspaceSource.includes(marker)) throw new Error("Safe ZIP extraction missing: " + marker);
 }
-if (!portableFiles.includes("function createVerifySink()")) {
+if (!portableFiles.includes("function createVerifySink()")
+  || !portableFiles.includes("const zipAesWorkerProgram =")
+  || !portableFiles.includes('id="zip-aes-license"')) {
   throw new Error("ZIP extraction engine missing in portable build.");
 }
 for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs",
@@ -189,7 +193,6 @@ if (!portableFiles.includes("async function readTarIndex(")) {
 if (!filesWorkspaceSource.includes("createZipTree(result.entries)")
   || !filesWorkspaceSource.includes("tree.list(path)")
   || !filesWorkspaceSource.includes("if (index) link.dataset.i18nSkip")
-  || !filesWorkspaceSource.includes('item.zip64 ? "ZIP64 size unsupported"')
   || !filesWorkspaceSource.includes("isCurrentPreview(target, revision)")) {
   throw new Error("ZIP folder browsing must reuse bounded central-directory metadata.");
 }

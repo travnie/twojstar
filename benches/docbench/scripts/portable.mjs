@@ -181,6 +181,23 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
   metadataWorkers[kind] = workerSource;
 }
 
+const inlineZipAesWorker = [
+  await readFile("public/vendor/zip-aes.js", "utf8"),
+  await readFile("public/zip-aes-worker.js", "utf8"),
+].join("\n");
+const portableZipExtract = zipExtract
+  .replace('import { readZipAes } from "./zip-index.mjs";', "")
+  .replace('return { worker: new Worker("/zip-aes-worker.js"), release() {} };', () => `
+  const zipAesWorkerProgram = ${JSON.stringify(inlineZipAesWorker)};
+  const url = URL.createObjectURL(new Blob([zipAesWorkerProgram], { type: "text/javascript" }));
+  try {
+    return { worker: new Worker(url), release: () => URL.revokeObjectURL(url) };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+`);
+
 const filesWorkspacePortable = [
   "(() => {",
   '"use strict";',
@@ -193,7 +210,7 @@ const filesWorkspacePortable = [
   withoutExports(zipIndex),
   withoutExports(tarIndex),
   withoutExports(zipTree),
-  withoutExports(zipExtract),
+  withoutExports(portableZipExtract),
   withoutExports(fileStore),
   withoutExports(fileRouting),
   withoutExports(zipPack),
@@ -391,10 +408,13 @@ const metadataNotices = [
   "Mediabunny 1.66.5 (MPL 2.0) · https://github.com/Vanilagy/mediabunny/tree/v1.66.5",
   await readFile("public/vendor/metadata-mediabunny-LICENSE.txt", "utf8"),
 ].join("\n\n");
+const zipAesNotice = "zip.js 2.25.1 · https://github.com/gildas-lormeau/zip.js\n\n"
+  + await readFile("public/vendor/zip-aes-LICENSE.txt", "utf8");
 const noticeBlock = (id, notice) =>
   `<script type="text/plain" id="${id}">${notice.replaceAll("</script", "<\\/script")}</script>`;
 await writeFile("public/portable.html", portable.replace("</body>", () => [
   noticeBlock("sevenzip-license", archiveNotices),
+  noticeBlock("zip-aes-license", zipAesNotice),
   noticeBlock("metadata-licenses", metadataNotices),
   "</body>",
 ].join("\n")));

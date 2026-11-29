@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { zipSync, strToU8, Zip, ZipDeflate } from "fflate";
+import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { readZipIndex } from "../public/zip-index.mjs";
 import { packZip, createMemoryZipSink } from "../public/zip-pack.mjs";
 import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,
@@ -88,7 +89,7 @@ test("ZIP extraction blocks traversal, encryption, symlinks, unsupported methods
   for (const bad of [
     { ...e, safe: false }, { ...e, name: "../outside" }, { ...e, name: "a/\u202etxt" },
     { ...e, encrypted: true }, { ...e, symlink: true },
-    { ...e, zip64: true }, { ...e, method: 99 },
+    { ...e, method: 99 },
     { ...e, originalSize: 65 * 1024 * 1024 },
     { ...e, compressedSize: 70 * 1024 * 1024 },
     { ...e, diskStart: 1 },
@@ -133,4 +134,47 @@ test("ZIP verification requires no output allocation and preserves integrity", a
     assert.equal(result.output, null);
     assert.equal(result.verified, true);
   }
+});
+
+test("ZIP64 indexes and extracts a file beyond the 4 GiB boundary by range", async () => {
+  const writer = new ZipWriter(new BlobWriter(), { zip64: true, useWebWorkers: false });
+  await writer.add("hello.txt", new TextReader("ZIP64 range read"));
+  const source = await writer.close();
+  const { directoryOffset, entries } = await readZipIndex(source);
+  assert.ok(entries[0].zip64);
+  const raw = new Uint8Array(await source.arrayBuffer());
+  const extra = directoryOffset + 46 + entries[0].nameBytesLength;
+  const inserted = extra + 20;
+  const bytes = new Uint8Array(raw.length + 8);
+  bytes.set(raw.subarray(0, inserted));
+  bytes.set(raw.subarray(inserted), inserted + 8);
+  const view = new DataView(bytes.buffer);
+  const shift = 2 ** 32;
+  const zip64End = bytes.length - 98;
+  assert.equal(view.getUint16(extra, true), 1);
+  view.setUint16(extra + 2, 24, true);
+  view.setUint16(directoryOffset + 30, view.getUint16(directoryOffset + 30, true) + 8, true);
+  view.setUint32(directoryOffset + 42, 0xffffffff, true);
+  view.setBigUint64(inserted, BigInt(shift), true);
+  view.setBigUint64(zip64End + 40, BigInt(zip64End - directoryOffset), true);
+  view.setBigUint64(zip64End + 48, BigInt(shift + directoryOffset), true);
+  view.setBigUint64(zip64End + 56 + 8, BigInt(shift + zip64End), true);
+  const ranges = [];
+  const archive = {
+    size: shift + bytes.length,
+    slice(start, end = this.size) {
+      ranges.push(end - start);
+      const part = new Uint8Array(end - start);
+      part.set(bytes.subarray(Math.max(0, start - shift), end - shift), Math.max(0, shift - start));
+      return new Blob([part]);
+    },
+  };
+  const index = await readZipIndex(archive);
+  assert.equal(index.zip64, true);
+  assert.equal(index.entries[0].localHeaderOffset, shift);
+  assert.equal(index.directoryOffset, shift + directoryOffset);
+  assert.equal(await (await extract(archive)).output.text(), "ZIP64 range read");
+  assert.ok(ranges.every(length => length <= 70 * 1024));
+  view.setBigUint64(zip64End + 48, 2n ** 54n, true);
+  await assert.rejects(readZipIndex(archive), /safe integer range/u);
 });

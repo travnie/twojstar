@@ -3,12 +3,32 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
+import { BlobWriter, ZipWriter, TextReader } from "@zip.js/zip.js";
+import { readZipIndex } from "../public/zip-index.mjs";
 import worker from "../src/index.ts";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 
+const zipPassword = crypto.randomUUID();
+const zipWriter = new ZipWriter(new BlobWriter(), { password: zipPassword, zip64: true, useWebWorkers: false });
+await zipWriter.add("sample.txt", new TextReader("Authenticated ZIP64 fixture."));
+await zipWriter.add("stored.txt", new TextReader("Stored fixture."), { level: 0 });
+const encryptedZip = await zipWriter.close();
+const { entries: [zipEntry] } = await readZipIndex(encryptedZip);
+const damagedZip = new Uint8Array(await encryptedZip.arrayBuffer());
+const local = new DataView(damagedZip.buffer);
+const payloadStart = 30 + local.getUint16(26, true) + local.getUint16(28, true);
+damagedZip[payloadStart + zipEntry.compressedSize - 1] ^= 1;
+
+const portable = await readFile(new URL("../public/portable.html", import.meta.url), "utf8");
+const portableWorker = /^function createZipAesWorker\(\) \{\n[\s\S]+?^\}/mu.exec(portable)?.[0];
+assert.ok(portableWorker?.includes("const zipAesWorkerProgram"), "Portable ZIP AES worker missing");
+
 const harness = `<!doctype html><html data-result="pending"><body>
 <img src="/test-pending" alt="" hidden>
+<script src="/vendor/fflate.min.js"></script>
 <script type="module">
+import { readZipIndex } from "/zip-index.mjs";
+import { createMemoryExtractSink, extractZipEntry } from "/zip-extract.mjs";
 import { runWasmArchiveJob } from "/archive-engine.mjs";
 const blob = value => new Blob([Uint8Array.from(atob(value), c => c.charCodeAt(0))]);
 const check = (condition, message) => { if (!condition) throw Error(message); };
@@ -36,6 +56,40 @@ try {
   const corrupt = blob("${sevenzEdgeFixtures.corrupt}");
   const bad = (await runWasmArchiveJob(corrupt, "list")).entries;
   await rejected(() => runWasmArchiveJob(corrupt, "extractAll", { entries: bad }));
+  const encrypted = blob("${Buffer.from(await encryptedZip.arrayBuffer()).toString("base64")}");
+  const encryptedDamaged = blob("${Buffer.from(damagedZip).toString("base64")}");
+  const encryptedIndex = await readZipIndex(encrypted);
+  const [sample, stored] = encryptedIndex.entries;
+  const decode = (file, entry, password, sink = createMemoryExtractSink()) => extractZipEntry(file, entry, {
+    directoryOffset: encryptedIndex.directoryOffset, password, sink, zipApi: globalThis.fflate,
+  });
+  const password = ${JSON.stringify(zipPassword)};
+  check(sample.zip64 && sample.aes && stored.aes?.method === 0, "Missing ZIP64 or AES metadata");
+  const outcome = await decode(encrypted, sample, password);
+  check(outcome.verified && await outcome.output.text() === "Authenticated ZIP64 fixture.", "ZIP AES content mismatch");
+  check(await (await decode(encrypted, stored, password)).output.text() === "Stored fixture.", "AES stored entry failed");
+  await rejected(() => decode(encrypted, sample, password + "-wrong"));
+  let emitted = false;
+  const sink = { write() { emitted = true; }, close() { emitted = true; }, abort() {} };
+  await rejected(() => decode(encryptedDamaged, sample, password, sink));
+  check(!emitted, "Unauthenticated ZIP data reached the output sink");
+  const startPortableWorker = (${portableWorker});
+  const { worker: portableDecoder, release } = startPortableWorker();
+  try {
+    const start = ${payloadStart};
+    const compressed = await new Promise((resolve, reject) => {
+      portableDecoder.onmessage = ({ data }) => data.output ? resolve(data.output) : reject(Error(data.error));
+      portableDecoder.onerror = reject;
+      portableDecoder.postMessage({
+        entry: sample, password, payload: encrypted.slice(start, start + sample.compressedSize),
+      });
+    });
+    const bytes = globalThis.fflate.inflateSync(new Uint8Array(await compressed.arrayBuffer()));
+    check(new TextDecoder().decode(bytes) === "Authenticated ZIP64 fixture.", "Portable ZIP AES worker failed");
+  } finally {
+    portableDecoder.terminate();
+    release();
+  }
   document.documentElement.dataset.result = "passed";
 } catch (error) {
   document.documentElement.dataset.result = "failed";
@@ -49,6 +103,7 @@ const assets = new Map([
   ["/", ["text/html; charset=utf-8", harness]],
   ...await Promise.all([
     "/archive-engine.mjs", "/archive-7zip-core.mjs", "/archive-worker.mjs",
+    "/zip-index.mjs", "/zip-extract.mjs", "/zip-aes-worker.js", "/vendor/zip-aes.js", "/vendor/fflate.min.js",
     "/vendor/sevenzip/sevenzip-wasm.mjs", "/vendor/sevenzip/sevenzip-wasm.wasm",
   ].map(async path => [path, [path.endsWith(".wasm") ? "application/wasm" : "application/javascript",
     await readFile(new URL("../public" + path, import.meta.url))]])),
