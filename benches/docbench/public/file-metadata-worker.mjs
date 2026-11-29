@@ -18,6 +18,14 @@ function fields(values) {
   return values.map(([label, value]) => [label, cleanValue(value)]).filter(([, value]) => value !== "");
 }
 
+function imageDimension(...values) {
+  for (const value of values) {
+    const first = Array.isArray(value) || ArrayBuffer.isView(value) ? value[0] : value;
+    if (Number.isSafeInteger(first) && first > 0) return first;
+  }
+  return "";
+}
+
 async function pngColorProfile(file) {
   // iCCP and sRGB belong before image data. Read headers and the profile name only.
   const limit = Math.min(file.size, 1024 * 1024);
@@ -71,8 +79,8 @@ async function readImage(file) {
       ["Orientation", orientation],
       ["ICC profile", color.profile],
       ["Color space", color.colorSpace],
-      ["Width", exif.ExifImageWidth || ifd0.ImageWidth || ihdr.ImageWidth],
-      ["Height", exif.ExifImageHeight || ifd0.ImageHeight || ihdr.ImageHeight],
+      ["Width", imageDimension(exif.ExifImageWidth, ifd0.ImageWidth, ihdr.ImageWidth)],
+      ["Height", imageDimension(exif.ExifImageHeight, ifd0.ImageHeight, ihdr.ImageHeight)],
       ["GPS coordinates", location],
     ]),
     location: Boolean(location),
@@ -151,5 +159,8 @@ async function handleInspection(worker, data) {
 // Only accept messages on the dedicated worker port.
 if (typeof DedicatedWorkerGlobalScope !== "undefined" && globalThis instanceof DedicatedWorkerGlobalScope) {
   const worker = globalThis;
-  worker.addEventListener("message", ({ data }) => void handleInspection(worker, data));
+  worker.addEventListener("message", (event) => {
+    if (event.origin !== "" || event.source !== null) return;
+    void handleInspection(worker, event.data);
+  });
 }

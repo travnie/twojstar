@@ -481,6 +481,15 @@ frame.addEventListener("load", async () => {
     if (!embedded.textContent.includes("8000 Hz") || !embedded.textContent.includes("Audio 1")) {
       throw Error("Portable WAV metadata missing: " + doc.getElementById("files-embedded-status").textContent);
     }
+    win.DocBenchFiles.importFile(new win.File([decodeFixture("/9j/4AAQSkZJRgABAQAAAQABAAD/4QCARXhpZgAATU0AKgAAAAgAAgESAAMAAAABAAYAAIdpAAQAAAABAAAAJgAAAAAABJADAAIAAAAUAAAAXJARAAIAAAAHAAAAcKACAAMAAAACACAAAKADAAMAAAACABQAAAAAAAAyMDI1OjA3OjA2IDEwOjQ1OjEyACswMjowMAAA/9sAQwAIBgYHBgUIBwcHCQkICgwUDQwLCwwZEhMPFB0aHx4dGhwcICQuJyAiLCMcHCg3KSwwMTQ0NB8nOT04MjwuMzQy/9sAQwEJCQkMCwwYDQ0YMiEcITIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIy/8AAEQgAFAAgAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8A56iiivRPfCiiigAooooAKKKKAP/Z")], "metadata.jpg", { type: "image/jpeg" }));
+    for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
+    if (readMetadata.hidden) throw Error("JPEG metadata action missing");
+    readMetadata.click();
+    for (let i = 0; i < 160 && readMetadata.disabled; i++) await wait(25);
+    if (!embedded.textContent.includes("2025:07:06 10:45:12 +02:00")
+      || !embedded.textContent.includes("Width32") || !embedded.textContent.includes("Height20")) {
+      throw Error("Portable JPEG metadata missing: " + embedded.textContent);
+    }
 
     delete document.documentElement.dataset.stage;
     document.documentElement.dataset.result = "passed";
