@@ -24,6 +24,12 @@ User files are not uploaded to a Doc Bench backend. The application has no telem
 
 On browser hosts implementing WebMCP, Doc Bench exposes `read_document`, `set_document_text`, `validate_document`, `format_document`, `inspect_document` and read-only `preview_document_repairs`, plus `undo_document` and `redo_document`. Tools act on the currently visible editor. Tool results can include document content, so returned content is governed by the receiving host/model's data policy.
 
+In the open Files workspace, call `read_file_workspace` for local file IDs.
+`sha256_local_file` takes an ID and shares the inspector's digest cache.
+`find_duplicate_files` runs the visible scan over the imported queue and
+returns groups with IDs, sizes and SHA-256 digests. Results omit names, paths
+and file bytes.
+
 ## Public resources
 
 - [Markdown application page](https://docbench.bartek.lol/index.md)

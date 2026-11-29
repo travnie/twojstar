@@ -237,7 +237,8 @@ for (const feature of ["#files-open-folder", "#files-select-visible", "#files-pr
     throw new Error("Explorer UI is missing " + feature);
   }
 }
-for (const tool of ["read_file_workspace", "inspect_local_file", "select_local_files", "focus_local_file"]) {
+for (const tool of ["read_file_workspace", "inspect_local_file", "select_local_files", "focus_local_file",
+  "sha256_local_file", "find_duplicate_files"]) {
   if (!webmcpFiles.includes('name: "' + tool + '"')) {
     throw new Error("WebMCP Files missing " + tool);
   }
@@ -690,7 +691,7 @@ if (!portable.includes("Text safety inspection") || !portable.includes("inspect-
   throw new Error("Portable build is missing text inspector and repair support.");
 }
 for (const toolName of ["read_document", "set_document_text", "validate_document", "format_document",
-  "inspect_document", "preview_document_repairs"]) {
+  "inspect_document", "preview_document_repairs", "sha256_local_file", "find_duplicate_files"]) {
   if (!portable.includes(`name: "${toolName}"`)) {
     throw new Error(`Portable build is missing WebMCP tool: ${toolName}`);
   }

@@ -45,6 +45,12 @@ User documents and PDFs are processed locally in the browser. The application ha
 
 On browser hosts that implement WebMCP, Doc Bench exposes the current local editor through `read_document`, `set_document_text`, `validate_document`, `format_document`, `inspect_document` and read-only `preview_document_repairs`, plus `undo_document` and `redo_document`. These tools reuse the visible application state. Doc Bench itself does not upload documents, but WebMCP tool results can contain editor text; once returned to a host or model, that data is governed by the host/model data-handling policy.
 
+In the open Files workspace, call `read_file_workspace` for local file IDs.
+`sha256_local_file` takes an ID and shares the inspector's digest cache.
+`find_duplicate_files` runs the visible scan over the imported queue and
+returns groups with IDs, sizes and SHA-256 digests. Results omit names, paths
+and file bytes.
+
 ## Agent discovery
 
 - [ARD manifest](https://docbench.bartek.lol/.well-known/ard.json): truthful browser WebMCP capabilities.

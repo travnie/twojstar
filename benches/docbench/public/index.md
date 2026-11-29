@@ -51,6 +51,12 @@ Repair previews return counts, offsets, codepoints and operations, not
 source text; applying repairs requires the visible UI. Other tool results
 can contain document text and follow the host/model data-handling policy.
 
+In the open Files workspace, call `read_file_workspace` for local file IDs.
+`sha256_local_file` takes an ID and shares the inspector's digest cache.
+`find_duplicate_files` runs the visible scan over the imported queue and
+returns groups with IDs, sizes and SHA-256 digests. Results omit names, paths
+and file bytes.
+
 ## Links
 
 - [Application](https://docbench.bartek.lol/)

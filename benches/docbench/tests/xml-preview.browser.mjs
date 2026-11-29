@@ -8,7 +8,13 @@ import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
-  .replace("<body>", "<body><script>globalThis.showSaveFilePicker = undefined;</script>");
+  .replace("<body>", `<body><script>
+    globalThis.showSaveFilePicker = undefined;
+    globalThis.testWebMcpTools = new Map();
+    Object.defineProperty(document, "modelContext", {
+      value: { registerTool: tool => testWebMcpTools.set(tool.name, tool) },
+    });
+  </script>`);
 const browserTar = tarFixture(
   tarRecord("./docs/readme.html", "<img src=x>", { gnu: true }),
   tarRecord("./docs/link", "", { type: "2", gnu: true }),
@@ -489,6 +495,45 @@ frame.addEventListener("load", async () => {
     if (!embedded.textContent.includes("2025:07:06 10:45:12 +02:00")
       || !embedded.textContent.includes("Width32") || !embedded.textContent.includes("Height20")) {
       throw Error("Portable JPEG metadata missing: " + embedded.textContent);
+    }
+
+    document.documentElement.dataset.stage = "portable-webmcp-file-diagnostics";
+    doc.getElementById("files-clear").click();
+    const { id: originalId } = win.DocBenchFiles.importFile(new win.File(["abc"], "original.txt"));
+    const { id: copyId } = win.DocBenchFiles.importFile(new win.File(["abc"], "copy.txt"));
+    const { id: distinctId } = win.DocBenchFiles.importFile(new win.File(["abd"], "distinct.txt"));
+    const hashTool = win.testWebMcpTools.get("sha256_local_file");
+    const duplicateTool = win.testWebMcpTools.get("find_duplicate_files");
+    if (!hashTool || !duplicateTool) throw Error("File diagnostic tools were not registered");
+    const digest = await hashTool.execute({ id: originalId });
+    const cached = await hashTool.execute({ id: originalId });
+    if (!digest.ok || digest.cached || cached.cached !== true
+      || digest.sha256 !== "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      || cached.sha256 !== digest.sha256 || win.DocBenchFiles.snapshot().activeId !== distinctId) {
+      throw Error("Hash tool did not share the cache or preserve the active file");
+    }
+    win.DocBenchFiles.focus(originalId);
+    await until(() => doc.querySelector("#files-metadata .files-hash-value")?.textContent === digest.sha256);
+
+    const cancellation = new win.AbortController();
+    const canceledScan = duplicateTool.execute({}, { signal: cancellation.signal });
+    cancellation.abort();
+    if ((await canceledScan).ok) throw Error("Canceled duplicate tool returned results");
+    const before = win.DocBenchFiles.snapshot().selectedIds;
+    const scan = duplicateTool.execute();
+    if ((await duplicateTool.execute()).ok) throw Error("Concurrent duplicate scans were allowed");
+    const report = await scan;
+    const group = report.groups?.[0];
+    if (!report.ok || report.scanned !== 3 || report.hashed !== 3 || report.groups.length !== 1
+      || group.sha256 !== digest.sha256 || !group.fileIds.includes(originalId) || !group.fileIds.includes(copyId)
+      || Object.keys(group).sort().join(",") !== "fileIds,sha256,size"
+      || !filesPreview.textContent.includes("Exact duplicate groups")
+      || JSON.stringify(before) !== JSON.stringify(win.DocBenchFiles.snapshot().selectedIds)) {
+      throw Error("Duplicate tool report disagreed with the UI or exposed names or changed the selection");
+    }
+    doc.getElementById("files-clear").click();
+    if ((await hashTool.execute({ id: originalId })).ok || (await duplicateTool.execute()).ok) {
+      throw Error("Tool accepted removed files or insufficient input");
     }
 
     delete document.documentElement.dataset.stage;

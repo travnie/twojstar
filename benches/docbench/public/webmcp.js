@@ -110,6 +110,47 @@
     });
 
     register({
+      name: "sha256_local_file",
+      title: "Compute local file SHA-256",
+      description: "Compute the SHA-256 of a file already imported into the open Files workspace. Use a file ID from read_file_workspace. Returns the ID, digest, size and cache status.",
+      inputSchema: {
+        type: "object",
+        properties: { id: { type: "string", minLength: 1, maxLength: 128 } },
+        required: ["id"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true },
+      async execute(input = {}, { signal } = {}) {
+        const id = input?.id;
+        if (typeof id !== "string" || !id || id.length > 128 || Object.keys(input).length !== 1) {
+          return { ok: false, error: "Invalid file ID." };
+        }
+        return files.hashSha256(id, signal);
+      },
+    });
+
+    register({
+      name: "find_duplicate_files",
+      title: "Find exact local file duplicates",
+      description: "Run the visible Files duplicate scan over the imported queue. Returns groups with file IDs, sizes and SHA-256 digests. Names, paths and file contents are excluded.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true },
+      async execute(input = {}, { signal } = {}) {
+        if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length) {
+          return { ok: false, error: "This tool takes no arguments." };
+        }
+        const result = await files.findDuplicates(signal);
+        if (!result.ok) return result;
+        return {
+          ok: true, scanned: result.scanned, hashed: result.hashed, hashedBytes: result.hashedBytes,
+          groups: result.groups.map(({ hash, size, members }) => ({
+            sha256: hash, size, fileIds: members.map(({ id }) => id),
+          })),
+        };
+      },
+    });
+
+    register({
       name: "select_local_files",
       title: "Select Docbench Files entries",
       description: "Update the visible local file selection by IDs. Does not open OS file pickers or read contents.",
