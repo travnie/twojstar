@@ -314,22 +314,25 @@ async function hashLocalFile(id, requestSignal) {
   if (filesPanel.hidden) return { ok: false, error: "Open the Files workspace first." };
   if (requestSignal?.aborted) return { ok: false, error: "Hashing canceled." };
   if (hashJob || dupController) return { ok: false, error: "A file hash or duplicate scan is already running." };
+  const showProgress = store.activeId() === id;
   const cached = cachedHash(entry);
   if (cached) {
-    if (store.activeId() === id) setHashField(cached);
-    setStatus("SHA-256 from cache");
+    if (showProgress) {
+      setHashField(cached);
+      setStatus("SHA-256 from cache");
+    }
     return { ok: true, id, size: entry.size, sha256: cached, cached: true };
   }
   const controller = new AbortController();
   const signal = requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal;
   hashJob = { controller, id };
   hashButton.disabled = true;
-  setStatus("Hashing SHA-256…");
+  if (showProgress) setStatus("Hashing SHA-256…");
   try {
     const hex = await sha256File(entry.file, {
       signal,
       onProgress: (done, total) => {
-        if (hashJob?.controller === controller && !signal.aborted) {
+        if (showProgress && hashJob?.controller === controller && !signal.aborted) {
           setStatus(`Hashing SHA-256 · ${formatBytes(done)} / ${formatBytes(total)}`);
         }
       },
@@ -338,12 +341,14 @@ async function hashLocalFile(id, requestSignal) {
       return { ok: false, error: "Hashing canceled." };
     }
     hashCache.set(id, { size: entry.size, modified: entry.modified, hex });
-    if (store.activeId() === id) setHashField(hex);
-    setStatus("SHA-256 computed locally");
+    if (showProgress) {
+      setHashField(hex);
+      setStatus("SHA-256 computed locally");
+    }
     return { ok: true, id, size: entry.size, sha256: hex, cached: false };
   } catch (error) {
     const canceled = signal.aborted || error?.name === "AbortError";
-    if (hashJob?.controller === controller && !dupController) {
+    if (showProgress && hashJob?.controller === controller && !dupController) {
       if (canceled) setStatus("Hashing canceled");
       else setStatus(error?.message || "Hashing failed", true);
     }
