@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -57,6 +58,7 @@ class IntentKeyboardService : InputMethodService() {
     private var previewView: TextView? = null
     private var engineView: TextView? = null
     private var statusView: TextView? = null
+    private var compact = false
     private var modeButton: Button? = null
     private var revertButton: Button? = null
     private var pageButton: Button? = null
@@ -84,27 +86,34 @@ class IntentKeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(6), dp(6), dp(6), dp(8))
+        // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
+        // engine line only for a failure. The view is rebuilt when the configuration changes.
+        compact = resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
+        val textPadding = if (compact) 0 else dp(4)
+        setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
         // Without its own background the keyboard shows whatever the app draws underneath.
         setBackgroundColor(themeBackgroundColor())
         padForSystemBars(includeTop = false, includeIme = false)
 
         rawView = TextView(context).also { view ->
             view.textSize = 14f
-            view.setPadding(dp(8), dp(4), dp(8), dp(4))
+            view.setPadding(dp(8), textPadding, dp(8), textPadding)
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.START)
             addView(view, matchWidth())
         }
 
         previewView = TextView(context).also { view ->
             view.textSize = 16f
-            view.setPadding(dp(8), dp(4), dp(8), dp(4))
+            view.setPadding(dp(8), textPadding, dp(8), textPadding)
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.START)
             addView(view, matchWidth())
         }
 
         engineView = TextView(context).also { view ->
             view.textSize = 11f
             view.gravity = Gravity.END
-            view.setPadding(dp(8), 0, dp(8), dp(6))
+            view.setPadding(dp(8), 0, dp(8), if (compact) 0 else dp(6))
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.END)
             addView(view, matchWidth())
         }
 
@@ -121,11 +130,37 @@ class IntentKeyboardService : InputMethodService() {
         statusView = TextView(context).also { view ->
             view.textSize = 12f
             view.gravity = Gravity.CENTER_HORIZONTAL
-            view.setPadding(dp(8), dp(4), dp(8), 0)
+            view.setPadding(dp(8), textPadding, dp(8), 0)
+            // Status messages say what happened first, so keep their beginning.
+            if (compact) view.keepOneLine(TextUtils.TruncateAt.END)
             addView(view, matchWidth())
         }
 
         refreshViews()
+    }
+
+    private fun TextView.keepOneLine(cut: TextUtils.TruncateAt) {
+        isSingleLine = true
+        ellipsize = cut
+    }
+
+    private fun keyHeight(): Int = if (compact) compactRowHeight(32) else dp(42)
+
+    private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(44)
+
+    // Labels fit a short row up to a font scale of about 1.3; growing it earlier would push the
+    // host field off a landscape screen again. Beyond that the rows follow the text.
+    private fun compactRowHeight(base: Int): Int {
+        val growth = (resources.configuration.fontScale / ROW_FITS_FONT_SCALE).coerceIn(1f, 1.3f)
+        return (dp(base) * growth).toInt()
+    }
+
+    // The platform button padding would eat most of a short row.
+    private fun Button.fitShortRow() {
+        if (!compact) return
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(paddingLeft, 0, paddingRight, 0)
     }
 
     override fun onWindowShown() {
@@ -272,6 +307,7 @@ class IntentKeyboardService : InputMethodService() {
 
         modeButton = Button(context).also { button ->
             button.isAllCaps = false
+            button.fitShortRow()
             button.setOnClickListener { cycleRegister() }
             addView(button, weighted())
         }
@@ -279,12 +315,14 @@ class IntentKeyboardService : InputMethodService() {
         addView(Button(context).apply {
             text = "Render"
             isAllCaps = false
+            fitShortRow()
             setOnClickListener { renderBuffer() }
         }, weighted())
 
         revertButton = Button(context).also { button ->
             button.text = "Revert"
             button.isAllCaps = false
+            button.fitShortRow()
             button.setOnClickListener { revertPreview() }
             addView(button, weighted())
         }
@@ -292,6 +330,7 @@ class IntentKeyboardService : InputMethodService() {
         addView(Button(context).apply {
             text = "Commit"
             isAllCaps = false
+            fitShortRow()
             setOnClickListener { commitBuffer() }
         }, weighted())
     }
@@ -312,30 +351,30 @@ class IntentKeyboardService : InputMethodService() {
     private fun keyRow(keys: String): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         keys.forEach { key ->
-            addView(keyButton(key.toString()) { append(key.toString()) }, weighted(dp(42)))
+            addView(keyButton(key.toString()) { append(key.toString()) }, weighted(keyHeight()))
         }
     }
 
     private fun bottomRow(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
 
-        addView(keyButton("🌐") { switchToNextInputMethod(false) }, weighted(dp(44)))
+        addView(keyButton("🌐") { switchToNextInputMethod(false) }, weighted(barHeight()))
 
         pageButton = keyButton("123") { toggleCharacterPage() }.also { button ->
-            addView(button, weighted(dp(44)))
+            addView(button, weighted(barHeight()))
         }
 
         shiftButton = keyButton("⇧") { toggleUppercase() }.also { button ->
-            addView(button, weighted(dp(44)))
+            addView(button, weighted(barHeight()))
         }
 
-        addView(keyButton(",") { append(",") }, weighted(dp(44)))
-        addView(keyButton("space") { append(" ") }, weighted(dp(44), 3f))
-        addView(keyButton(".") { append(".") }, weighted(dp(44)))
-        addView(keyButton("⌫") { backspace() }, weighted(dp(44)))
+        addView(keyButton(",") { append(",") }, weighted(barHeight()))
+        addView(keyButton("space") { append(" ") }, weighted(barHeight(), 3f))
+        addView(keyButton(".") { append(".") }, weighted(barHeight()))
+        addView(keyButton("⌫") { backspace() }, weighted(barHeight()))
 
         enterButton = keyButton("↵") { handleEnter() }.also { button ->
-            addView(button, weighted(dp(44)))
+            addView(button, weighted(barHeight()))
         }
 
         rebuildCharacterRows()
@@ -764,6 +803,9 @@ class IntentKeyboardService : InputMethodService() {
             is LocalSemanticRuntimeState.Ready -> "engine: Local · ${compactName(state.displayName)}"
             is LocalSemanticRuntimeState.Failed -> "engine: Mechanical · ${state.message}"
         }
+        // This is the only place a model load failure is explained, so a short keyboard keeps it.
+        val hidden = compact && semanticState !is LocalSemanticRuntimeState.Failed
+        engineView?.visibility = if (hidden) View.GONE else View.VISIBLE
     }
 
     private fun compactName(name: String): String =
@@ -808,7 +850,7 @@ class IntentKeyboardService : InputMethodService() {
         LinearLayout.LayoutParams.WRAP_CONTENT,
     )
 
-    private fun weighted(height: Int = dp(44), weight: Float = 1f) = LinearLayout.LayoutParams(
+    private fun weighted(height: Int = barHeight(), weight: Float = 1f) = LinearLayout.LayoutParams(
         0,
         height,
         weight,
@@ -819,6 +861,8 @@ class IntentKeyboardService : InputMethodService() {
 
     private companion object {
         const val AUTO_RENDER_DEBOUNCE_MS = 450L
+        const val COMPACT_HEIGHT_DP = 480
+        const val ROW_FITS_FONT_SCALE = 1.3f
         const val STATUS_PREVIEW_PENDING = "Preview updates after a short pause…"
         const val STATUS_RENDERING = "Rendering…"
         const val STATUS_COMMIT_FAILED = "Commit failed. Draft preserved."
