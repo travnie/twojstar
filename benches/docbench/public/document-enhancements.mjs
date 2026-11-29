@@ -1185,13 +1185,14 @@ function withParsers(kinds, run, {
   const missing = kinds.filter(runtimes.needs);
   if (!missing.length) return run();
   const revision = state.documentRevision;
+  const startingPreview = previewRevision;
   const source = editor.value;
   const format = formatSelect.value;
   const current = () => (previewOnly || revision === state.documentRevision) && source === editor.value
     && format === formatSelect.value && isCurrent();
   if (mutates) {
     pendingTransform = true;
-    saveButton.disabled = downloadButton.disabled = true;
+    saveButton.disabled = downloadButton.disabled = jsonTarget.disabled = true;
     setStatus("neutral", "Loading parser…");
   }
   return Promise.all(missing.map(runtimes.load)).then(
@@ -1200,7 +1201,10 @@ function withParsers(kinds, run, {
   ).finally(() => {
     if (!mutates) return;
     pendingTransform = false;
-    saveButton.disabled = downloadButton.disabled = false;
+    saveButton.disabled = downloadButton.disabled = jsonTarget.disabled = false;
+    if (!current() && startingPreview === previewRevision && statusBadge.textContent === "Loading parser…") {
+      renderEnhancedPreview();
+    }
   });
 }
 
