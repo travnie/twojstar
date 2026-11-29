@@ -51,7 +51,7 @@ and file bytes.
 
 ## Smart JSON merge
 
-JSON and JSONC files can be merged locally. Object roots are merged recursively; array roots are concatenated. Equal scalar values are retained once. Conflicting scalars or incompatible nested types use the later file and are reported by JSON path. Source scalar lexemes are serialized without routing numbers through JavaScript Number, preserving large integer text. JSONC comments are not retained because output is strict JSON. JSONL/NDJSON files are validated line-by-line and concatenated. JSON5 is not part of smart merge yet.
+JSON and JSONC files can be merged locally. Object roots are merged recursively; array roots are concatenated. Equal scalar values are retained once. For conflicting scalars or incompatible nested types, the later file wins. The report counts all conflicts and lists the first 100 paths. Source scalar lexemes are serialized without routing numbers through JavaScript Number, preserving large integer text. JSONC comments are not retained because output is strict JSON. JSONL/NDJSON files are validated line-by-line and concatenated. JSON5 is not part of smart merge yet.
 
 ## JSON conversion
 

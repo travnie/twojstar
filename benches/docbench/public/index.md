@@ -29,8 +29,9 @@ Doc Bench runs at https://docbench.bartek.lol/.
 - Preserve UTF-8 BOM and LF, CRLF or CR line endings unless deliberately changed.
 - Merge TXT/Markdown in picker order into a new document. Mixed input becomes Markdown.
 - Smart-merge JSON/JSONC objects recursively or concatenate root arrays.
-  Keep original number text. Later files win scalar and nested type conflicts,
-  reported by JSON path. Validate and concatenate JSONL/NDJSON records.
+  Keep original number text. Later files win scalar and nested type conflicts.
+  Count all conflicts and list the first 100 conflict paths. Validate and
+  concatenate JSONL/NDJSON records.
   JSON5 remains outside smart merge.
 - Save back to a selected local file in supported browsers or download the result.
 
