@@ -35,8 +35,45 @@ const verifyPdf = () => {
   check(doc.querySelector("#pdf-meta-title").value === "PDF runtime fixture", "Missing PDF metadata");
   check(doc.querySelector("#pdf-attachments").textContent.includes("sample.txt"), "Missing PDF attachment");
 };
+async function checkDocumentParsers() {
+  const win = frame.contentWindow;
+  const doc = frame.contentDocument;
+  const until = async (condition) => {
+    for (let attempt = 0; attempt < 120; attempt++) {
+      if (condition()) return;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    throw Error("Document parser test timed out");
+  };
+  const editor = doc.querySelector("#editor");
+  const format = doc.querySelector("#format-select");
+  const status = doc.querySelector("#status-badge");
+  const select = (select, value) => {
+    select.value = value;
+    select.dispatchEvent(new win.Event("change", { bubbles: true }));
+  };
+  const edit = (text) => {
+    editor.value = text;
+    editor.dispatchEvent(new win.Event("input", { bubbles: true }));
+  };
+  check(!win.marked && !win.jsyaml && !win.JSON5 && !win.JSONRepair, "Parser executed on initial Files screen");
+  doc.querySelector("#document-tab").click();
+  select(format, "md");
+  edit("# Lazy heading");
+  await until(() => status.textContent === "Loading parser…");
+  select(doc.querySelector("#eol-select"), "CRLF");
+  await until(() => doc.querySelector("#preview h1")?.textContent === "Lazy heading");
+  select(format, "json");
+  edit("{name:'example'}");
+  doc.querySelector("#repair-button").click();
+  const save = doc.querySelector("#save-button");
+  check(save.disabled && doc.querySelector("#download-button").disabled, "Save can overtake pending repair");
+  await until(() => !save.disabled);
+  check(JSON.parse(editor.value).name === "example", "JSON repair did not complete");
+}
 try {
   await navigate("/index.html");
+  await checkDocumentParsers();
   frame.contentDocument.querySelector("#pdf-tab").click();
   check(await requests() === 0, "PDFLib loaded before opening a file");
   const first = await openPdf();
@@ -100,6 +137,9 @@ const server = createServer(async (req, res) => {
   }
   try {
     const file = await readFile(new URL("../public" + pathname, import.meta.url));
+    if (["/vendor/marked.umd.js", "/vendor/jsonrepair.min.js"].includes(pathname)) {
+      await new Promise(resolve => setTimeout(resolve, 450));
+    }
     res.writeHead(200, { "Content-Type": contentTypes[extname(pathname)] || "application/octet-stream" }).end(file);
   } catch {
     res.writeHead(404).end();
