@@ -509,8 +509,15 @@
   margin: 6px 0;
 }
 .files-folder-path button + button::before {
-  content: "›";
-  margin-inline-end: .35em;
+  content: "";
+  display: inline-block;
+  width: .35em;
+  height: .35em;
+  margin-inline-end: .5em;
+  border-block-start: 1px solid;
+  border-inline-end: 1px solid;
+  transform: rotate(45deg);
+  vertical-align: .1em;
   color: var(--muted);
 }
 .files-folder-tree { max-height: 11rem; overflow: auto; }
