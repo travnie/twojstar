@@ -33,6 +33,8 @@ Both Atom feeds expose strong ETags and revision-aware Last-Modified validators 
 
 ## Work / deploy
 
+Local dev needs no Cloudflare login. Deploy with a scoped `CLOUDFLARE_API_TOKEN` (Worker/KV permissions only; no billing). Wrangler 4.168+ default OAuth login requests `billing:write`; avoid broad interactive login for this project.
+
 ```sh
 cd weather-feed
 npm ci
