@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -84,20 +85,26 @@ class IntentKeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(6), dp(6), dp(6), dp(8))
+        // A phone in landscape has little height to spare: shorter keys, one-line draft and
+        // preview, no engine line. The view is rebuilt when the configuration changes.
+        val compact = compactHeight()
+        val textPadding = if (compact) 0 else dp(4)
+        setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
         // Without its own background the keyboard shows whatever the app draws underneath.
         setBackgroundColor(themeBackgroundColor())
         padForSystemBars(includeTop = false, includeIme = false)
 
         rawView = TextView(context).also { view ->
             view.textSize = 14f
-            view.setPadding(dp(8), dp(4), dp(8), dp(4))
+            view.setPadding(dp(8), textPadding, dp(8), textPadding)
+            if (compact) view.keepEndOnOneLine()
             addView(view, matchWidth())
         }
 
         previewView = TextView(context).also { view ->
             view.textSize = 16f
-            view.setPadding(dp(8), dp(4), dp(8), dp(4))
+            view.setPadding(dp(8), textPadding, dp(8), textPadding)
+            if (compact) view.keepEndOnOneLine()
             addView(view, matchWidth())
         }
 
@@ -105,6 +112,7 @@ class IntentKeyboardService : InputMethodService() {
             view.textSize = 11f
             view.gravity = Gravity.END
             view.setPadding(dp(8), 0, dp(8), dp(6))
+            if (compact) view.visibility = View.GONE
             addView(view, matchWidth())
         }
 
@@ -121,12 +129,25 @@ class IntentKeyboardService : InputMethodService() {
         statusView = TextView(context).also { view ->
             view.textSize = 12f
             view.gravity = Gravity.CENTER_HORIZONTAL
-            view.setPadding(dp(8), dp(4), dp(8), 0)
+            view.setPadding(dp(8), textPadding, dp(8), 0)
+            if (compact) view.keepEndOnOneLine()
             addView(view, matchWidth())
         }
 
         refreshViews()
     }
+
+    private fun compactHeight(): Boolean =
+        resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
+
+    private fun TextView.keepEndOnOneLine() {
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.START
+    }
+
+    private fun keyHeight(): Int = dp(if (compactHeight()) 32 else 42)
+
+    private fun barHeight(): Int = dp(if (compactHeight()) 34 else 44)
 
     override fun onWindowShown() {
         super.onWindowShown()
@@ -312,30 +333,30 @@ class IntentKeyboardService : InputMethodService() {
     private fun keyRow(keys: String): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         keys.forEach { key ->
-            addView(keyButton(key.toString()) { append(key.toString()) }, weighted(dp(42)))
+            addView(keyButton(key.toString()) { append(key.toString()) }, weighted(keyHeight()))
         }
     }
 
     private fun bottomRow(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
 
-        addView(keyButton("🌐") { switchToNextInputMethod(false) }, weighted(dp(44)))
+        addView(keyButton("🌐") { switchToNextInputMethod(false) }, weighted(barHeight()))
 
         pageButton = keyButton("123") { toggleCharacterPage() }.also { button ->
-            addView(button, weighted(dp(44)))
+            addView(button, weighted(barHeight()))
         }
 
         shiftButton = keyButton("⇧") { toggleUppercase() }.also { button ->
-            addView(button, weighted(dp(44)))
+            addView(button, weighted(barHeight()))
         }
 
-        addView(keyButton(",") { append(",") }, weighted(dp(44)))
-        addView(keyButton("space") { append(" ") }, weighted(dp(44), 3f))
-        addView(keyButton(".") { append(".") }, weighted(dp(44)))
-        addView(keyButton("⌫") { backspace() }, weighted(dp(44)))
+        addView(keyButton(",") { append(",") }, weighted(barHeight()))
+        addView(keyButton("space") { append(" ") }, weighted(barHeight(), 3f))
+        addView(keyButton(".") { append(".") }, weighted(barHeight()))
+        addView(keyButton("⌫") { backspace() }, weighted(barHeight()))
 
         enterButton = keyButton("↵") { handleEnter() }.also { button ->
-            addView(button, weighted(dp(44)))
+            addView(button, weighted(barHeight()))
         }
 
         rebuildCharacterRows()
@@ -808,7 +829,7 @@ class IntentKeyboardService : InputMethodService() {
         LinearLayout.LayoutParams.WRAP_CONTENT,
     )
 
-    private fun weighted(height: Int = dp(44), weight: Float = 1f) = LinearLayout.LayoutParams(
+    private fun weighted(height: Int = barHeight(), weight: Float = 1f) = LinearLayout.LayoutParams(
         0,
         height,
         weight,
@@ -819,6 +840,7 @@ class IntentKeyboardService : InputMethodService() {
 
     private companion object {
         const val AUTO_RENDER_DEBOUNCE_MS = 450L
+        const val COMPACT_HEIGHT_DP = 480
         const val STATUS_PREVIEW_PENDING = "Preview updates after a short pause…"
         const val STATUS_RENDERING = "Rendering…"
         const val STATUS_COMMIT_FAILED = "Commit failed. Draft preserved."
