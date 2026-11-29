@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { zipSync, strToU8 } from "fflate";
+import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { readZipIndex, ZIP_INDEX_LIMITS } from "../public/zip-index.mjs";
 
 function archive(files, options = {}) {
@@ -60,6 +61,25 @@ test("ZIP64 locator bytes do not override a complete classic index", async () =>
   const index = await readZipIndex(blob);
   assert.equal(index.zip64, false);
   assert.equal(index.entries[0].name, "a.txt");
+});
+
+test("ZIP rejects a recognized ZIP64 end record that disagrees with the classic footer", async () => {
+  const writer = new ZipWriter(new BlobWriter(), { zip64: true, useWebWorkers: false });
+  await writer.add("a.txt", new TextReader("a"));
+  await writer.add("b.txt", new TextReader("b"));
+  const archive = await writer.close();
+  const { directoryOffset } = await readZipIndex(archive);
+  const bytes = new Uint8Array(await archive.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  const firstRecordLength = 46 + view.getUint16(directoryOffset + 28, true)
+    + view.getUint16(directoryOffset + 30, true) + view.getUint16(directoryOffset + 32, true);
+  const eocd = bytes.length - 22;
+  view.setUint32(eocd + 4, 0, true);
+  view.setUint16(eocd + 8, 1, true);
+  view.setUint16(eocd + 10, 1, true);
+  view.setUint32(eocd + 12, firstRecordLength, true);
+  view.setUint32(eocd + 16, directoryOffset, true);
+  await assert.rejects(readZipIndex(new Blob([bytes])), /ZIP64 end records disagree/u);
 });
 
 test("ZIP tail reads stay bounded", async () => {

@@ -90,10 +90,19 @@ export function readZipAes(extras) {
   return { version, strength, method: aes.getUint16(5, true), overhead: 16 + strength * 4 };
 }
 
-async function readZip64End(blob, locator, locatorOffset) {
-  if (locator.getUint32(4, true) !== 0 || locator.getUint32(16, true) !== 1) {
-    invalid("multi-volume archive not supported");
+export function readZipLocalSizes(extras, originalSize, compressedSize) {
+  if (originalSize !== 0xffffffff && compressedSize !== 0xffffffff) {
+    return { originalSize, compressedSize };
   }
+  const zip64 = findZipExtra(extras, 1);
+  if (!zip64) invalid("ZIP64 local size field missing");
+  return {
+    originalSize: originalSize === 0xffffffff ? zip64Number(zip64, 0) : originalSize,
+    compressedSize: compressedSize === 0xffffffff ? zip64Number(zip64, 8) : compressedSize,
+  };
+}
+
+async function readZip64End(blob, locator, locatorOffset) {
   const offset = zip64Number(locator, 8);
   if (offset > locatorOffset - 56) invalid("invalid ZIP64 end record offset");
   const record = new DataView(await blob.slice(offset, offset + 56).arrayBuffer());
@@ -101,12 +110,7 @@ async function readZip64End(blob, locator, locatorOffset) {
     || zip64Number(record, 4) !== locatorOffset - offset - 12) {
     invalid("invalid ZIP64 end record");
   }
-  if (record.getUint32(16, true) || record.getUint32(20, true)
-    || zip64Number(record, 24) !== zip64Number(record, 32)) {
-    invalid("multi-volume archive not supported");
-  }
-  return { entryCount: zip64Number(record, 32), directoryLength: zip64Number(record, 40),
-    directoryOffset: zip64Number(record, 48), endOffset: offset };
+  return { record, offset };
 }
 
 export async function readZipIndex(blob) {
@@ -144,23 +148,37 @@ export async function readZipIndex(blob) {
     && (needsZip64 || directoryOffset + directoryLength <= endOffset - 20);
 
   if (needsZip64 && !hasLocator) invalid("ZIP64 locator missing");
-  let zip64 = false;
+  let end = null;
   if (hasLocator) {
+    const locator = new DataView(tail.buffer, locatorIndex, 20);
     try {
-      const end = await readZip64End(blob, new DataView(tail.buffer, locatorIndex, 20), endOffset - 20);
-      if ((diskNumber !== 0 && diskNumber !== 0xffff) || (directoryDisk !== 0 && directoryDisk !== 0xffff)
-        || (entriesOnDisk !== 0xffff && entriesOnDisk !== end.entryCount)
-        || (entryCount !== 0xffff && entryCount !== end.entryCount)
-        || (directoryLength !== 0xffffffff && directoryLength !== end.directoryLength)
-        || (directoryOffset !== 0xffffffff && directoryOffset !== end.directoryOffset)) {
-        invalid("ZIP64 end records disagree");
-      }
-      ({ entryCount, directoryLength, directoryOffset, endOffset } = end);
-      zip64 = true;
+      end = await readZip64End(blob, locator, endOffset - 20);
     } catch (error) {
       if (needsZip64) throw error;
     }
+    if (end) {
+      const { record, offset } = end;
+      const count64 = zip64Number(record, 32);
+      const length64 = zip64Number(record, 40);
+      const offset64 = zip64Number(record, 48);
+      if (locator.getUint32(4, true) !== 0 || locator.getUint32(16, true) !== 1
+        || record.getUint32(16, true) || record.getUint32(20, true) || zip64Number(record, 24) !== count64) {
+        invalid("multi-volume archive not supported");
+      }
+      if ((diskNumber !== 0 && diskNumber !== 0xffff) || (directoryDisk !== 0 && directoryDisk !== 0xffff)
+        || (entriesOnDisk !== 0xffff && entriesOnDisk !== count64)
+        || (entryCount !== 0xffff && entryCount !== count64)
+        || (directoryLength !== 0xffffffff && directoryLength !== length64)
+        || (directoryOffset !== 0xffffffff && directoryOffset !== offset64)) {
+        invalid("ZIP64 end records disagree");
+      }
+      entryCount = count64;
+      directoryLength = length64;
+      directoryOffset = offset64;
+      endOffset = offset;
+    }
   }
+  const zip64 = Boolean(end);
   if (!zip64 && (diskNumber || directoryDisk || entriesOnDisk !== entryCount)) {
     invalid("multi-volume archive not supported");
   }
