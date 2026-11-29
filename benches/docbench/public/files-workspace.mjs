@@ -418,6 +418,7 @@ let renderedRows = [];
 let renderedFileNote = "";
 let renderedFolders = [];
 let renderedFolderPath = "";
+const expandedFolders = new Set();
 
 function folderButton(path, label, destination) {
   const button = element("button", "button compact", label);
@@ -429,6 +430,10 @@ function folderButton(path, label, destination) {
   }
   if (path === folder) button.setAttribute("aria-current", "location");
   button.addEventListener("click", () => {
+    if (path && !expandedFolders.has(path)) {
+      expandedFolders.add(path);
+      renderedFolderPath = null;
+    }
     folder = path;
     renderList();
     const current = destination.querySelector('[aria-current="location"]');
@@ -449,25 +454,53 @@ function renderFolderNavigation(available) {
     const parent = ancestors.at(-1);
     ancestors.push(parent ? `${parent}/${part}` : part);
   }
-  const crumbs = parts.length > 5 ? ["", ...ancestors.slice(-5)] : ancestors;
-  folderPath.replaceChildren(...crumbs.map((path) =>
-    folderButton(path, path ? path.split("/").at(-1) : "All folders", folderPath)));
+  const crumbs = parts.length > 5 ? ["", ancestors[1], null, ...ancestors.slice(-4)] : ancestors;
+  folderPath.replaceChildren(...crumbs.map((path) => path === null ? element("span", "", "…")
+    : folderButton(path, path ? path.split("/").at(-1) : "All folders", folderPath)));
 
+  for (const path of expandedFolders) {
+    if (!available.some((leaf) => leaf.startsWith(path + "/"))) expandedFolders.delete(path);
+  }
+  renderFolderTree(available);
+}
+
+function renderFolderTree(available, focusPath) {
   const root = document.createElement("ul");
-  let level = root;
-  for (const parent of ancestors) {
-    let activeBranch;
-    for (const path of childFolders(available, parent)) {
+  const levels = [[root, childFolders(available, "")]];
+  let nextFocus;
+  while (levels.length) {
+    const [level, paths] = levels.pop();
+    for (const path of paths) {
       const item = document.createElement("li");
-      item.append(folderButton(path, path.split("/").at(-1), folderTree));
-      if (folder === path || folder.startsWith(path + "/")) activeBranch = item;
+      const label = path.split("/").at(-1);
+      const row = element("div", "files-folder-row");
+      const children = childFolders(available, path);
+      const expanded = expandedFolders.has(path);
+      if (children.length) {
+        const toggle = element("button", "button compact files-folder-toggle", expanded ? "▾" : "▸");
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", "Folder: " + label);
+        toggle.setAttribute("aria-expanded", String(expanded));
+        toggle.addEventListener("click", () => {
+          if (expanded) expandedFolders.delete(path);
+          else expandedFolders.add(path);
+          renderFolderTree(available, path);
+        });
+        if (focusPath === path) nextFocus = toggle;
+        row.append(toggle);
+      }
+      row.append(folderButton(path, label, folderTree));
+      item.append(row);
+      if (children.length && expanded) {
+        const childList = document.createElement("ul");
+        item.append(childList);
+        levels.push([childList, children]);
+      }
       level.append(item);
     }
-    if (!activeBranch) break;
-    level = document.createElement("ul");
-    activeBranch.append(level);
   }
   folderTree.replaceChildren(root);
+  nextFocus?.focus();
 }
 
 function rebuildFileRows(entries, note) {
@@ -526,7 +559,7 @@ function renderList() {
   }
   const entries = currentVisible();
   const note = entries.length ? "" : store.count()
-    ? folder && !query ? "Open a subfolder to see its files." : "No files match the current filters."
+    ? "No files match the current filters."
     : "Add files to begin.";
   if (note !== renderedFileNote || entries.length !== renderedRows.length
     || entries.some((entry, index) => entry.id !== renderedRows[index].id)) {

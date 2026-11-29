@@ -114,7 +114,8 @@ export function createFileStore({ limit = 100 } = {}) {
     return true;
   }
   function setSelection(ids) {
-    if (!Array.isArray(ids) || ids.length > limit || ids.some((id) => !owns(id))) return false;
+    if (!Array.isArray(ids) || ids.length > limit) return false;
+    for (const id of ids) if (!owns(id)) return false;
     selected.clear();
     for (const id of ids) selected.add(id);
     anchorId = ids.at(-1) || null;
