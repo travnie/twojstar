@@ -86,7 +86,7 @@ jobs:
 
       # Shared analysis policy via github-codeql-config-file (travnie/.github).
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -143,6 +143,6 @@ jobs:
           build-for-testing
 
       - name: Analyze
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: "/language:${{ matrix.language }}${{ matrix.language == 'java-kotlin' && (matrix.keyboard && matrix.xiaomi && '-all' || matrix.keyboard && '-keyboard' || '-xiaomi') || '' }}"
