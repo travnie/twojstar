@@ -355,6 +355,7 @@
 
   function formatDocument() {
     statusBadge.dataset.formatResult = "failed";
+    if (formatSelect.value === "yaml" && globalThis.DocBenchRuntimes.needs("yaml")) return;
     const result = parseCurrent();
     if (!result.ok) return renderValidation({ revealError: true });
     try {

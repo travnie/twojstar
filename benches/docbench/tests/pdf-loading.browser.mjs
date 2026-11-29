@@ -68,6 +68,7 @@ async function checkDocumentParsers() {
   doc.querySelector("#repair-button").click();
   const save = doc.querySelector("#save-button");
   check(save.disabled && doc.querySelector("#download-button").disabled, "Save can overtake pending repair");
+  check(doc.querySelector("#json-convert-target").disabled, "JSON target can change while a transform is pending");
   let exports = 0;
   const picker = win.showSaveFilePicker;
   const click = win.HTMLAnchorElement.prototype.click;
