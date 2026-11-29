@@ -517,8 +517,11 @@
 .files-folder-tree ul { margin: 0; padding-inline-start: 10px; list-style: none; }
 .files-folder-tree > ul { padding-inline-start: 0; }
 .files-folder-tree li { margin-block: 3px; }
+.files-folder-row { display: flex; align-items: flex-start; gap: 4px; }
+.files-folder-toggle { flex: none; }
 .files-folder-navigation button {
   max-width: 100%;
+  min-width: 0;
   overflow-wrap: anywhere;
   text-align: start;
 }

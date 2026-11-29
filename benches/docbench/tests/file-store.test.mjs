@@ -56,6 +56,8 @@ test("folder navigation derives ancestors and totals selections across branches"
   assert.deepEqual(store.visible({ folder: "photos" }), []);
   store.setSelection([ids[0], ids[2]]);
   assert.equal(store.selectionSize(), 12);
+  assert.equal(store.setSelection(new Array(1)), false);
+  assert.equal(store.selectionSize(), 12);
   assert.equal(store.visible({ folder: "photos/day10/raw" }).length, 1);
   assert.equal(store.selectionSize(), 12);
   store.remove([ids[2]]);
