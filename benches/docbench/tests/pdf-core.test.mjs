@@ -245,6 +245,13 @@ const genericChanges = { title: "New generic title" };
 const editedGenericBytes = await replacePdfMetadata(genericXmpBytes, genericChanges, PDFLib);
 const editedGenericMetadata = await readPdfMetadata(editedGenericBytes, PDFLib);
 await verifyPdfMetadata(editedGenericBytes, editedGenericMetadata, genericChanges, PDFLib);
+await verifyPdfOutputDetails(editedGenericBytes, editedGenericMetadata, genericChanges, [], PDFLib);
+genericXmpDocument.setTitle(genericChanges.title);
+const staleGenericBytes = await genericXmpDocument.save();
+await assert.rejects(
+  verifyPdfOutputDetails(staleGenericBytes, editedGenericMetadata, genericChanges, [], PDFLib),
+  /stale XMP metadata remains/,
+);
 const editedGenericXmp = await readTestXmp(editedGenericBytes);
 assert.ok(!editedGenericXmp.includes("Old generic title"));
 assert.ok(!editedGenericXmp.includes("<dc:title"));
