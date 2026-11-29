@@ -517,7 +517,7 @@ frame.addEventListener("load", async () => {
     };
     const pendingHash = hashTool.execute({ id: originalId });
     try {
-      await until(() => inspectionStatus.textContent !== "Inspecting…");
+      await until(() => inspectionStatus.textContent === "Text");
     } finally {
       releaseDigest();
       subtle.digest = digestOriginal;
