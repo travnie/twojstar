@@ -1,4 +1,5 @@
 import { inspectLocalFile } from "./file-signatures.mjs";
+import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";
 import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
@@ -57,6 +58,11 @@ const zipProgress = getNode("#files-zip-progress");
 const zipStatus = getNode("#files-zip-status");
 const duplicatesButton = getNode("#files-duplicates");
 const hashButton = getNode("#files-hash");
+const embeddedButton = getNode("#files-read-metadata");
+const embeddedPanel = getNode("#files-embedded-metadata");
+const embeddedStatus = getNode("#files-embedded-status");
+const embeddedFields = getNode("#files-embedded-fields");
+const embeddedCover = getNode("#files-embedded-cover");
 const dialog = getNode("#files-preview-dialog");
 const dialogBody = getNode("#files-dialog-body");
 const dialogHeading = getNode("#files-dialog-name");
@@ -109,6 +115,52 @@ let lastDupScanIds = "";
 let dupRestorePending = false;
 let hashJob = null;
 const hashCache = new Map();
+let embeddedKind = "";
+let embeddedJob;
+let embeddedCoverUrl = "";
+
+function resetEmbeddedMetadata() {
+  embeddedJob?.abort();
+  embeddedJob = undefined;
+  embeddedButton.disabled = false;
+  embeddedPanel.hidden = true;
+  embeddedFields.replaceChildren();
+  embeddedCover.hidden = true;
+  embeddedCover.removeAttribute("src");
+  if (embeddedCoverUrl) URL.revokeObjectURL(embeddedCoverUrl);
+  embeddedCoverUrl = "";
+}
+
+async function readActiveMetadata() {
+  const entry = store.get(store.activeId());
+  if (!entry || !embeddedKind || embeddedJob) return;
+  resetEmbeddedMetadata();
+  const controller = new AbortController();
+  embeddedJob = controller;
+  embeddedButton.disabled = true;
+  embeddedPanel.hidden = false;
+  embeddedStatus.textContent = "Reading embedded metadata…";
+  try {
+    const result = await inspectEmbeddedMetadata(entry.file, embeddedKind, controller.signal);
+    if (embeddedJob !== controller) return;
+    for (const [label, value] of result.fields) embeddedFields.append(field(label, value));
+    if (result.cover) {
+      embeddedCoverUrl = URL.createObjectURL(result.cover);
+      embeddedCover.src = embeddedCoverUrl;
+      embeddedCover.hidden = false;
+    }
+    embeddedStatus.textContent = result.location ? "Location coordinates are embedded in this image."
+      : result.truncated ? "Embedded metadata · first 16 tracks shown."
+      : result.fields.length ? "Embedded metadata" : "No supported embedded metadata found.";
+  } catch (error) {
+    if (embeddedJob === controller) embeddedStatus.textContent = error.message;
+  } finally {
+    if (embeddedJob === controller) {
+      embeddedJob = undefined;
+      embeddedButton.disabled = false;
+    }
+  }
+}
 
 function isCurrentPreview(target, revision) {
   return target === dialogBody
@@ -1342,6 +1394,9 @@ async function openInTool() {
 async function showActive() {
   const activeId = store.activeId();
   cancelHash();
+  resetEmbeddedMetadata();
+  embeddedKind = "";
+  embeddedButton.hidden = true;
   dupRestorePending = false;
   dupReport = null;
   updateTool(null, null);
@@ -1380,6 +1435,8 @@ async function showActive() {
     const info = await inspectLocalFile(file);
     if (inspection !== inspectorRevision || store.activeId() !== activeId) return;
     appendMetadata(info, performance.now() - start);
+    embeddedKind = metadataKind(info.signature);
+    embeddedButton.hidden = !embeddedKind;
     const cached = cachedHash(entry);
     if (cached) setHashField(cached);
     const format = info.format === "zip" && info.extensionHint === "docx"
@@ -1644,6 +1701,7 @@ duplicatesButton.addEventListener("click", () => {
   else void runDuplicateScan();
 });
 hashButton.addEventListener("click", () => void hashActiveFile());
+embeddedButton.addEventListener("click", () => void readActiveMetadata());
 bindFileDrop(getNode("#files-drop-zone"), addFiles);
 bindFileDrop(list, addFiles);
 store.subscribe(() => {
@@ -1668,6 +1726,7 @@ new MutationObserver(() => {
   if (filesPanel.hidden && !zipFinalizing) zipController?.abort();
   if (filesPanel.hidden) {
     cancelHash();
+    resetEmbeddedMetadata();
     dupController?.abort();
   }
   if (filesPanel.hidden) {
@@ -1683,6 +1742,7 @@ window.addEventListener("pagehide", (event) => {
   if (event.persisted) return;
   if (!zipFinalizing) zipController?.abort();
   cancelHash();
+  resetEmbeddedMetadata();
   dupController?.abort();
   closeAudioDock();
   releasePreview();

@@ -174,6 +174,15 @@ for (const marker of ['zipEntryEligibility(entry)', 'planZipExtraction(items)',
 if (!portableFiles.includes("function createVerifySink()")) {
   throw new Error("ZIP extraction engine missing in portable build.");
 }
+for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs",
+  "public/vendor/metadata-exifr.mjs", "public/vendor/metadata-mediabunny.mjs"]) {
+  await access(path);
+}
+if (!portableFiles.includes("function inspectEmbeddedMetadata(")
+  || !portableFiles.includes("globalThis.__docbenchMetadataWorker")
+  || !portableFiles.includes('id="metadata-licenses"')) {
+  throw new Error("Embedded metadata worker or notices missing from portable build.");
+}
 if (!portableFiles.includes("async function readTarIndex(")) {
   throw new Error("TAR index missing in portable build.");
 }

@@ -25,6 +25,10 @@ await cp(
   "public/vendor/pdf-lib.min.js",
 );
 await cp(dep("fflate/umd/index.js"), "public/vendor/fflate.min.js");
+await cp(dep("exifr/dist/full.esm.mjs"), "public/vendor/metadata-exifr.mjs");
+await cp(dep("mediabunny/dist/bundles/mediabunny.min.mjs"), "public/vendor/metadata-mediabunny.mjs");
+await cp(dep("exifr/LICENSE"), "public/vendor/metadata-exifr-LICENSE.txt");
+await cp(dep("mediabunny/LICENSE"), "public/vendor/metadata-mediabunny-LICENSE.txt");
 
 await mkdir("public/vendor/docx-to-pdf", { recursive: true });
 for (const file of ["index.js", "convert.js"]) {

@@ -132,6 +132,7 @@ const dataUrl = (mime, value) => {
 const withoutExports = (source) => source.replace(/^export (?=(?:async )?(?:function|const) )/gmu, "");
 const filesController = filesWorkspace
   .replace('import { inspectLocalFile } from "./file-signatures.mjs";', "")
+  .replace('import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";', "")
   .replace('import { readZipIndex } from "./zip-index.mjs";', "")
   .replace('import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";', "")
   .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
@@ -157,12 +158,24 @@ const inlineArchiveWorker = [
     .replace('import { runSevenZipOperation } from "./archive-7zip-core.mjs";', ""),
 ].join("\n");
 
+const [fileMetadata, metadataWorker, exifrModule, mediaModule] = await Promise.all([
+  readFile("public/file-metadata.mjs", "utf8"),
+  readFile("public/file-metadata-worker.mjs", "utf8"),
+  readFile("public/vendor/metadata-exifr.mjs", "utf8"),
+  readFile("public/vendor/metadata-mediabunny.mjs", "utf8"),
+]);
+const inlineMetadataWorker = metadataWorker
+  .replace('"/vendor/metadata-exifr.mjs"', JSON.stringify(dataUrl("text/javascript", exifrModule)))
+  .replace('"/vendor/metadata-mediabunny.mjs"', JSON.stringify(dataUrl("text/javascript", mediaModule)));
+
 const filesWorkspacePortable = [
   "(() => {",
   '"use strict";',
   `globalThis.__docbenchArchiveWorkerSource = ${JSON.stringify(inlineArchiveWorker)};`,
   `globalThis.__docbenchArchiveWasmBase64 = ${JSON.stringify(archiveWasm.toString("base64"))};`,
+  `globalThis.__docbenchMetadataWorker = ${JSON.stringify(inlineMetadataWorker)};`,
   withoutExports(fileSignatures),
+  withoutExports(fileMetadata),
   withoutExports(archiveEngine),
   withoutExports(zipIndex),
   withoutExports(tarIndex),
@@ -359,5 +372,16 @@ const archiveNotices = [
   ...await Promise.all(["LICENSE", "7zip-LGPL.txt", "7zip-unRAR.txt"].map(name =>
     readFile("public/vendor/sevenzip/" + name, "utf8"))),
 ].join("\n\n");
-await writeFile("public/portable.html", portable.replace("</body>", () =>
-  '<script type="text/plain" id="sevenzip-license">' + archiveNotices.replaceAll("</script", "<\\/script") + "</script>\n</body>"));
+const metadataNotices = [
+  "exifr 7.1.3 (MIT) · https://github.com/MikeKovarik/exifr/tree/v7.1.3",
+  await readFile("public/vendor/metadata-exifr-LICENSE.txt", "utf8"),
+  "Mediabunny 1.66.5 (MPL 2.0) · https://github.com/Vanilagy/mediabunny/tree/v1.66.5",
+  await readFile("public/vendor/metadata-mediabunny-LICENSE.txt", "utf8"),
+].join("\n\n");
+const noticeBlock = (id, notice) =>
+  `<script type="text/plain" id="${id}">${notice.replaceAll("</script", "<\\/script")}</script>`;
+await writeFile("public/portable.html", portable.replace("</body>", () => [
+  noticeBlock("sevenzip-license", archiveNotices),
+  noticeBlock("metadata-licenses", metadataNotices),
+  "</body>",
+].join("\n")));
