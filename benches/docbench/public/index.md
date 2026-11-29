@@ -27,7 +27,9 @@ Doc Bench runs at https://docbench.bartek.lol/.
   characters. Normalize unusual spaces only when selected. Inspect changes
   before Apply; Undo is available. Truncated/contextual findings stay manual.
 - Preserve UTF-8 BOM and LF, CRLF or CR line endings unless deliberately changed.
-- Merge multiple TXT/Markdown files in picker order into a new editable document; mixed TXT/Markdown output becomes Markdown.
+- Merge TXT/Markdown in picker order into a new document. Mixed input becomes Markdown.
+- Smart-merge JSON/JSONC objects and arrays. Keep original number text and report conflicts.
+  Validate and concatenate JSONL/NDJSON records. JSON5 remains outside smart merge.
 - Save back to a selected local file in supported browsers or download the result.
 
 ## PDFs
@@ -64,4 +66,3 @@ and file bytes.
 - [Full LLM guide](https://docbench.bartek.lol/llms-full.txt)
 - [Source](https://github.com/travnie/twojstar/tree/main/benches/docbench)
 - [Portable builds](https://github.com/travnie/twojstar/releases/latest)
-\n### Smart JSON merge\n\nMerge JSON/JSONC objects recursively or concatenate array roots while preserving source scalar lexemes, including large numeric IDs. Scalar/type conflicts are reported and later files win. JSONL/NDJSON inputs are validated record-by-record and concatenated. JSON5 is not included in smart merge yet.\n
