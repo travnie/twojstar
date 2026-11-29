@@ -30,7 +30,7 @@ async function pngColorProfile(file) {
     if (type === "IDAT" || length > file.size - offset - 12) break;
     if (type === "sRGB" && length === 1) return { colorSpace: "sRGB" };
     if (type === "iCCP") {
-      const name = bytes.subarray(offset + 8, Math.min(offset + 8 + length, offset + 88));
+      const name = bytes.subarray(offset + 8, Math.min(offset + 8 + length, offset + 89));
       const end = name.indexOf(0);
       if (end > 0 && end <= 79 && name[end + 1] === 0 && length > end + 2) {
         return { profile: ascii.decode(name.subarray(0, end)) };
@@ -47,7 +47,7 @@ async function readImage(file) {
   const png = header[0] === 137 && header[1] === 80 && header[2] === 78 && header[3] === 71;
   const data = await parse(file, {
     mergeOutput: false, translateValues: false, icc: !png,
-    ifd0: true, ifd1: false, exif: true, gps: true, xmp: false, iptc: false, ihdr: png,
+    ifd0: true, ifd1: false, exif: { reviveValues: false }, gps: true, xmp: false, iptc: false, ihdr: png,
   }) || {};
   const { ifd0 = {}, exif = {}, gps = {}, icc = {}, ihdr = {} } = data;
   const orientation = ORIENTATIONS[ifd0.Orientation - 1];
@@ -57,6 +57,8 @@ async function readImage(file) {
   };
   const latitude = gps.latitude;
   const longitude = gps.longitude;
+  const clock = cleanValue(exif.DateTimeOriginal);
+  const offset = /^[+-]\d{2}:\d{2}$/u.test(exif.OffsetTimeOriginal) ? exif.OffsetTimeOriginal : "";
   const location = Number.isFinite(latitude) && Number.isFinite(longitude)
     && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
     ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
@@ -65,7 +67,7 @@ async function readImage(file) {
     fields: fields([
       ["Camera", [cleanValue(ifd0.Make), cleanValue(ifd0.Model)].filter(Boolean).join(" ")],
       ["Lens", exif.LensModel],
-      ["Captured", exif.DateTimeOriginal],
+      ["Captured", clock && [clock, offset].filter(Boolean).join(" ")],
       ["Orientation", orientation],
       ["ICC profile", color.profile],
       ["Color space", color.colorSpace],
@@ -94,7 +96,7 @@ async function readMedia(file) {
     const [container, metadata, tracks] = await Promise.all([
       input.getFormat(), input.getMetadataTags(), input.getTracks(),
     ]);
-    const duration = await input.getDurationFromMetadata(tracks.slice(0, MAX_TRACKS));
+    const duration = await input.getDurationFromMetadata();
     const trackFields = await Promise.all(tracks.slice(0, MAX_TRACKS).map(async (track) => {
       const language = await track.getLanguageCode();
       const info = [await track.getCodec(), await track.getName(), language === "und" ? "" : language];
@@ -133,11 +135,21 @@ async function readMedia(file) {
   }
 }
 
-self.onmessage = async ({ data: { file, kind } }) => {
+async function handleInspection(worker, data) {
   try {
+    const { file, kind } = data ?? {};
+    if (!(file instanceof Blob) || (kind !== "image" && kind !== "media")) {
+      throw new TypeError("Unsupported metadata request.");
+    }
     const result = kind === "image" ? await readImage(file) : await readMedia(file);
-    self.postMessage({ ok: true, result });
+    worker.postMessage({ ok: true, result });
   } catch (error) {
-    self.postMessage({ ok: false, error: cleanValue(error?.message) || "Could not read embedded metadata." });
+    worker.postMessage({ ok: false, error: cleanValue(error?.message) || "Could not read embedded metadata." });
   }
-};
+}
+
+// Only accept messages on the dedicated worker port.
+if (typeof DedicatedWorkerGlobalScope !== "undefined" && globalThis instanceof DedicatedWorkerGlobalScope) {
+  const worker = globalThis;
+  worker.addEventListener("message", ({ data }) => void handleInspection(worker, data));
+}

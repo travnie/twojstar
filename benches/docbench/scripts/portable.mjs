@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { Script } from "node:vm";
+import { dependencyFile } from "../../scripts/dependency-file.mjs";
 
 const [
   html,
@@ -156,22 +157,34 @@ const inlineArchiveWorker = [
     .replace('import { runSevenZipOperation } from "./archive-7zip-core.mjs";', ""),
 ].join("\n");
 
-const [fileMetadata, metadataWorker, exifrModule, mediaModule] = await Promise.all([
+const [fileMetadata, metadataWorker, exifrBundle, mediaBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
   readFile("public/file-metadata-worker.mjs", "utf8"),
-  readFile("public/vendor/metadata-exifr.mjs", "utf8"),
-  readFile("public/vendor/metadata-mediabunny.mjs", "utf8"),
+  readFile(dependencyFile(import.meta.url, "exifr/dist/full.umd.cjs"), "utf8"),
+  readFile(dependencyFile(import.meta.url, "mediabunny/dist/bundles/mediabunny.min.cjs"), "utf8"),
 ]);
-const inlineMetadataWorker = metadataWorker
-  .replace('"/vendor/metadata-exifr.mjs"', JSON.stringify(dataUrl("text/javascript", exifrModule)))
-  .replace('"/vendor/metadata-mediabunny.mjs"', JSON.stringify(dataUrl("text/javascript", mediaModule)));
+const metadataWorkerBody = metadataWorker
+  .replace('await import("/vendor/metadata-exifr.mjs")', "metadataReader")
+  .replace('await import("/vendor/metadata-mediabunny.mjs")', "metadataReader");
+const metadataWorkers = {};
+for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
+  const workerSource = [
+    "const metadataReader = (() => {",
+    "const module = { exports: {} }; const exports = module.exports;",
+    source,
+    "return module.exports; })();",
+    metadataWorkerBody,
+  ].join("\n");
+  new Script(workerSource, { filename: "docbench-metadata-" + kind + ".js" });
+  metadataWorkers[kind] = workerSource;
+}
 
 const filesWorkspacePortable = [
   "(() => {",
   '"use strict";',
   `globalThis.__docbenchArchiveWorkerSource = ${JSON.stringify(inlineArchiveWorker)};`,
   `globalThis.__docbenchArchiveWasmBase64 = ${JSON.stringify(archiveWasm.toString("base64"))};`,
-  `globalThis.__docbenchMetadataWorker = ${JSON.stringify(inlineMetadataWorker)};`,
+  `globalThis.__docbenchMetadataWorkers = ${JSON.stringify(metadataWorkers)};`,
   withoutExports(fileSignatures),
   withoutExports(fileMetadata),
   withoutExports(archiveEngine),

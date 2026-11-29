@@ -455,6 +455,33 @@ frame.addEventListener("load", async () => {
     await closed;
     if (doc.activeElement !== firstFile) throw Error("Closing preview did not restore file focus");
 
+    document.documentElement.dataset.stage = "portable-embedded-metadata";
+    const wav = new win.Uint8Array(44 + 1600);
+    const wavHeader = new win.DataView(wav.buffer);
+    const wavText = (offset, value) => wav.set(new win.TextEncoder().encode(value), offset);
+    wavText(0, "RIFF");
+    wavHeader.setUint32(4, wav.byteLength - 8, true);
+    wavText(8, "WAVEfmt ");
+    wavHeader.setUint32(16, 16, true);
+    wavHeader.setUint16(20, 1, true);
+    wavHeader.setUint16(22, 1, true);
+    wavHeader.setUint32(24, 8000, true);
+    wavHeader.setUint32(28, 16000, true);
+    wavHeader.setUint16(32, 2, true);
+    wavHeader.setUint16(34, 16, true);
+    wavText(36, "data");
+    wavHeader.setUint32(40, 1600, true);
+    win.DocBenchFiles.importFile(new win.File([wav], "metadata.wav", { type: "audio/wav" }));
+    const readMetadata = doc.getElementById("files-read-metadata");
+    for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
+    if (readMetadata.hidden) throw Error("WAV metadata action missing");
+    readMetadata.click();
+    for (let i = 0; i < 160 && readMetadata.disabled; i++) await wait(25);
+    const embedded = doc.getElementById("files-embedded-fields");
+    if (!embedded.textContent.includes("8000 Hz") || !embedded.textContent.includes("Audio 1")) {
+      throw Error("Portable WAV metadata missing: " + doc.getElementById("files-embedded-status").textContent);
+    }
+
     delete document.documentElement.dataset.stage;
     document.documentElement.dataset.result = "passed";
   } catch (error) {
