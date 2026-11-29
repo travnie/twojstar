@@ -136,6 +136,21 @@ test("ZIP verification requires no output allocation and preserves integrity", a
   }
 });
 
+test("ZIP AES rejects conflicting local ZIP64 sizes before decoding", async () => {
+  const password = crypto.randomUUID();
+  const writer = new ZipWriter(new BlobWriter(), { zip64: true, useWebWorkers: false });
+  await writer.add("sample.txt", new TextReader("local size fixture"), { password, dataDescriptor: false });
+  const blob = await writer.close();
+  const { entries: [entry] } = await readZipIndex(blob);
+  assert.equal(entry.flags & 8, 0);
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  const zip64Extra = 30 + view.getUint16(26, true);
+  assert.equal(view.getUint16(zip64Extra, true), 1);
+  view.setBigUint64(zip64Extra + 12, BigInt(entry.compressedSize + 1), true);
+  await assert.rejects(extract(new Blob([bytes]), entry, { password }), /central\/local sizes or CRC-32 differ/u);
+});
+
 test("ZIP64 indexes and extracts a file beyond the 4 GiB boundary by range", async () => {
   const writer = new ZipWriter(new BlobWriter(), { zip64: true, useWebWorkers: false });
   await writer.add("hello.txt", new TextReader("ZIP64 range read"));

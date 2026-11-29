@@ -1,5 +1,5 @@
 // Local ZIP extraction: checked offsets, bounded DEFLATE, CRC-32 or AES authentication.
-import { readZipAes } from "./zip-index.mjs";
+import { readZipAes, readZipLocalSizes } from "./zip-index.mjs";
 export const ZIP_EXTRACT_LIMITS = Object.freeze({
   maxEntryBytes: 64 * 1024 * 1024,
   maxCompressedBytes: 64 * 1024 * 1024,
@@ -140,9 +140,15 @@ async function locateData(blob, entry, directoryOffset, signal) {
     throw new Error("ZIP local filename differs from index.");
   }
   if (entry.aes) {
-    const aes = readZipAes(local.subarray(nameLength));
+    const extras = local.subarray(nameLength);
+    const aes = readZipAes(extras);
     if (aes?.version !== entry.aes.version || aes.strength !== entry.aes.strength
       || aes.method !== entry.aes.method) throw new Error("ZIP AES central/local header mismatch.");
+    if (!(flags & 8)) {
+      const sizes = readZipLocalSizes(extras, data.getUint32(22, true), data.getUint32(18, true));
+      if (sizes.originalSize !== entry.originalSize || sizes.compressedSize !== entry.compressedSize
+        || data.getUint32(14, true) !== entry.crc32) throw new Error("ZIP AES central/local sizes or CRC-32 differ.");
+    }
   }
   return start;
 }

@@ -11,7 +11,7 @@ import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixtur
 const zipPassword = crypto.randomUUID();
 const zipWriter = new ZipWriter(new BlobWriter(), { password: zipPassword, zip64: true, useWebWorkers: false });
 await zipWriter.add("sample.txt", new TextReader("Authenticated ZIP64 fixture."));
-await zipWriter.add("stored.txt", new TextReader("Stored fixture."), { level: 0 });
+await zipWriter.add("stored.txt", new TextReader("Stored fixture."), { level: 0, dataDescriptor: false });
 const encryptedZip = await zipWriter.close();
 const { entries: [zipEntry] } = await readZipIndex(encryptedZip);
 const damagedZip = new Uint8Array(await encryptedZip.arrayBuffer());
@@ -20,9 +20,6 @@ const payloadStart = 30 + local.getUint16(26, true) + local.getUint16(28, true);
 damagedZip[payloadStart + zipEntry.compressedSize - 1] ^= 1;
 
 const portable = await readFile(new URL("../public/portable.html", import.meta.url), "utf8");
-const portableWorker = /^function createZipAesWorker\(\) \{\n[\s\S]+?^\}/mu.exec(portable)?.[0];
-assert.ok(portableWorker?.includes("const zipAesWorkerProgram"), "Portable ZIP AES worker missing");
-
 const harness = `<!doctype html><html data-result="pending"><body>
 <img src="/test-pending" alt="" hidden>
 <script src="/vendor/fflate.min.js"></script>
@@ -73,23 +70,27 @@ try {
   const sink = { write() { emitted = true; }, close() { emitted = true; }, abort() {} };
   await rejected(() => decode(encryptedDamaged, sample, password, sink));
   check(!emitted, "Unauthenticated ZIP data reached the output sink");
-  const startPortableWorker = (${portableWorker});
-  const { worker: portableDecoder, release } = startPortableWorker();
-  try {
-    const start = ${payloadStart};
-    const compressed = await new Promise((resolve, reject) => {
-      portableDecoder.onmessage = ({ data }) => data.output ? resolve(data.output) : reject(Error(data.error));
-      portableDecoder.onerror = reject;
-      portableDecoder.postMessage({
-        entry: sample, password, payload: encrypted.slice(start, start + sample.compressedSize),
-      });
-    });
-    const bytes = globalThis.fflate.inflateSync(new Uint8Array(await compressed.arrayBuffer()));
-    check(new TextDecoder().decode(bytes) === "Authenticated ZIP64 fixture.", "Portable ZIP AES worker failed");
-  } finally {
-    portableDecoder.terminate();
-    release();
-  }
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  const loaded = new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
+  frame.src = "/test-portable";
+  document.body.append(frame);
+  await loaded;
+  const win = frame.contentWindow;
+  const root = frame.contentDocument.querySelector("#files-preview");
+  const until = async (find) => {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const value = find();
+      if (value) return value;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    throw Error("Portable ZIP AES preview timed out");
+  };
+  check(win.DocBenchFiles.importFile(new win.File([encrypted], "fixture.zip")).ok, "Portable ZIP import failed");
+  const open = await until(() => root.querySelector('button[aria-label="Preview entry: sample.txt"]'));
+  root.querySelector('input[type="password"]').value = password;
+  open.click();
+  await until(() => root.querySelector(".files-zip-entry-preview-body")?.textContent.includes("Authenticated ZIP64 fixture."));
   document.documentElement.dataset.result = "passed";
 } catch (error) {
   document.documentElement.dataset.result = "failed";
@@ -111,6 +112,11 @@ const assets = new Map([
 let pending;
 let finished = false;
 const server = createServer(async (req, res) => {
+  // Frame the self-contained page as a local-file equivalent in this harness.
+  if (req.url === "/test-portable") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(portable);
+    return;
+  }
   if (req.url === "/test-pending") {
     if (finished) res.writeHead(204).end();
     else pending = res;

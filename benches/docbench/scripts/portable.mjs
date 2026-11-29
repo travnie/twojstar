@@ -186,7 +186,7 @@ const inlineZipAesWorker = [
   await readFile("public/zip-aes-worker.js", "utf8"),
 ].join("\n");
 const portableZipExtract = zipExtract
-  .replace('import { readZipAes } from "./zip-index.mjs";', "")
+  .replace('import { readZipAes, readZipLocalSizes } from "./zip-index.mjs";', "")
   .replace('return { worker: new Worker("/zip-aes-worker.js"), release() {} };', () => `
   const zipAesWorkerProgram = ${JSON.stringify(inlineZipAesWorker)};
   const url = URL.createObjectURL(new Blob([zipAesWorkerProgram], { type: "text/javascript" }));
