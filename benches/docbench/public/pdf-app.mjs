@@ -118,33 +118,6 @@ async function ensurePdfJs() {
   return state.pdfjs;
 }
 
-async function ensurePdfLib() {
-  if (globalThis.PDFLib?.PDFDocument) return;
-  const script = document.createElement("script");
-  const embedded = $("#docbench-pdf-lib");
-  script.textContent = embedded?.textContent ?? await fetchPdfLib();
-  document.head.append(script);
-  script.remove();
-  if (!globalThis.PDFLib?.PDFDocument) throw new Error("PDF editing engine is unavailable.");
-}
-
-async function fetchPdfLib() {
-  // Bound the whole download so a stalled request releases the PDF open queue.
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
-  try {
-    const response = await fetch("/vendor/pdf-lib.min.js", {
-      mode: "same-origin", redirect: "error", signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`PDF engine request returned HTTP ${response.status}.`);
-    return await response.text();
-  } catch (error) {
-    throw new Error("Could not load the PDF editing engine. Try again.", { cause: error });
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 async function ensureQpdf() {
   if (state.qpdfRunner) return state.qpdfRunner;
   state.qpdfModule = state.qpdfModule || await import(
@@ -184,7 +157,7 @@ async function makeSource(file) {
   const signature = new TextDecoder("ascii").decode(bytes.slice(0, 5));
   if (signature !== "%PDF-") throw new Error(`${file.name}: not a PDF file.`);
 
-  await Promise.all([ensurePdfJs(), ensurePdfLib()]);
+  await Promise.all([ensurePdfJs(), globalThis.DocBenchRuntimes.load("pdf")]);
   const pdf = await openPdfDocument(bytes);
   let outline, details;
   try {

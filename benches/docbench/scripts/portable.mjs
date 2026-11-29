@@ -14,6 +14,7 @@ const [
   json5,
   jsonrepair,
   pdfLib,
+  documentRuntimes,
   fflate,
   documentFormats,
   app,
@@ -64,6 +65,7 @@ const [
   readFile("public/vendor/json5.min.js", "utf8"),
   readFile("public/vendor/jsonrepair.min.js", "utf8"),
   readFile("public/vendor/pdf-lib.min.js", "utf8"),
+  readFile("public/document-runtimes.js", "utf8"),
   readFile("public/vendor/fflate.min.js", "utf8"),
   readFile("public/document-formats.js", "utf8"),
   readFile("public/app.js", "utf8"),
@@ -276,7 +278,6 @@ const assets = {
 };
 
 const portablePdfScripts = [
-  `<script id="docbench-pdf-lib" type="text/plain">${safeScript(pdfLib)}</script>`,
   `<script>globalThis.__docbenchPdfAssets=${JSON.stringify(assets)}</script>`,
   `<script type="module">${safeScript(pdfAppPortable)}</script>`,
 ].join("\n");
@@ -307,22 +308,11 @@ const portable = html
   .replace('<link rel="stylesheet" href="/files-workspace.css">', `<style>${filesCss}</style>`)
   .replace('<script src="/i18n-runtime.js"></script>', `<script>${safeScript(i18nRuntime)}</script>`)
   .replace('<script src="/i18n.js"></script>', `<script>${safeScript(i18n)}</script>`)
-  .replace(
-    '<script src="/vendor/js-yaml.min.js"></script>',
-    `<script>${safeScript(yaml)}</script>`,
-  )
-  .replace(
-    '<script src="/vendor/marked.umd.js"></script>',
-    `<script>${safeScript(marked)}</script>`,
-  )
-  .replace(
-    '<script src="/vendor/json5.min.js"></script>',
-    `<script>${safeScript(json5)}</script>`,
-  )
-  .replace(
-    '<script src="/vendor/jsonrepair.min.js"></script>',
-    `<script>${safeScript(jsonrepair)}</script>`,
-  )
+  .replace('<script src="/document-runtimes.js"></script>', [
+    ...Object.entries({ yaml, md: marked, json5, repair: jsonrepair, pdf: pdfLib }).map(([kind, source]) =>
+      `<script type="text/plain" data-docbench-runtime="${kind}">${safeScript(source)}</script>`),
+    `<script>${safeScript(documentRuntimes)}</script>`,
+  ].join("\n"))
   .replace(
     '<script src="/vendor/fflate.min.js"></script>',
     `<script>${safeScript(fflate)}</script>`,

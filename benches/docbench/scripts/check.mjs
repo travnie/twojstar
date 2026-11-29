@@ -42,6 +42,7 @@ for (const path of [
   "public/fonts/space-mono-latin-ext-700.woff2",
   "public/fonts/space-mono-latin-700.woff2",
   "public/vendor/js-yaml.min.js",
+  "public/document-runtimes.js",
   "public/vendor/marked.umd.js",
   "public/vendor/json5.min.js",
   "public/vendor/jsonrepair.min.js",
@@ -92,7 +93,7 @@ if (i18n.includes("],\\\\n  [")) {
 
 const webmcp = await readFile("public/webmcp.js", "utf8");
 const webmcpValidationCalls = webmcp.match(/validateThroughUi\(\)/g) || [];
-if (!webmcp.includes('const validateThroughUi = () =>')
+if (!webmcp.includes('const validateThroughUi = async () =>')
   || !webmcp.includes('document.querySelector("#validate-button")')
   || !webmcp.includes("validateButton.click()")
   || !webmcp.includes('statusBadge.classList.contains("bad")')
@@ -541,8 +542,7 @@ for (const jsonUiGuard of [
   'option value="jsonl"',
   'id="minify-button"',
   'id="repair-button"',
-  '/vendor/json5.min.js',
-  '/vendor/jsonrepair.min.js',
+  '/document-runtimes.js',
 ]) {
   if (!html.includes(jsonUiGuard)) {
     throw new Error(`Doc Bench JSON UI is missing guard: ${jsonUiGuard}`);
