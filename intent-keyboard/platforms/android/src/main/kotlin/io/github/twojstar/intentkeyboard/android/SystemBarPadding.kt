@@ -8,10 +8,10 @@ import android.view.WindowInsets
 /**
  * Android 15+ draws app and keyboard windows edge to edge, so they must keep clear of the system
  * bars themselves. Adds the obscured edges on top of the view's own padding. Older releases keep
- * the windows clear on their own.
+ * the windows clear on their own and are left alone. `systemBars()` includes the caption bar.
  */
 internal fun View.padForSystemBars(includeTop: Boolean, includeIme: Boolean) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
 
     val baseLeft = paddingLeft
     val baseTop = paddingTop

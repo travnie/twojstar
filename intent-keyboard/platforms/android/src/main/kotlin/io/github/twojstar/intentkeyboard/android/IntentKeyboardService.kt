@@ -142,9 +142,10 @@ class IntentKeyboardService : InputMethodService() {
         }
     }
 
-    // The system draws its hide and switch-keyboard icons over our background.
+    // Edge to edge, the system draws its hide and switch-keyboard icons over our background.
+    // Before that they sit on the system's own navigation bar, which may be dark.
     private fun matchNavigationIconsToBackground() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         val light = Color.luminance(themeBackgroundColor()) > 0.5f
         val mask = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window?.window?.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
