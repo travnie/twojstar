@@ -254,8 +254,15 @@
   }
 
   function renderValidation({ revealError = false } = {}) {
-    const result = parseCurrent();
     const format = formatSelect.value;
+    if (format === "yaml" && globalThis.DocBenchRuntimes.needs(format)) {
+      statusBadge.className = "status neutral";
+      statusBadge.textContent = "YAML";
+      preview.textContent = editor.value;
+      updateMeta();
+      return;
+    }
+    const result = parseCurrent();
     if (format === "md" || textFormats.isRaw(format)) {
       statusBadge.className = "status neutral";
       statusBadge.textContent = format === "md" ? "Markdown" : textFormats.labelFor(format);

@@ -21,7 +21,21 @@
 
   if (!editor || !formatSelect || !eolSelect || !statusBadge || !preview) return;
 
-  const validateThroughUi = () => {
+  async function prepareCurrentFormat() {
+    const format = formatSelect.value;
+    const text = editor.value;
+    try {
+      await globalThis.DocBenchRuntimes.load(format);
+    } catch (error) {
+      return error.message;
+    }
+    if (format !== formatSelect.value || text !== editor.value) return "Document changed while loading its parser.";
+    return "";
+  }
+
+  const validateThroughUi = async () => {
+    const error = await prepareCurrentFormat();
+    if (error) return { ready: false, error };
     const validateButton = document.querySelector("#validate-button");
     if (!validateButton) return { ready: false, ok: false };
     validateButton.click();
@@ -189,7 +203,7 @@
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, untrustedContentHint: true },
-    execute({ text, format } = {}) {
+    async execute({ text, format } = {}) {
       if (typeof text !== "string" || text.length > 500000) {
         return { ok: false, error: "text must be a string of at most 500000 characters." };
       }
@@ -208,8 +222,8 @@
       const history = globalThis.DocBenchDocumentHistory;
       if (history?.transaction) history.transaction(setTextAndFormat);
       else setTextAndFormat();
-      const validation = validateThroughUi();
-      if (!validation.ready) return { ok: false, error: "Document validator is not ready." };
+      const validation = await validateThroughUi();
+      if (!validation.ready) return { ok: false, error: validation.error || "Document validator is not ready." };
       return { ok: validation.ok, ...snapshot({ includeText: true }) };
     },
   });
@@ -220,9 +234,9 @@
     description: "Validate or inspect the current supported Docbench text format and update the visible result.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    execute() {
-      const validation = validateThroughUi();
-      if (!validation.ready) return { ok: false, error: "Document validator is not ready." };
+    async execute() {
+      const validation = await validateThroughUi();
+      if (!validation.ready) return { ok: false, error: validation.error || "Document validator is not ready." };
       return { ok: validation.ok, ...snapshot() };
     },
   });
@@ -233,7 +247,9 @@
     description: "Auto-format the current document with Docbench's existing formatter and return the resulting text and status.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: false, untrustedContentHint: true },
-    execute() {
+    async execute() {
+      const error = await prepareCurrentFormat();
+      if (error) return { ok: false, error };
       const before = editor.value;
       document.querySelector("#format-button")?.click();
       const result = snapshot({ includeText: true });

@@ -1174,7 +1174,37 @@ function renderMarkdown() {
   setStatus("neutral", budget.truncated ? "Rendered · truncated" : "Rendered Markdown");
 }
 
+let previewRevision = 0;
+const runtimes = globalThis.DocBenchRuntimes;
+
+function withParsers(kinds, run, fail = renderJsonTransformError, isCurrent = () => true) {
+  const missing = kinds.filter(runtimes.needs);
+  if (!missing.length) return run();
+  const revision = state.documentRevision;
+  const source = editor.value;
+  const format = formatSelect.value;
+  const current = () => revision === state.documentRevision && source === editor.value
+    && format === formatSelect.value && isCurrent();
+  return Promise.all(missing.map(runtimes.load)).then(
+    () => { if (current()) run(); },
+    (error) => { if (current()) fail(error); },
+  );
+}
+
 function renderEnhancedPreview() {
+  const revision = ++previewRevision;
+  const format = formatSelect.value;
+  if (runtimes.needs(format)) {
+    setPreviewMode("raw", "Source preview");
+    preview.textContent = editor.value;
+    setStatus("neutral", "Loading parser…");
+  }
+  return withParsers([format], renderReadyPreview,
+    (error) => renderParseError({ message: error.message }),
+    () => revision === previewRevision);
+}
+
+function renderReadyPreview() {
   const format = formatSelect.value;
   if (textFormats.isRaw(format)) {
     const label = textFormats.labelFor(format);
@@ -1293,6 +1323,7 @@ function schedulePreview(delay = 145) {
 document.addEventListener("docbench:inspect-start", () => {
   clearTimeout(previewTimer);
   previewTimer = undefined;
+  previewRevision += 1;
 });
 
 document.addEventListener("docbench:history-restore", (event) => {
@@ -1753,19 +1784,37 @@ function renderJsonTransformError(error) {
 }
 
 formatButton.addEventListener("click", (event) => {
-  if (!["jsonc", "json5", "jsonl"].includes(formatSelect.value)) return;
+  const format = formatSelect.value;
+  if (format === "yaml" && runtimes.needs(format)) {
+    event.stopImmediatePropagation();
+    statusBadge.dataset.formatResult = "failed";
+    void withParsers([format], () => formatButton.click());
+    return;
+  }
+  if (!["jsonc", "json5", "jsonl"].includes(format)) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  try {
-    transformJsonFamily("format");
-  } catch (error) {
-    renderJsonTransformError(error);
-  }
+  statusBadge.dataset.formatResult = "failed";
+  void withParsers([format], () => {
+    try {
+      transformJsonFamily("format");
+      statusBadge.dataset.formatResult = "success";
+    } catch (error) {
+      renderJsonTransformError(error);
+    }
+  });
 }, true);
 
 jsonConvert.addEventListener("click", () => {
+  const target = jsonTarget.value;
+  const format = formatSelect.value;
+  const parsers = format === "json5" ? ["json5", "repair"] : [target];
+  void withParsers(parsers, () => convertCurrentJson(target), renderJsonTransformError,
+    () => jsonTarget.value === target);
+});
+
+function convertCurrentJson(target) {
   try {
-    const target = jsonTarget.value;
     const result = convertJsonDocument(editor.value, formatSelect.value, target, {
       json5: globalThis.JSON5,
       repair: globalThis.JSONRepair?.jsonrepair,
@@ -1786,26 +1835,28 @@ jsonConvert.addEventListener("click", () => {
   } catch (error) {
     renderJsonTransformError(error);
   }
-});
+}
 
 minifyButton.addEventListener("click", () => {
-  try {
-    transformJsonFamily("minify");
-  } catch (error) {
-    renderJsonTransformError(error);
-  }
+  void withParsers([formatSelect.value], () => {
+    try { transformJsonFamily("minify"); } catch (error) { renderJsonTransformError(error); }
+  });
 });
 
 repairButton.addEventListener("click", () => {
-  try {
-    repairJsonDocument();
-  } catch (error) {
-    renderJsonTransformError(error);
-  }
+  void withParsers(["repair"], () => {
+    try { repairJsonDocument(); } catch (error) { renderJsonTransformError(error); }
+  });
 });
 
 validateButton.addEventListener("click", (event) => {
-  if (!["jsonc", "json5", "jsonl"].includes(formatSelect.value)) return;
+  const format = formatSelect.value;
+  if (format === "yaml" && runtimes.needs(format)) {
+    event.stopImmediatePropagation();
+    void withParsers([format], () => validateButton.click());
+    return;
+  }
+  if (!["md", "jsonc", "json5", "jsonl"].includes(format)) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   renderEnhancedPreview();
