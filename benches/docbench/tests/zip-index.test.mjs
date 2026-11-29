@@ -45,12 +45,21 @@ test("ZIP rejects missing end record and malformed offsets", async () => {
   await assert.rejects(readZipIndex(new Blob([bytes])), /invalid central directory offset/u);
 });
 
-test("ZIP64 marker produces explicit unsupported result", async () => {
+test("ZIP64 marker requires a matching locator", async () => {
   const bytes = zipSync({ "a.txt": strToU8("a") });
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   view.setUint16(bytes.byteLength - 22 + 8, 0xffff, true);
   view.setUint16(bytes.byteLength - 22 + 10, 0xffff, true);
-  await assert.rejects(readZipIndex(new Blob([bytes])), /ZIP64 index not yet supported/u);
+  await assert.rejects(readZipIndex(new Blob([bytes])), /ZIP64 locator missing/u);
+});
+
+test("ZIP64 locator bytes do not override a complete classic index", async () => {
+  const bytes = zipSync({ "a.txt": strToU8("a") });
+  const signature = Uint8Array.of(0x50, 0x4b, 6, 7, ...new Uint8Array(16));
+  const blob = new Blob([bytes.subarray(0, -22), signature, bytes.subarray(-22)]);
+  const index = await readZipIndex(blob);
+  assert.equal(index.zip64, false);
+  assert.equal(index.entries[0].name, "a.txt");
 });
 
 test("ZIP tail reads stay bounded", async () => {

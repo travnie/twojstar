@@ -90,6 +90,13 @@ Used to rebuild bookmark trees after structural page operations.
 Used to run qpdf locally in a Web Worker for content-preserving page selection,
 merge, lossless structural optimization and linearization.
 
+## zip.js
+
+- Package: `@zip.js/zip.js` 2.25.1
+- Project: <https://github.com/gildas-lormeau/zip.js>
+- License: BSD-3-Clause; hosted copy in `public/vendor/zip-aes-LICENSE.txt`.
+- Use: WinZip AES payload authentication and decryption in a local worker.
+
 ## 7-Zip WASM
 
 - Package: `sevenzip-wasm` 26.6.0

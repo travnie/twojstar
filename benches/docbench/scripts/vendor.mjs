@@ -25,6 +25,8 @@ await cp(
   "public/vendor/pdf-lib.min.js",
 );
 await cp(dep("fflate/umd/index.js"), "public/vendor/fflate.min.js");
+await cp(dep("@zip.js/zip.js/dist/zip-native.min.js"), "public/vendor/zip-aes.js");
+await cp(dep("@zip.js/zip.js/LICENSE"), "public/vendor/zip-aes-LICENSE.txt");
 await cp(dep("exifr/dist/full.esm.mjs"), "public/vendor/metadata-exifr.mjs");
 await cp(dep("mediabunny/dist/bundles/mediabunny.min.mjs"), "public/vendor/metadata-mediabunny.mjs");
 await cp(dep("exifr/LICENSE"), "public/vendor/metadata-exifr-LICENSE.txt");

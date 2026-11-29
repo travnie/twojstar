@@ -9,7 +9,7 @@ Local-first file workbench with document and PDF tools. Files is the starting ex
 
 - **Documents:** open HTTPS UTF-8 text URLs up to 5 MiB (CORS required); edit CSV and HTML as plain source. Preview/edit TXT, Markdown, JSON/JSONC/JSONL, XML/YAML, scripts/configs and playlists; safe HTML rendering; direct save where supported, otherwise download. TXT/Markdown and structured JSON merges; conflict reporting without number coercion. JSON tools appear for JSON-family formats, with local conversion between JSON, JSONC, JSON5 and JSONL. JSONL maps to an array; conversion removes comments and preserves JSON numeric lexemes. The Documents editor provides Undo/Redo toolbar buttons and Ctrl/Cmd+Z / Ctrl+Y or Ctrl/Cmd+Shift+Z shortcuts, with bounded in-memory history. Repeated Backspace is grouped; formatting, JSON transformations and WebMCP edits are covered. History resets when loading, merging or creating a document, and does not reverse saved disk writes. Inspection-guided text repairs can preview and explicitly apply removal of suspicious directional, control and invisible characters, with optional unusual-space normalization and one-step undo. Truncated scans and context-dependent findings stay manual.
 - **PDF:** DOCX↔PDF (structure-first PDF→DOCX, not pixel-perfect), merge/split, reorder/delete, extract, bookmarks, metadata, attachments and optimization. Verify structure and attachments before downloads.
-- **Files (home):** local folder/drop import, search/sort, independent selection and preview, signature/MIME and metadata inspection; read-only ZIP folder navigation, selective extraction with CRC-32 verification (stored/DEFLATE entries), and local ZIP packing for up to 100 selected files. ZIP exports preserve safe folder paths, rename duplicate names, show progress and support cancellation. Compression profiles: Smart (store known precompressed formats, DEFLATE remaining entries), Store, Fast, Balanced and Maximum. Native Save As streams large output (up to 512 MiB source); download fallback is capped at 56 MiB source and 64 MiB output, with no ZIP64 or encryption. Responsive explorer, preview and inspector panes. Context actions open text/PDF editors or the existing DOCX→PDF converter; unsupported files remain inspectable without pretending to be editable. Image preview ≤48 MiB, text preview ≤128 KiB; unsupported codecs shown as unsupported. The read-only modal can navigate the filtered visible list with Previous/Next or arrow keys (media controls keep their own keys); each preview cancels stale reads and releases media URLs on change or close. Audio can play in an explicit mini-player while browsing other files; removing the source, leaving Files or closing the player revokes its object URL. The inspector computes a SHA-256 digest on demand with a bounded chunked local read (cached per file), and Find duplicates groups byte-identical files by size plus full-content SHA-256, rendering a report and offering selection of all but one copy per group.
+- **Files (home):** local folder/drop import, search/sort, independent selection and preview, signature/MIME and metadata inspection; ZIP/ZIP64 folder navigation, selective extraction with CRC-32 or WinZip AES authentication (stored/DEFLATE entries), and local ZIP packing for up to 100 selected files. ZIP exports preserve safe folder paths, rename duplicate names, show progress and support cancellation. Compression profiles: Smart (store known precompressed formats, DEFLATE remaining entries), Store, Fast, Balanced and Maximum. Native Save As streams large output (up to 512 MiB source); download fallback is capped at 56 MiB source and 64 MiB output, with no ZIP64 or encryption. Responsive explorer, preview and inspector panes. Context actions open text/PDF editors or the existing DOCX→PDF converter; unsupported files remain inspectable without pretending to be editable. Image preview ≤48 MiB, text preview ≤128 KiB; unsupported codecs shown as unsupported. The read-only modal can navigate the filtered visible list with Previous/Next or arrow keys (media controls keep their own keys); each preview cancels stale reads and releases media URLs on change or close. Audio can play in an explicit mini-player while browsing other files; removing the source, leaving Files or closing the player revokes its object URL. The inspector computes a SHA-256 digest on demand with a bounded chunked local read (cached per file), and Find duplicates groups byte-identical files by size plus full-content SHA-256, rendering a report and offering selection of all but one copy per group.
 - **WebMCP:** bounded workspace snapshots and visible selection from the **same UI/store**, not a parallel hidden file engine. Includes read-only repair previews (category counts, offsets, codepoints and operation examples); actual repair requires the visible document UI. No arbitrary filesystem paths or system pickers.
 
 The text editor toolbar keeps Find, Undo/Redo and Save or Download visible.
@@ -28,9 +28,15 @@ supported audio/video containers. Covers up to 2 MiB, first 16 media tracks,
 [exifr source](https://github.com/MikeKovarik/exifr/tree/v7.1.3) ·
 [Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.5).
 
-ZIP folders list entries from the central directory. Preview entry reads one
-eligible stored or DEFLATE entry up to 8 MiB, verifies CRC-32 and uses the Files
-preview. Back to ZIP restores the folder and selection.
+ZIP and single-volume ZIP64 folder previews read the central directory by range
+(up to 2,000 entries). Stored and DEFLATE entries support CRC-32 verification
+and WinZip AES AE-1/AE-2 (128/192/256-bit). Passwords stay in the current preview.
+Up to 8 MiB per previewed entry and three nested archive levels. Back restores
+the parent folder and selection. Extraction checks local metadata, sizes,
+compression ratios and integrity. Up to 64 MiB per entry, 32 MiB per compressed
+AES payload and 48 MiB for memory downloads. Native Save As for larger output.
+Folder extraction writes to a new dedicated folder. ZipCrypto, split archives
+and other ZIP methods are unsupported.
 
 TAR browses and downloads regular files from POSIX ustar, basic GNU TAR,
 and POSIX PAX with UTF-8 paths and size overrides. PAX applies global and
@@ -85,13 +91,6 @@ Build also produces ignored `public/portable.html`. Cloudflare Workers Builds:
 root `benches`, commands `npm run build:docbench`, `npm run deploy:docbench`,
 `npm run preview:docbench`. Watch `benches/docbench/**`, `benches/shared/**`,
 `benches/scripts/**`, `benches/package.json` and `benches/package-lock.json`.
-
-ZIP64, encrypted ZIP extraction, non-DEFLATE codecs, PAR2 recovery data, and
-other archive/media codecs are not implemented yet. ZIP extraction validates
-local headers, advertised sizes, compression ratios and CRC-32; single-file
-downloads use bounded memory or native Save As, and multi-file extraction
-requires a writable folder picker. Extracted files are never silently
-overwritten: multi-file output goes into a new dedicated folder.
 
 ## Embedded file ingress (v1)
 

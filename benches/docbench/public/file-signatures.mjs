@@ -118,7 +118,7 @@ function mp3Frame(bytes) {
 export function signatureFormat(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (starts(bytes, [0x50, 0x4b, 3, 4]) || starts(bytes, [0x50, 0x4b, 5, 6])
-    || starts(bytes, [0x50, 0x4b, 7, 8])) return "zip";
+    || starts(bytes, [0x50, 0x4b, 6, 6]) || starts(bytes, [0x50, 0x4b, 7, 8])) return "zip";
   if (starts(bytes, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return "sevenz";
   if (starts(bytes, [0x52, 0x61, 0x72, 0x21, 0x1a, 7, 0])) return "rar";
   if (starts(bytes, [0x52, 0x61, 0x72, 0x21, 0x1a, 7, 1, 0])) return "rar";

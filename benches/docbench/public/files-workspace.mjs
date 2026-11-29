@@ -75,6 +75,7 @@ const MAX_TEXT_BYTES = 128 * 1024;
 const MAX_IMAGE_BYTES = 48 * 1024 * 1024;
 const MAX_HEX_BYTES = 256;
 const MAX_ARCHIVE_PREVIEW_BYTES = 8 * 1024 * 1024;
+const MAX_NESTED_ARCHIVES = 3;
 const ZIP_PREVIEW_LIMITS = Object.freeze({
   ...ZIP_EXTRACT_LIMITS,
   maxEntryBytes: MAX_ARCHIVE_PREVIEW_BYTES,
@@ -87,6 +88,7 @@ const store = createFileStore({ limit: 100 });
 const previewUrls = new Map();
 const zipJobs = new Map();
 const archiveViews = new Map();
+const nestedPreviews = new WeakMap();
 const gzipReads = new Map();
 let selectionRevision = 0;
 let inspectorRevision = 0;
@@ -163,9 +165,9 @@ async function readActiveMetadata() {
 }
 
 function isCurrentPreview(target, revision) {
-  return target === dialogBody
-    ? dialog.open && revision === dialogRevision
-    : revision === selectionRevision;
+  if (target === dialogBody) return dialog.open && revision === dialogRevision;
+  if (target === preview) return revision === selectionRevision;
+  return nestedPreviews.get(target)?.isCurrent() === true;
 }
 
 function element(tag, className, value) {
@@ -215,7 +217,11 @@ function releasePreview(target = preview) {
   archiveViews.get(target)?.close();
   archiveViews.delete(target);
   const job = zipJobs.get(target);
-  if (job) job.controller.abort();
+  if (job) {
+    job.controller.abort();
+    zipJobs.delete(target);
+    renderList();
+  }
   const media = target.querySelector("audio, video");
   if (media) {
     media.pause();
@@ -670,16 +676,21 @@ function isCompressedTar(file, info) {
 async function showArchiveContents(file, format, revision, target, prepared = null, password = "") {
   const zip = format === "zip";
   const wasm = Boolean(prepared);
-  const label = wasm ? (format === "sevenz" ? "7z" : "RAR") : zip ? "ZIP" : "TAR";
   const result = prepared || (zip ? await readZipIndex(file)
     : await readTarIndex(file, () => isCurrentPreview(target, revision)));
   if (!isCurrentPreview(target, revision)) return;
   const tree = createZipTree(result.entries);
+  const label = wasm ? (format === "sevenz" ? "7z" : "RAR") : zip
+    ? (result.zip64 || result.entries.some(entry => entry.zip64) ? "ZIP64" : "ZIP") : "TAR";
+  const depth = nestedPreviews.get(target)?.depth ?? 0;
+  const hasAes = zip && result.entries.some(entry => entry.aes && !zipEntryEligibility(entry));
   const box = element("section", "files-zip");
   const title = element("h3", "", `${label} contents · ${tree.total} entries`);
   title.tabIndex = -1;
   let integrityNote = "TAR checks headers only; file data has no checksum.";
-  if (zip) integrityNote = "Preview and extraction check CRC-32 locally.";
+  if (zip) integrityNote = hasAes
+    ? "Preview and extraction verify ZIP AES authentication or CRC-32 locally."
+    : "Preview and extraction check CRC-32 locally.";
   if (format === "tar.gz") integrityNote = "Gzip CRC-32 and expanded size verified.";
   if (wasm) integrityNote = "7-Zip verifies decoded entries locally. Solid archives may require decoding preceding entries. Individual extraction up to 32 MiB.";
   const note = element("p", "files-note",
@@ -706,6 +717,15 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
   cancel.hidden = true;
   downloadAllZip.hidden = !wasm;
   if (wasm) extractChecked.textContent = "Extract all to folder";
+  const zipKeyInput = hasAes ? element("input", "") : null;
+  if (zipKeyInput) {
+    zipKeyInput.type = "password";
+    zipKeyInput.autocomplete = "off";
+    zipKeyInput.placeholder = "ZIP password";
+    zipKeyInput.setAttribute("aria-label", "ZIP password");
+    zipKeyInput.maxLength = 1024;
+    tools.append(zipKeyInput);
+  }
   tools.append(verifyChecked, extractChecked, downloadAllZip, cancel, status);
   const listNode = element("ol", "files-zip-list");
   const entryDetails = element("dl", "files-zip-entry-details");
@@ -749,7 +769,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
   if (wasm && batchReason) status.textContent = batchReason;
   const checked = new Set();
   let entryController = null;
-  let entryTrigger = null;
+  let previewedEntry = null;
   const selectedEntries = () => [...checked].map((id) => result.entries[id]);
   function refreshActions() {
     const running = zipJobs.has(target);
@@ -783,22 +803,40 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
 
   function closeEntryPreview(restoreFocus = false) {
     if (!entryController) return;
-    entryController.abort();
+    const controller = entryController;
+    controller.abort();
     entryController = null;
+    nestedPreviews.delete(entryBody);
     releasePreview(entryBody);
     entryView.hidden = true;
     box.hidden = false;
-    if (restoreFocus) (entryTrigger.disabled ? title : entryTrigger).focus();
-    entryTrigger = null;
+    if (restoreFocus) {
+      finishJob(controller);
+      const trigger = listNode.querySelector(`[data-preview-entry="${previewedEntry}"]`);
+      (trigger && !trigger.disabled ? trigger : title).focus();
+    }
+    previewedEntry = null;
   }
-  archiveViews.set(target, { close: closeEntryPreview, refreshActions });
+  archiveViews.set(target, {
+    close() {
+      if (zipKeyInput) zipKeyInput.value = "";
+      closeEntryPreview();
+    },
+    refreshActions,
+  });
   backToArchive.addEventListener("click", () => closeEntryPreview(true));
 
-  async function previewArchiveEntry(entry, item, trigger) {
+  async function previewArchiveEntry(entry, item) {
     if (!isCurrentPreview(target, revision) || zipJobs.has(target)) return;
+    const zipPassword = zipKeyInput?.value || "";
+    if (entry.aes && !zipPassword) {
+      report("Enter this archive’s ZIP password.");
+      zipKeyInput.focus();
+      return;
+    }
     const controller = new AbortController();
     entryController = controller;
-    entryTrigger = trigger;
+    previewedEntry = item.sourceIndex;
     const isCurrent = () => !controller.signal.aborted && isCurrentPreview(target, revision);
     entryTitle.textContent = item.path;
     entryStatus.textContent = "Preparing preview…";
@@ -807,14 +845,15 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
     backToArchive.focus();
     beginJob(controller, false);
     // Bound output allocated before the inflater callback. Stored entries skip inflation.
-    const limits = entry.method === 8 ? { ...ZIP_PREVIEW_LIMITS, chunkBytes: 4 * 1024 } : ZIP_PREVIEW_LIMITS;
+    const limits = (entry.aes?.method ?? entry.method) === 8
+      ? { ...ZIP_PREVIEW_LIMITS, chunkBytes: 4 * 1024 } : ZIP_PREVIEW_LIMITS;
     try {
       const output = zip ? (await extractZipEntry(file, entry, {
         zipApi: globalThis.fflate,
         sink: createMemoryExtractSink({ maxBytes: MAX_ARCHIVE_PREVIEW_BYTES }),
         signal: controller.signal,
         directoryOffset: result.directoryOffset,
-        limits,
+        limits, password: zipPassword,
       })).output : wasm ? await runWasmArchiveJob(file, "extract", { entry, password, signal: controller.signal })
         : file.slice(entry.start, entry.start + entry.originalSize);
       if (!isCurrent()) return;
@@ -824,11 +863,18 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       if (resolveFileTool(info, extracted.size)?.mode === "pdf") {
         emptyPreview("Extract this file to open it in PDF tools.", entryBody);
       } else if (["zip", "tar", "sevenz", "rar"].includes(info.format) || isCompressedTar(extracted, info)) {
-        emptyPreview("Extract this archive to browse it separately.", entryBody);
+        if (depth >= MAX_NESTED_ARCHIVES) {
+          emptyPreview("Nested archive depth limit reached. Extract this archive to browse it separately.", entryBody);
+        } else {
+          nestedPreviews.set(entryBody, { isCurrent, depth: depth + 1 });
+          await renderPreview(extracted, info, revision, entryBody);
+        }
       } else {
         await renderFileContent(extracted, info, entryBody, isCurrent);
       }
-      if (isCurrent()) entryStatus.textContent = zip ? "CRC-32 verified" : wasm ? "Entry decoded locally" : "TAR header checked";
+      if (isCurrent()) entryStatus.textContent = zip
+        ? (entry.aes ? "ZIP AES authenticated" : "CRC-32 verified")
+        : wasm ? "Entry decoded locally" : "TAR header checked";
     } catch (error) {
       if (isCurrent()) entryStatus.textContent = `Preview unavailable. ${error?.message || error}`;
     } finally {
@@ -844,33 +890,43 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       report(error.message || "Unsupported ZIP selection.");
       return;
     }
+    const zipPassword = zipKeyInput?.value || "";
+    if (items.some(entry => entry.aes) && !zipPassword) {
+      report("Enter this archive’s ZIP password.");
+      zipKeyInput.focus();
+      return;
+    }
     const controller = new AbortController();
     beginJob(controller);
     let finished = 0;
     try {
       let root = null;
-      if (mode === "folder") {
-        const destination = await globalThis.showDirectoryPicker({ mode: "readwrite" });
-        if (controller.signal.aborted) return;
-        const unique = globalThis.crypto?.randomUUID?.() || String(Date.now());
-        root = await destination.getDirectoryHandle("DocBench-extract-" + unique.slice(0, 12), { create: true });
-      }
+      const destination = mode === "folder"
+        ? await globalThis.showDirectoryPicker({ mode: "readwrite" }) : null;
+      const unique = destination && (globalThis.crypto?.randomUUID?.() || String(Date.now()));
       for (const entry of items) {
         if (controller.signal.aborted) throw new DOMException("Canceled.", "AbortError");
         let sink;
         if (mode === "verify") sink = createVerifySink();
         else if (mode === "folder") {
           const parts = entry.name.replaceAll("\\", "/").split("/");
-          let folder = root;
-          for (const part of parts.slice(0, -1)) {
-            folder = await folder.getDirectoryHandle(part, { create: true });
+          let writable;
+          async function openOutput() {
+            if (writable) return writable;
+            controller.signal.throwIfAborted();
+            root ??= await destination.getDirectoryHandle("DocBench-extract-" + unique.slice(0, 12), { create: true });
+            let folder = root;
+            for (const part of parts.slice(0, -1)) {
+              folder = await folder.getDirectoryHandle(part, { create: true });
+            }
+            const handle = await folder.getFileHandle(parts.at(-1), { create: true });
+            writable = await handle.createWritable();
+            return writable;
           }
-          const handle = await folder.getFileHandle(parts.at(-1), { create: true });
-          const writable = await handle.createWritable();
           sink = {
-            write: (bytes) => writable.write(bytes),
-            close: () => writable.close(),
-            abort: () => writable.abort(),
+            write: async (bytes) => (await openOutput()).write(bytes),
+            close: async () => (await openOutput()).close(),
+            abort: () => writable?.abort(),
           };
         } else if (globalThis.isSecureContext
           && typeof globalThis.showSaveFilePicker === "function") {
@@ -891,7 +947,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
         const job = zipJobs.get(target);
         if (job) job.committing = false;
         const outcome = await extractZipEntry(file, entry, {
-          zipApi: globalThis.fflate, sink, signal: controller.signal,
+          zipApi: globalThis.fflate, sink, signal: controller.signal, password: zipPassword,
           directoryOffset: result.directoryOffset,
           onProgress: ({ phase, outputBytes, outputTotal }) => {
             const active = zipJobs.get(target);
@@ -911,7 +967,8 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
         if (job) job.committing = false;
         cancel.disabled = false;
       }
-      report(`Verified ${finished} ZIP ${finished === 1 ? "entry" : "entries"} by CRC-32.`);
+      const check = items.some(entry => entry.aes) ? "integrity check passed" : "CRC-32 verified";
+      report(`Verified ${finished} ZIP ${finished === 1 ? "entry" : "entries"} · ${check}.`);
     } catch (error) {
       report(error?.name === "AbortError"
         ? `ZIP operation canceled · ${finished} completed.`
@@ -1051,12 +1108,12 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
         entryDetails.replaceChildren();
         const properties = zip ? [
           ["Path", item.path],
-          ["Original size", item.zip64 ? "ZIP64 size unsupported" : formatBytes(item.originalSize)],
-          ["Compressed size", item.zip64 ? "ZIP64 size unsupported" : formatBytes(item.compressedSize)],
-          ["Method", String(item.method)],
-          ["Encrypted", item.encrypted ? "Yes" : "No"],
-          ["ZIP64", item.zip64 ? "Unsupported" : "No"],
-          ["Extraction", reason || "Supported · CRC-32 checked"],
+          ["Original size", formatBytes(item.originalSize)],
+          ["Compressed size", formatBytes(item.compressedSize)],
+          ["Method", String(entry.aes?.method ?? item.method)],
+          ["Encrypted", entry.aes ? `AES-${64 + entry.aes.strength * 64}` : item.encrypted ? "Yes" : "No"],
+          ["ZIP64", item.zip64 || result.zip64 ? "Yes" : "No"],
+          ["Extraction", reason || (entry.aes ? "Supported · AES authentication checked" : "Supported · CRC-32 checked")],
         ] : [["Path", item.path], ["Size", formatBytes(item.originalSize)]];
         for (const [keyName, value] of properties) {
           const field = element("div", "files-zip-property");
@@ -1069,7 +1126,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
         entryDetails.hidden = false;
       });
       const size = element("small", "", reason || (zip
-        ? `${formatBytes(item.originalSize)} · method ${item.method}` : formatBytes(item.originalSize)));
+        ? `${formatBytes(item.originalSize)} · method ${entry.aes?.method ?? item.method}` : formatBytes(item.originalSize)));
       row.append(name, size);
       if (!reason) {
         const actions = element("div", "files-zip-row-actions");
@@ -1092,11 +1149,12 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
           openEntry.type = "button";
           openEntry.disabled = zipJobs.has(target);
           openEntry.setAttribute("aria-label", "Preview entry: " + item.name);
-          openEntry.addEventListener("click", () => void previewArchiveEntry(entry, item, openEntry));
+          openEntry.dataset.previewEntry = String(item.sourceIndex);
+          openEntry.addEventListener("click", () => void previewArchiveEntry(entry, item));
           actions.append(openEntry);
         }
         if (zip) {
-          const verify = element("button", "button compact", "Verify CRC");
+          const verify = element("button", "button compact", entry.aes ? "Verify integrity" : "Verify CRC");
           verify.type = "button";
           verify.addEventListener("click", () => void runEntries([entry], "verify"));
           download.addEventListener("click", () => void runEntries([entry], "download"));
