@@ -8,6 +8,16 @@ export function adjacentVisibleId(ids, currentId, step) {
   const next = index + step;
   return index >= 0 && next >= 0 && next < ids.length ? ids[next] : null;
 }
+
+export function childFolders(folders, parent) {
+  const prefix = parent ? parent + "/" : "";
+  const children = new Set();
+  for (const folder of folders) {
+    if (!folder.startsWith(prefix) || folder === parent) continue;
+    children.add(prefix + folder.slice(prefix.length).split("/", 1)[0]);
+  }
+  return [...children].sort(compareNames);
+}
 // Embedded clients import into the same Files queue as the visible picker and WebMCP.
 export function importLocalFile(store, file, activateFiles = () => {}, canImport = () => true) {
   if (!canImport()) return { ok: false, error: "Another file is opening. Retry the import." };
@@ -178,6 +188,7 @@ export function createFileStore({ limit = 100 } = {}) {
       return entry ? Object.freeze({ ...entry }) : null;
     },
     selectedIds: () => [...selected],
+    selectionSize: () => [...selected].reduce((total, id) => total + entries.get(id).size, 0),
     activeId: () => activeId,
     count: () => entries.size,
     folders: () => [...new Set([...entries.values()].map((entry) => entry.folder)

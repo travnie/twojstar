@@ -5,7 +5,7 @@ import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
 import { createZipTree } from "./zip-tree.mjs";
 import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,
   extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";
-import { createFileStore, adjacentVisibleId, createFileIngress } from "./file-store.mjs";
+import { createFileStore, adjacentVisibleId, createFileIngress, childFolders } from "./file-store.mjs";
 import { isTextFile, resolveFileTool } from "./file-routing.mjs";
 import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";
 import { sha256File, findDuplicateGroups } from "./file-hash.mjs";
@@ -41,7 +41,10 @@ const audioDockStatus = getNode("#files-audio-status");
 const audioDockPlayer = getNode("#files-audio-player");
 const toolActions = getNode("#files-inspector-actions");
 const folderInput = getNode("#files-folder-input");
-const folderSelect = getNode("#files-folder-filter");
+const folderNavigation = getNode("#files-folder-navigation");
+const folderPath = getNode("#files-folder-path");
+const folderTree = getNode("#files-folder-tree");
+const selectionSize = getNode("#files-selection-size");
 const search = getNode("#files-search");
 const sort = getNode("#files-sort");
 const viewList = getNode("#files-view-list");
@@ -413,6 +416,59 @@ function iconFor(entry) {
 
 let renderedRows = [];
 let renderedFileNote = "";
+let renderedFolders = [];
+let renderedFolderPath = "";
+
+function folderButton(path, label, destination) {
+  const button = element("button", "button compact", label);
+  button.type = "button";
+  button.dataset.folderPath = path;
+  if (path) {
+    button.dataset.i18nSkip = "";
+    button.title = path;
+  }
+  if (path === folder) button.setAttribute("aria-current", "location");
+  button.addEventListener("click", () => {
+    folder = path;
+    renderList();
+    const current = destination.querySelector('[aria-current="location"]');
+    (current || folderPath.querySelector('[aria-current="location"]')).focus();
+  });
+  return button;
+}
+
+function renderFolderNavigation(available) {
+  folderNavigation.hidden = !available.length;
+  if (renderedFolderPath === folder && available.length === renderedFolders.length
+    && available.every((path, index) => path === renderedFolders[index])) return;
+  renderedFolders = available;
+  renderedFolderPath = folder;
+  const parts = folder ? folder.split("/") : [];
+  const ancestors = [""];
+  for (const part of parts) {
+    const parent = ancestors.at(-1);
+    ancestors.push(parent ? `${parent}/${part}` : part);
+  }
+  const crumbs = parts.length > 5 ? ["", ...ancestors.slice(-5)] : ancestors;
+  folderPath.replaceChildren(...crumbs.map((path) =>
+    folderButton(path, path ? path.split("/").at(-1) : "All folders", folderPath)));
+
+  const root = document.createElement("ul");
+  let level = root;
+  for (const parent of ancestors) {
+    let activeBranch;
+    for (const path of childFolders(available, parent)) {
+      const item = document.createElement("li");
+      item.append(folderButton(path, path.split("/").at(-1), folderTree));
+      if (folder === path || folder.startsWith(path + "/")) activeBranch = item;
+      level.append(item);
+    }
+    if (!activeBranch) break;
+    level = document.createElement("ul");
+    activeBranch.append(level);
+  }
+  folderTree.replaceChildren(root);
+}
 
 function rebuildFileRows(entries, note) {
   const ids = entries.map((entry) => entry.id);
@@ -465,10 +521,13 @@ function rebuildFileRows(entries, note) {
 
 function renderList() {
   const available = store.folders();
-  if (folder && !available.includes(folder)) folder = "";
+  while (folder && !available.some((path) => path === folder || path.startsWith(folder + "/"))) {
+    folder = folder.slice(0, Math.max(0, folder.lastIndexOf("/")));
+  }
   const entries = currentVisible();
   const note = entries.length ? "" : store.count()
-    ? "No files match the current filters." : "Add files to begin.";
+    ? folder && !query ? "Open a subfolder to see its files." : "No files match the current filters."
+    : "Add files to begin.";
   if (note !== renderedFileNote || entries.length !== renderedRows.length
     || entries.some((entry, index) => entry.id !== renderedRows[index].id)) {
     rebuildFileRows(entries, note);
@@ -489,6 +548,8 @@ function renderList() {
   list.classList.toggle("files-list-grid", viewMode === "grid");
   const selectedCount = store.selectedIds().length;
   count.textContent = store.count() + " · " + selectedCount + " selected";
+  selectionSize.hidden = !selectedCount;
+  selectionSize.textContent = selectedCount ? " · " + formatBytes(store.selectionSize()) : "";
   clearButton.disabled = store.count() === 0;
   removeButton.disabled = selectedCount === 0;
   previewButton.disabled = !store.activeId();
@@ -501,16 +562,7 @@ function renderList() {
   duplicatesButton.textContent = dupController ? "Cancel scan" : "Find duplicates";
   hashButton.disabled = !store.activeId() || Boolean(hashJob) || Boolean(dupController);
 
-  const options = folderSelect.options;
-  if (options.length !== available.length + 1
-    || available.some((path, index) => path !== options[index + 1].value)) {
-    folderSelect.replaceChildren(new Option("All folders", ""), ...available.map((path) => {
-      const option = new Option(path, path);
-      option.dataset.i18nSkip = "";
-      return option;
-    }));
-  }
-  folderSelect.value = folder;
+  renderFolderNavigation(available);
   viewList.setAttribute("aria-pressed", String(viewMode === "list"));
   viewGrid.setAttribute("aria-pressed", String(viewMode === "grid"));
 }
@@ -1547,10 +1599,6 @@ sort.addEventListener("change", () => {
   sortBy = sort.value;
   renderList();
 });
-folderSelect.addEventListener("change", () => {
-  folder = folderSelect.value;
-  renderList();
-});
 viewList.addEventListener("click", () => { viewMode = "list"; renderList(); });
 viewGrid.addEventListener("click", () => { viewMode = "grid"; renderList(); });
 selectVisible.addEventListener("click", () => {
@@ -1612,7 +1660,6 @@ const nativeIngress = createFileIngress(store, {
     query = "";
     search.value = "";
     folder = "";
-    folderSelect.value = "";
     renderList();
   },
   activateFiles: () => document.dispatchEvent(new CustomEvent("docbench:activate-workspace", {

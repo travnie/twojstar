@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createFileStore, adjacentVisibleId, importLocalFile, createFileIngress } from "../public/file-store.mjs";
+import { createFileStore, adjacentVisibleId, importLocalFile, createFileIngress, childFolders } from "../public/file-store.mjs";
 
 function file(name, size = 4, path = "") {
   return {
@@ -40,6 +40,26 @@ test("selection is independent from preview and survives filtering", () => {
   assert.deepEqual(store.visible({ query: "b." }).map((entry) => entry.id), [ids[1]]);
   store.remove([ids[2]]);
   assert.deepEqual(store.selectedIds(), [ids[0]]);
+});
+
+test("folder navigation derives ancestors and totals selections across branches", () => {
+  const store = createFileStore();
+  const { ids } = store.addFiles([
+    file("a.txt", 3, "photos/day2/a.txt"),
+    file("b.txt", 6, "photos/day10/raw/b.txt"),
+    file("c.txt", 9, "photos-old/c.txt"),
+  ]);
+  const folders = store.folders();
+  assert.deepEqual(childFolders(folders, ""), ["photos", "photos-old"]);
+  assert.deepEqual(childFolders(folders, "photos"), ["photos/day2", "photos/day10"]);
+  assert.deepEqual(childFolders(folders, "photos/day10"), ["photos/day10/raw"]);
+  assert.deepEqual(store.visible({ folder: "photos" }), []);
+  store.setSelection([ids[0], ids[2]]);
+  assert.equal(store.selectionSize(), 12);
+  assert.equal(store.visible({ folder: "photos/day10/raw" }).length, 1);
+  assert.equal(store.selectionSize(), 12);
+  store.remove([ids[2]]);
+  assert.equal(store.selectionSize(), 3);
 });
 
 test("range selection, toggling and bounded queue", () => {
