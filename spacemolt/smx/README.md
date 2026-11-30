@@ -64,7 +64,8 @@ Set `SMX_BACKEND` when the official binary is not discoverable as `spacemolt`.
 
 ```bash
 smx status
-smx nearby
+smx nearby          # quiet docked/offline players are counted, not listed
+smx nearby --all
 smx missions --json
 smx route tau_ceti --reserve 20 --check
 smx route station_poi_id --json

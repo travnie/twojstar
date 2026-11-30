@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from .fieldtools import (cmd_dry_run, cmd_ids, cmd_inbox, cmd_where_can_i,
+from .fieldtools import (clean, cmd_dry_run, cmd_ids, cmd_inbox, cmd_where_can_i,
                          id_suggestions)
 from .fleet import (error_status, fleet_check_ok, render_fleet,
                     status_from_payload)
@@ -303,8 +303,25 @@ def _entity_name(entity: dict[str, Any]) -> str:
     return str(entity.get("name") or entity.get("username") or entity.get("ship_name") or entity.get("id") or entity.get("player_id") or "unknown")
 
 
+def _quiet_state(row: dict[str, Any]) -> str | None:
+    """Why a player's line may be folded away: a game-state flag, never the threat score alone."""
+    entity = row["entity"]
+    # assess_threat zeroes offline players before looking at combat, so check it here.
+    if row["kind"] != "player" or row["score"] or entity.get("in_combat") is True:
+        return None
+    if entity.get("offline") is True:
+        return "offline"
+    return "docked" if entity.get("docked") is True else None
+
+
+def _one_line(value: Any) -> str:
+    """Names are player-written."""
+    return " ".join(clean(str(value)).split())
+
+
 def cmd_nearby(backend: Backend, argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="smx nearby", add_help=True)
+    parser.add_argument("--all", action="store_true", help="also list quiet docked and offline players")
     parser.add_argument("--json", action="store_true")
     ns = parser.parse_args(argv)
 
@@ -327,16 +344,31 @@ def cmd_nearby(backend: Backend, argv: list[str]) -> int:
 
     if unknown_signature:
         print("❔ Unknown signature at this POI (not listed below).")
+    collapsed = content.get("offline_collapsed") if isinstance(content, dict) else None
+    unlisted = (f"Also {collapsed} offline players the server did not list."
+                if isinstance(collapsed, int) and collapsed > 0 else None)
     if not assessments:
         print("No visible nearby actors.")
+        if unlisted:
+            print(unlisted)
         return 0
+    hidden: dict[str, int] = {}
     for row in assessments:
+        state = None if ns.all else _quiet_state(row)
+        if state:
+            hidden[state] = hidden.get(state, 0) + 1
+            continue
         entity = row["entity"]
         kind = row["kind"]
         ship = entity.get("ship_class_name") or entity.get("ship_class")
-        details = ", ".join(row["reasons"]) or "no visible threat signals"
-        suffix = f" · {ship}" if ship else ""
-        print(f"{row['marker']} {row['name']} [{kind}]{suffix} · {details}")
+        details = _one_line(", ".join(row["reasons"])) or "no visible threat signals"
+        suffix = f" · {_one_line(ship)}" if ship else ""
+        print(f"{row['marker']} {_one_line(row['name'])} [{kind}]{suffix} · {details}")
+    if hidden:
+        counts = ", ".join(f"{count} {state}" for state, count in sorted(hidden.items()))
+        print(f"Players not shown: {counts} (--all lists them).")
+    if unlisted:
+        print(unlisted)
     print("\nHeuristic only; SpaceMolt live data remains authoritative. Use `smx scan <id>` for more detail.")
     return 0
 
@@ -1095,7 +1127,7 @@ def print_help() -> None:
 Usage:
   smx [-p PROFILE] <command> [args...]  run with an isolated gameplay profile
   smx <command> [args...]               pass through to `spacemolt`
-  smx nearby [--json]           visible-threat summary from get_nearby
+  smx nearby [--all] [--json]   visible-threat summary from get_nearby
   smx missions [--json]         active + available missions
   smx route ID [--reserve N] [--check]   preview route + fuel safety
   smx survive [--check] [--json]          read-only combat and survival triage
