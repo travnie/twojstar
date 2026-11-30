@@ -9,6 +9,9 @@ SECURITY_SUGGESTIONS: false
 IGNORE_GITIGNORED_FILES: true
 IGNORE_GENERATED_FILES: true
 FAIL_IF_UPDATED_SOURCES: false
+LLM_ADVISOR_ENABLED: true
+LLM_PROVIDER: google
+LLM_MODEL_NAME: gemini-3.5-flash-lite
 
 # Fixers only modify the runner checkout. The artifact keeps updated_sources so
 # useful formatter output can be reviewed and copied back deliberately.
@@ -25,7 +28,7 @@ UPDATED_SOURCES_REPORTER: true
 UPDATED_SOURCES_REPORTER_DIR: updated_sources
 
 # Keep the workflow quiet: one Actions check plus its artifact, no PR spam.
-GITHUB_COMMENT_REPORTER: false
+GITHUB_COMMENT_REPORTER: true
 GITHUB_STATUS_REPORTER: false
 
 
