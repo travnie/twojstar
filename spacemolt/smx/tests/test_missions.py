@@ -34,6 +34,8 @@ class MissionViewTests(unittest.TestCase):
         row = {"mission_id": "m-3", "title": "T", "type": "combat", "expires_in_ticks": 0}
         board = render_available({"structuredContent": {"missions": [row]}})
         self.assertEqual(board[2], "    combat")
+        nulled = render_available({"structuredContent": {"missions": [{**row, "percent_complete": None}]}})
+        self.assertEqual(nulled[2], "    combat")
         mine = render_active(active([{**row, "percent_complete": 0}]))
         self.assertIn("expires in 0 ticks", mine[2])
 

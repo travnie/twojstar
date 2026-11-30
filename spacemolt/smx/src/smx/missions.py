@@ -44,7 +44,7 @@ def _entry(row: dict[str, Any]) -> list[str]:
     # and standing offers arrive with 0, so say nothing about those.
     if row.get("no_expiry") is True:
         facts.append("no deadline")
-    elif _has(row, "expires_in_ticks") and (row["expires_in_ticks"] != 0 or "percent_complete" in row):
+    elif _has(row, "expires_in_ticks") and (row["expires_in_ticks"] != 0 or _has(row, "percent_complete")):
         facts.append(f"expires in {_text(row['expires_in_ticks'])} ticks")
     rewards = row.get("rewards")
     if isinstance(rewards, dict) and _has(rewards, "credits"):
