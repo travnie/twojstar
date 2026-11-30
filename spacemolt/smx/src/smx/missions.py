@@ -26,22 +26,28 @@ def _is_rows(node: Any) -> TypeGuard[list[dict[str, Any]]]:
         isinstance(row, dict) and "mission_id" in row and "title" in row for row in node)
 
 
+def _has(node: dict[str, Any], key: str) -> bool:
+    """A null or blank value counts as absent: no "None", no dangling separator."""
+    value = node.get(key)
+    return value is not None and bool(_text(value))
+
+
 def _entry(row: dict[str, Any]) -> list[str]:
     facts: list[str] = []
-    if "type" in row:
+    if _has(row, "type"):
         facts.append(_text(row["type"]))
-    if "difficulty" in row:
+    if _has(row, "difficulty"):
         facts.append(f"difficulty {_text(row['difficulty'])}")
-    if "percent_complete" in row:
+    if _has(row, "percent_complete"):
         facts.append(f"{_text(row['percent_complete'])}% done")
-    if row.get("no_expiry") is True:
-        facts.append("no deadline")
     # Active missions define 0 (no_expiry covers "none"); the board schema does not,
     # and standing offers arrive with 0, so say nothing about those.
-    elif row.get("expires_in_ticks") is not None and (row["expires_in_ticks"] != 0 or "percent_complete" in row):
+    if row.get("no_expiry") is True:
+        facts.append("no deadline")
+    elif _has(row, "expires_in_ticks") and (row["expires_in_ticks"] != 0 or "percent_complete" in row):
         facts.append(f"expires in {_text(row['expires_in_ticks'])} ticks")
     rewards = row.get("rewards")
-    if isinstance(rewards, dict) and "credits" in rewards:
+    if isinstance(rewards, dict) and _has(rewards, "credits"):
         facts.append(f"reward {_text(rewards['credits'])}cr")
 
     lines = [f"  {_text(row['title'])}  [{_text(row['mission_id'])}]"]
@@ -53,8 +59,9 @@ def _entry(row: dict[str, Any]) -> list[str]:
         if not isinstance(objective, dict) or "current" not in objective:
             continue
         mark = "x" if objective.get("completed") is True else " "
-        lines.append(f"    [{mark}] {_text(objective.get('description', '?'))} "
-                     f"({_text(objective['current'])}/{_text(objective.get('required', '?'))})")
+        shown = {key: _text(objective[key]) if _has(objective, key) else "?"
+                 for key in ("description", "current", "required")}
+        lines.append(f"    [{mark}] {shown['description']} ({shown['current']}/{shown['required']})")
     return lines
 
 

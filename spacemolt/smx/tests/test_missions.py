@@ -38,9 +38,13 @@ class MissionViewTests(unittest.TestCase):
         self.assertIn("expires in 0 ticks", mine[2])
 
     def test_bare_or_null_fields_add_no_empty_or_none_text(self):
-        row = {"mission_id": "m-4", "title": "T", "expires_in_ticks": None}
+        row = {"mission_id": "m-4", "title": "T", "type": "", "difficulty": None,
+               "expires_in_ticks": None, "rewards": {"credits": None}}
         board = render_available({"structuredContent": {"missions": [row]}})
         self.assertEqual(board[1:], ["  T  [m-4]"])
+        objective = {"description": None, "current": 0, "required": None}
+        mine = render_active(active([{**row, "percent_complete": None, "objectives": [objective]}]))
+        self.assertEqual(mine[1:], ["  T  [m-4]", "    [ ] ? (0/?)"])
 
     def test_empty_and_missing_board(self):
         self.assertEqual(render_active(active([])), ["ACTIVE MISSIONS (0/5)", "  none"])
