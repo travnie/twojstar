@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="remote_provider_base_url" type="id" />
+    <item name="remote_provider_enabled" type="id" />
+    <item name="remote_provider_model" type="id" />
+</resources>

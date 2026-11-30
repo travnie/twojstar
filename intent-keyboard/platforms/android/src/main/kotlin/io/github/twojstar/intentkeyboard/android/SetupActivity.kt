@@ -292,11 +292,13 @@ class SetupActivity : Activity() {
         }, matchWidth())
 
         remoteEnabledCheckBox = CheckBox(context).also { checkBox ->
+            checkBox.id = R.id.remote_provider_enabled
             checkBox.text = getString(R.string.remote_provider_enable)
             addView(checkBox, matchWidth())
         }
 
         remoteBaseUrlInput = EditText(context).also { input ->
+            input.id = R.id.remote_provider_base_url
             input.hint = getString(R.string.remote_provider_base_url_hint)
             input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             input.setSingleLine(true)
@@ -304,11 +306,13 @@ class SetupActivity : Activity() {
         }
 
         remoteModelInput = EditText(context).also { input ->
+            input.id = R.id.remote_provider_model
             input.hint = getString(R.string.remote_provider_model_hint)
             input.setSingleLine(true)
             addView(input, matchWidth())
         }
 
+        // Deliberately without an id, so an unsaved token never enters the saved instance state.
         remoteTokenInput = EditText(context).also { input ->
             input.hint = getString(R.string.remote_provider_token_hint)
             input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -352,7 +356,6 @@ class SetupActivity : Activity() {
         }
         refreshLocalPerformanceMetrics()
         refreshRenderSettings()
-        refreshRemoteProviderSettings()
     }
 
     override fun onStop() {
