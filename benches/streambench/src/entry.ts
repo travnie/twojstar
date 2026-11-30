@@ -31,6 +31,8 @@ function portableApiResponse(request: Request, url: URL, response: Response): Re
   if (!origin) return response;
   const headers = new Headers(response.headers);
   headers.set("access-control-allow-origin", origin);
+  // The one custom header the client reads; cross-origin scripts cannot see it otherwise.
+  headers.set("access-control-expose-headers", "x-streambench-source-count");
   headers.set("vary", [headers.get("vary"), "Origin"].filter(Boolean).join(", "));
   return new Response(response.body, {
     status: response.status,

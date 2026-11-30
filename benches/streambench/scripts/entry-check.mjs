@@ -48,16 +48,22 @@ const bundledAssets = { ASSETS: { fetch: () => new Response("#EXTM3U\nhttps://bu
 for (const origin of portableOrigins) {
   test(`portable origin ${origin} gets its preflight and CORS header back`, async () => {
     const preflight = await entry.fetch(
-      new Request(`${apiBase}/api/providers`, { method: "OPTIONS", headers: { origin } }),
+      new Request(`${apiBase}/api/providers`, {
+        method: "OPTIONS",
+        headers: { origin, "access-control-request-method": "GET", "access-control-request-headers": "range" },
+      }),
       {},
       {},
     );
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+    assert.match(preflight.headers.get("access-control-allow-methods"), /\bGET\b/);
+    assert.match(preflight.headers.get("access-control-allow-headers"), /\bRange\b/i);
 
     const providers = await entry.fetch(new Request(`${apiBase}/api/providers`, { headers: { origin } }), {}, {});
     assert.equal(providers.status, 200);
     assert.equal(providers.headers.get("access-control-allow-origin"), origin);
+    assert.equal(providers.headers.get("access-control-expose-headers"), "x-streambench-source-count");
   });
 
   test(`portable origin ${origin} passes the same-origin gate`, async () => {
