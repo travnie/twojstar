@@ -9,9 +9,15 @@ SECURITY_SUGGESTIONS: false
 IGNORE_GITIGNORED_FILES: true
 IGNORE_GENERATED_FILES: true
 FAIL_IF_UPDATED_SOURCES: false
-LLM_ADVISOR_ENABLED: true
-LLM_PROVIDER: google
-LLM_MODEL_NAME: gemini-3.5-flash-lite
+LLM_ADVISOR_ENABLED: false
+LLM_MODEL_NAME: deepseek/deepseek-v4.1-flash-free
+LLM_ADVISOR_LEVEL: ERROR
+# Allowlist ordinary lint diagnostics only; never send security scanner output.
+LLM_ADVISOR_ENABLE_LINTERS:
+  - ACTION_ACTIONLINT
+  - BASH_SHELLCHECK
+  - JSON_JSONLINT
+  - PYTHON_RUFF
 
 # Fixers only modify the runner checkout. The artifact keeps updated_sources so
 # useful formatter output can be reviewed and copied back deliberately.
