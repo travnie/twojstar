@@ -13,7 +13,7 @@ The official `spacemolt` binary remains authoritative for API models, auth and s
 ## What it adds
 
 - friendly aliases and kebab-case compatibility,
-- `sell-all`, `nearby` and combined mission views,
+- `sell-all`, `nearby` and combined mission views (`missions` prints a short list; `--json` keeps the full responses),
 - read-only `route` preflight with live jump/fuel/fleet data, reserve checks and wormhole markers,
 - `survive` combat/ship triage and opt-in guarded same-system `autodock`,
 - typo and cached-ID suggestions without automatic execution,

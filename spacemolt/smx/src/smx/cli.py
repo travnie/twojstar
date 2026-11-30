@@ -21,6 +21,7 @@ from .knowledge import (GUIDES, guide_json, list_guides, load_guide,
                         search_guides)
 from .maintenance import backend_status, doctor_report, install_backend, rollback_backend
 from .mcp_profiles import PROFILES, profiles_json
+from .missions import render_active, render_available
 from .paths import (ensure_private_state_dir, managed_backend_path,
                     resolve_backend, state_dir)
 from .profiles import (add_profile, canonical_profile, default_profile,
@@ -343,21 +344,22 @@ def cmd_missions(backend: Backend, argv: list[str]) -> int:
     if active_result.returncode != 0:
         sys.stderr.write(active_result.stderr or active_result.stdout)
         return active_result.returncode
+    no_board = False
     if available_result.returncode != 0:
         # Small POIs have no board (no_mission_service); keep active missions visible there.
         error = available.get("error") if isinstance(available, dict) else None
         if not (isinstance(error, dict) and error.get("code") == "no_mission_service"):
             sys.stderr.write(available_result.stderr or available_result.stdout)
             return available_result.returncode
+        no_board = True
 
     combined = {"active": active, "available": available}
     if ns.json:
         print(json.dumps(combined, indent=2, ensure_ascii=False))
     else:
-        print("ACTIVE MISSIONS")
-        print(json.dumps(active, indent=2, ensure_ascii=False))
-        print("\nAVAILABLE MISSIONS")
-        print(json.dumps(available, indent=2, ensure_ascii=False))
+        print("\n".join(render_active(active)))
+        print()
+        print("\n".join(render_available(available, no_board=no_board)))
     return 0
 
 
