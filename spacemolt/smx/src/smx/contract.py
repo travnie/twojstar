@@ -56,8 +56,22 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
             "unknown_signature",
         ),
     },
-    "spacemolt/get_missions": {},
-    "spacemolt/get_active_missions": {},
+    "spacemolt/get_missions": {
+        "response": (
+            "base_name", "missions[].mission_id", "missions[].title", "missions[].type",
+            "missions[].difficulty", "missions[].expires_in_ticks", "missions[].rewards.credits",
+        ),
+    },
+    "spacemolt/get_active_missions": {
+        "response": (
+            "missions.max_missions", "missions.active[].mission_id", "missions.active[].title",
+            "missions.active[].type", "missions.active[].difficulty",
+            "missions.active[].percent_complete", "missions.active[].expires_in_ticks",
+            "missions.active[].no_expiry", "missions.active[].rewards.credits",
+            "missions.active[].objectives[].description", "missions.active[].objectives[].current",
+            "missions.active[].objectives[].required", "missions.active[].objectives[].completed",
+        ),
+    },
     "spacemolt/get_guide": {"request": ("id",)},
     "spacemolt/find_route": {
         "request": ("id",),
