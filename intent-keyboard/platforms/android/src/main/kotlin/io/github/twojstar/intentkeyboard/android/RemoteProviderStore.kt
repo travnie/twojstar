@@ -48,6 +48,9 @@ class RemoteProviderStore(context: Context) : BearerTokenProvider {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?.let(::encrypt)
+        // A stored token stays only with an unchanged URL. No exception for an empty previous URL:
+        // earlier versions could save one while keeping the token of another endpoint.
+        val dropStoredToken = current().baseUrl != normalizedBaseUrl
 
         preferences.edit().apply {
             putBoolean(KEY_ENABLED, enabled)
@@ -56,6 +59,9 @@ class RemoteProviderStore(context: Context) : BearerTokenProvider {
             if (encryptedToken != null) {
                 putString(KEY_TOKEN_CIPHERTEXT, encryptedToken.ciphertext)
                 putString(KEY_TOKEN_IV, encryptedToken.iv)
+            } else if (dropStoredToken) {
+                remove(KEY_TOKEN_CIPHERTEXT)
+                remove(KEY_TOKEN_IV)
             }
         }.apply()
     }

@@ -70,7 +70,7 @@ The keyboard mirrors its owned draft into host composing text. Cursor movement, 
 
 Local processing is the default and no model is bundled in the APK.
 
-Remote configuration stores enablement, HTTPS base URL and model name as app-private preferences. An optional bearer token is encrypted with Android Keystore-backed AES-GCM and is never read back into the UI, logged or exported. `android:allowBackup="false"` remains enabled.
+Remote configuration stores enablement, HTTPS base URL and model name as app-private preferences. An optional bearer token is encrypted with Android Keystore-backed AES-GCM and is never read back into the UI, logged or exported. The token is tied to its base URL: saving a different URL without entering a token removes the stored one. `android:allowBackup="false"` remains enabled.
 
 Runtime diagnostics keep only bounded process-local timing/count data, never draft or completion text.
 
