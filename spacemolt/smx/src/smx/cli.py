@@ -235,6 +235,7 @@ def _entity_rows(payload: Any) -> list[tuple[str, dict[str, Any]]]:
         ("pirates", "pirate"),
         ("empire_npcs", "empire NPC"),
         ("arena_npcs", "arena NPC"),
+        ("repeaters", "repeater"),
         ("npcs", "NPC"),
         ("creatures", "creature"),
         ("prizes", "prize"),
@@ -249,7 +250,7 @@ def _entity_rows(payload: Any) -> list[tuple[str, dict[str, Any]]]:
             if not isinstance(entity, dict):
                 continue
             entity_id = next(
-                (str(entity[key]) for key in ("player_id", "pirate_id", "npc_id", "creature_id", "actor_id", "id") if entity.get(key)),
+                (str(entity[key]) for key in ("player_id", "pirate_id", "npc_id", "creature_id", "actor_id", "repeater_id", "id") if entity.get(key)),
                 None,
             )
             identity = (kind, entity_id) if entity_id else None
@@ -275,7 +276,8 @@ def assess_threat(entity: dict[str, Any]) -> tuple[int, str, list[str]]:
     if entity.get("is_boss") is True:
         score += 3
         reasons.append("boss")
-    if entity.get("in_combat") is True:
+    # Repeaters report in_battle; every other kind reports in_combat.
+    if entity.get("in_combat") is True or entity.get("in_battle") is True:
         score += 2
         reasons.append("in combat")
     if any(word in text for word in ("combat", "fighter", "gunship", "bomber", "warship", "raider")):
