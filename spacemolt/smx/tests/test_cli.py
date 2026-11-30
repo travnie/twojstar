@@ -3,12 +3,43 @@ import io
 import json
 import unittest
 
-from smx.cli import (BackendResult, assess_threat, cmd_missions, cmd_nearby,
+from smx.cli import (Backend, BackendResult, assess_threat, cmd_missions, cmd_nearby,
                      cmd_sell_all, extract_cargo_items, extract_global_profile,
                      normalize_command, parse_help_commands, suggest)
 
 
 class CliTests(unittest.TestCase):
+
+    def test_json_drops_session_from_payload_and_raw_stdout(self):
+        envelope = {"error": {"code": "x"}, "session": {"id": "fake-session-id"}}
+
+        class Fake(Backend):
+            def __init__(self):
+                pass
+
+            def run(self, args, *, json_output=False, timeout=None):
+                return BackendResult(1, json.dumps(envelope), "")
+
+        result, payload = Fake().json(["get_status"])
+        self.assertEqual(payload, {"error": {"code": "x"}})
+        # Composed commands echo stdout on failure.
+        self.assertNotIn("fake-session-id", result.stdout)
+        self.assertEqual(result.returncode, 1)
+
+    def test_composed_json_output_has_no_session(self):
+        envelope = {"structuredContent": {"nearby": []}, "session": {"id": "fake-session-id"}}
+
+        class Fake(Backend):
+            def __init__(self):
+                pass
+
+            def run(self, args, *, json_output=False, timeout=None):
+                return BackendResult(0, json.dumps(envelope), "")
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(cmd_nearby(Fake(), ["--json"]), 0)
+        self.assertNotIn("fake-session-id", output.getvalue())
 
     def test_extracts_global_profile_before_command(self):
         profile, argv = extract_global_profile(["-p", "Gremlin", "status"])

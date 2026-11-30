@@ -114,9 +114,16 @@ class Backend:
         if not result.stdout.strip():
             return result, None
         try:
-            return result, json.loads(result.stdout)
+            payload = json.loads(result.stdout)
         except json.JSONDecodeError:
             return result, None
+        # The envelope's session id is a bearer token. Composed commands print payloads,
+        # and raw stdout on errors, so drop it from both. Passthrough uses run().
+        if isinstance(payload, dict) and "session" in payload:
+            del payload["session"]
+            result = BackendResult(result.returncode, json.dumps(payload, ensure_ascii=False) + "\n",
+                                   result.stderr)
+        return result, payload
 
 
 def normalize_command(command: str) -> str:
