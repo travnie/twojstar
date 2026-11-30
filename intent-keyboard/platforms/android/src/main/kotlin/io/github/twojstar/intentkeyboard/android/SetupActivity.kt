@@ -66,6 +66,7 @@ class SetupActivity : Activity() {
     private var remoteModelInput: EditText? = null
     private var remoteTokenInput: EditText? = null
     private var remoteStatusView: TextView? = null
+    private var shownRemoteSettings: RemoteProviderSettings? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -356,6 +357,11 @@ class SetupActivity : Activity() {
         }
         refreshLocalPerformanceMetrics()
         refreshRenderSettings()
+        // The activity is exported, so a second instance can save while this one is stopped.
+        // Reload only then, otherwise unsaved edits stay.
+        if (remoteProviderStore.current() != shownRemoteSettings) {
+            refreshRemoteProviderSettings()
+        }
     }
 
     override fun onStop() {
@@ -660,6 +666,7 @@ class SetupActivity : Activity() {
 
     private fun refreshRemoteProviderSettings() {
         val settings = remoteProviderStore.current()
+        shownRemoteSettings = settings
         remoteEnabledCheckBox?.isChecked = settings.enabled
         remoteBaseUrlInput?.setText(settings.baseUrl)
         remoteModelInput?.setText(settings.model)
