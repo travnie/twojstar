@@ -305,12 +305,13 @@ def _entity_name(entity: dict[str, Any]) -> str:
 
 def _quiet_state(row: dict[str, Any]) -> str | None:
     """Why a player's line may be folded away: a game-state flag, never the threat score alone."""
-    if row["kind"] != "player" or row["score"]:
+    entity = row["entity"]
+    # assess_threat zeroes offline players before looking at combat, so check it here.
+    if row["kind"] != "player" or row["score"] or entity.get("in_combat") is True:
         return None
-    if row["entity"].get("offline") is True:
+    if entity.get("offline") is True:
         return "offline"
-    # in_combat already scores, so a fighting player never gets here.
-    return "docked" if row["entity"].get("docked") is True else None
+    return "docked" if entity.get("docked") is True else None
 
 
 def _one_line(value: Any) -> str:
@@ -343,8 +344,13 @@ def cmd_nearby(backend: Backend, argv: list[str]) -> int:
 
     if unknown_signature:
         print("❔ Unknown signature at this POI (not listed below).")
+    collapsed = content.get("offline_collapsed") if isinstance(content, dict) else None
+    unlisted = (f"Also {collapsed} offline players the server did not list."
+                if isinstance(collapsed, int) and collapsed > 0 else None)
     if not assessments:
         print("No visible nearby actors.")
+        if unlisted:
+            print(unlisted)
         return 0
     hidden: dict[str, int] = {}
     for row in assessments:
@@ -361,9 +367,8 @@ def cmd_nearby(backend: Backend, argv: list[str]) -> int:
     if hidden:
         counts = ", ".join(f"{count} {state}" for state, count in sorted(hidden.items()))
         print(f"Players not shown: {counts} (--all lists them).")
-    collapsed = content.get("offline_collapsed") if isinstance(content, dict) else None
-    if isinstance(collapsed, int) and collapsed > 0:
-        print(f"Also {collapsed} offline players the server did not list.")
+    if unlisted:
+        print(unlisted)
     print("\nHeuristic only; SpaceMolt live data remains authoritative. Use `smx scan <id>` for more detail.")
     return 0
 

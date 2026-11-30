@@ -112,6 +112,7 @@ class CliTests(unittest.TestCase):
                 {"player_id": "p3", "username": "Loitering"},
                 {"player_id": "p4", "username": "Brawler", "docked": True, "in_combat": True},
                 {"player_id": "p5", "username": "Evil\x1b[2J\nName"},
+                {"player_id": "p6", "username": "Ghost", "offline": True, "in_combat": True},
             ],
             "empire_npcs": [{"npc_id": "n1", "name": "Patrol", "docked": True}],
             "offline_collapsed": 12,
@@ -129,7 +130,7 @@ class CliTests(unittest.TestCase):
             return output.getvalue()
 
         short = run()
-        for shown in ("Loitering", "Brawler", "Patrol", "Evil[2J Name"):
+        for shown in ("Loitering", "Brawler", "Ghost", "Patrol", "Evil[2J Name"):
             self.assertIn(shown, short)
         self.assertNotIn("Parked", short)
         self.assertNotIn("Away", short)
@@ -139,7 +140,20 @@ class CliTests(unittest.TestCase):
         self.assertIn("Parked", everything)
         self.assertIn("Away", everything)
         self.assertNotIn("Players not shown", everything)
-        self.assertEqual(len(json.loads(run("--json"))["assessment"]), 6)
+        self.assertEqual(len(json.loads(run("--json"))["assessment"]), 7)
+
+    def test_nearby_reports_server_collapsed_players_when_none_are_listed(self):
+        class Backend:
+            @staticmethod
+            def json(args):
+                return BackendResult(0, "", ""), {"structuredContent": {"nearby": [], "offline_collapsed": 12}}
+
+        for argv in ([], ["--all"]):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(cmd_nearby(Backend(), argv), 0)
+            self.assertEqual(output.getvalue().splitlines(), [
+                "No visible nearby actors.", "Also 12 offline players the server did not list."])
 
     def test_nearby_reports_unknown_signature(self):
         class Backend:
