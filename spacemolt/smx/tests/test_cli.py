@@ -155,6 +155,26 @@ class CliTests(unittest.TestCase):
             self.assertEqual(output.getvalue().splitlines(), [
                 "No visible nearby actors.", "Also 12 offline players the server did not list."])
 
+    def test_nearby_lists_repeaters_and_flags_the_fighting_ones(self):
+        content = {"nearby": [], "repeaters": [
+            {"repeater_id": "r1", "name": "Relay", "ship_class": "node", "in_battle": False},
+            {"repeater_id": "r2", "name": "Relay", "ship_class": "node", "in_battle": True},
+        ]}
+
+        class Backend:
+            @staticmethod
+            def json(args):
+                return BackendResult(0, "", ""), {"structuredContent": content}
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(cmd_nearby(Backend(), []), 0)
+        lines = output.getvalue().splitlines()
+        # Same name, different IDs: both stay, the fighting one first.
+        self.assertIn("Relay [repeater] \u00b7 node \u00b7 in combat", lines[0])
+        self.assertIn("Relay [repeater] \u00b7 node \u00b7 no visible threat signals", lines[1])
+        self.assertNotIn("Players not shown", output.getvalue())
+
     def test_nearby_reports_unknown_signature(self):
         class Backend:
             @staticmethod

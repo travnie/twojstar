@@ -54,6 +54,7 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
             "pirates[].pirate_id", "pirates[].is_boss", "pirates[].tier",
             "empire_npcs[].name", "arena_npcs[].name", "arena_npcs[].ship_class_name",
             "creatures[].name", "prizes[].actor_id",
+            "repeaters[].repeater_id", "repeaters[].name", "repeaters[].ship_class", "repeaters[].in_battle",
             "unknown_signature",
         ),
     },
