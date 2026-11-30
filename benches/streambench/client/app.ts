@@ -1,3 +1,4 @@
+import { apiOrigin } from "./api-origin.js";
 import { classifyChannel } from "./channel-meta.js";
 import { parseM3uWorkspace } from "./playlist-format.js";
 import { describeHls, describeMedia, describeSource } from "./diagnostics.js";
@@ -627,7 +628,7 @@ async function loadProviderPlaylist() {
   const controller = new AbortController();
   providerRequest = controller;
 
-  const url = new URL(provider.endpoints.playlist, location.origin);
+  const url = new URL(provider.endpoints.playlist, apiOrigin());
   url.searchParams.set("type", type);
   url.searchParams.set("id", id);
 

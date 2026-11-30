@@ -9,21 +9,30 @@ function isProviderPlaylist(pathname: string): boolean {
     || /^\/api\/providers\/[a-z0-9-]+\/playlist$/.test(pathname);
 }
 
-function isPortableApiRequest(request: Request, url: URL): boolean {
-  return url.pathname.startsWith("/api/") && request.headers.get("origin") === "null";
+// Origins of portable.html: "null" when opened as a file, the other one inside an Android WebView
+// that serves it through WebViewAssetLoader (Kanarek). Any app using that loader can present it, so
+// it earns the same trust as "null". Exact matches only.
+const PORTABLE_ORIGINS = new Set(["null", "https://streambench.appassets.androidplatform.net"]);
+
+function portableOrigin(request: Request, url: URL): string | null {
+  const origin = request.headers.get("origin");
+  return url.pathname.startsWith("/api/") && origin && PORTABLE_ORIGINS.has(origin) ? origin : null;
 }
 
 function portableApiRequest(request: Request, url: URL): Request {
-  if (!isPortableApiRequest(request, url)) return request;
+  if (!portableOrigin(request, url)) return request;
   const headers = new Headers(request.headers);
   headers.set("sec-fetch-site", "same-origin");
   return new Request(request, { headers });
 }
 
 function portableApiResponse(request: Request, url: URL, response: Response): Response {
-  if (!isPortableApiRequest(request, url)) return response;
+  const origin = portableOrigin(request, url);
+  if (!origin) return response;
   const headers = new Headers(response.headers);
-  headers.set("access-control-allow-origin", "null");
+  headers.set("access-control-allow-origin", origin);
+  // The one custom header the client reads; cross-origin scripts cannot see it otherwise.
+  headers.set("access-control-expose-headers", "x-streambench-source-count");
   headers.set("vary", [headers.get("vary"), "Origin"].filter(Boolean).join(", "));
   return new Response(response.body, {
     status: response.status,
@@ -43,11 +52,12 @@ export default {
       url.pathname = "/";
       return Response.redirect(url.toString(), 301);
     }
-    if (isPortableApiRequest(request, url) && request.method === "OPTIONS") {
+    const preflightOrigin = request.method === "OPTIONS" ? portableOrigin(request, url) : null;
+    if (preflightOrigin) {
       return new Response(null, {
         status: 204,
         headers: {
-          "access-control-allow-origin": "null",
+          "access-control-allow-origin": preflightOrigin,
           "access-control-allow-methods": "GET, HEAD, OPTIONS",
           "access-control-allow-headers": "Range",
           "access-control-max-age": "86400",
