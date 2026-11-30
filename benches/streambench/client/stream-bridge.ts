@@ -1,3 +1,4 @@
+import { apiOrigin } from "./api-origin.js";
 import { activePlaylistIndex, submitPlaybackForm } from "./playback-submission.js";
 import { relayForSource, type ProviderRelayMap } from "./provider-relay.ts";
 
@@ -49,7 +50,7 @@ if (typeof document !== "undefined") {
   const entries = document.querySelector<HTMLElement>("#playlistEntries");
 
   const browserRelay = (value: unknown): URL | null => relayTarget(value, {
-    origin: location.origin,
+    origin: apiOrigin(),
     bundledUrls: window.streambenchBundledUrls,
     providerRelays: window.streambenchProviderRelays,
   });

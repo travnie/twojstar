@@ -1,3 +1,4 @@
+import { apiOrigin } from "./api-origin.js";
 import { parseM3uAttributes } from "./playlist-format.js";
 
 const STORAGE_KEY = "streambench.provider-relays.v1";
@@ -70,7 +71,7 @@ if (typeof window !== "undefined") {
     if (stored && typeof stored === "object" && !Array.isArray(stored)) {
       for (const [sourceValue, relayValue] of Object.entries(stored).slice(-MAX_RELAYS)) {
         const sourceUrl = safeUrl(sourceValue);
-        const relay = sourceUrl ? validRelay(sourceUrl, relayValue, location.origin) : null;
+        const relay = sourceUrl ? validRelay(sourceUrl, relayValue, apiOrigin()) : null;
         if (sourceUrl && relay) relays.set(sourceUrl.href, relay.href);
       }
     }
@@ -85,7 +86,7 @@ if (typeof window !== "undefined") {
   };
 
   const remember = (source: unknown): void => {
-    for (const [sourceUrl, relayUrl] of parseProviderRelays(source, location.origin)) {
+    for (const [sourceUrl, relayUrl] of parseProviderRelays(source, apiOrigin())) {
       relays.delete(sourceUrl);
       relays.set(sourceUrl, relayUrl);
     }

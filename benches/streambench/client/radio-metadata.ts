@@ -1,4 +1,4 @@
-export {};
+import { apiOrigin } from "./api-origin.js";
 
 type RadioMetadata = {
   title?: unknown;
@@ -69,7 +69,7 @@ function applyMetadata(data: RadioMetadata): void {
 
 async function poll(expectedGeneration: number): Promise<void> {
   if (expectedGeneration !== generation || !currentUrl || shell?.dataset.mode !== "audio") return;
-  const endpoint = new URL("/api/radio-metadata", location.origin);
+  const endpoint = new URL("/api/radio-metadata", apiOrigin());
   endpoint.searchParams.set("url", currentUrl);
   try {
     const response = await fetch(endpoint, { headers: { accept: "application/json" } });
