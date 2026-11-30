@@ -1,10 +1,8 @@
 package io.github.twojstar.intentkeyboard.android
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemoteProviderSettingsTest {
@@ -52,14 +50,6 @@ class RemoteProviderSettingsTest {
         for (settings in invalidSettings) {
             assertNull(settings.configOrNull())
         }
-    }
-
-    @Test
-    fun storedTokenStaysOnlyWithItsEndpoint() {
-        assertTrue(storedTokenSurvives(VALID_BASE_URL, VALID_BASE_URL))
-        assertTrue(storedTokenSurvives("", VALID_BASE_URL))
-        assertFalse(storedTokenSurvives(VALID_BASE_URL, "https://other.example/v1"))
-        assertFalse(storedTokenSurvives(VALID_BASE_URL, ""))
     }
 
     private companion object {

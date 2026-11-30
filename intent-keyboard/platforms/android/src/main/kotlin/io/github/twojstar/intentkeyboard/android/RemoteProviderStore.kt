@@ -24,14 +24,6 @@ data class RemoteProviderSettings(
     }
 }
 
-/**
- * A stored token belongs to the endpoint it was saved with. With no earlier endpoint there is
- * nothing it could have been bound to. Clearing the URL counts as a change, so it cannot be used
- * to move a token to another endpoint in two saves.
- */
-internal fun storedTokenSurvives(previousBaseUrl: String, newBaseUrl: String): Boolean =
-    previousBaseUrl.isEmpty() || previousBaseUrl == newBaseUrl
-
 class RemoteProviderStore(context: Context) : BearerTokenProvider {
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFERENCES_NAME,
@@ -56,7 +48,9 @@ class RemoteProviderStore(context: Context) : BearerTokenProvider {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?.let(::encrypt)
-        val dropStoredToken = !storedTokenSurvives(current().baseUrl, normalizedBaseUrl)
+        // A stored token stays only with an unchanged URL. No exception for an empty previous URL:
+        // earlier versions could save one while keeping the token of another endpoint.
+        val dropStoredToken = current().baseUrl != normalizedBaseUrl
 
         preferences.edit().apply {
             putBoolean(KEY_ENABLED, enabled)
