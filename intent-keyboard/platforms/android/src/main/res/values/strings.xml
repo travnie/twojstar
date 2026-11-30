@@ -55,7 +55,7 @@
     <string name="remote_provider_base_url_hint">HTTPS base URL, for example https://provider.example/v1</string>
     <string name="remote_provider_model_hint">Model name</string>
     <string name="remote_provider_token_hint">Bearer token (optional)</string>
-    <string name="remote_provider_token_stored_hint">Bearer token stored securely; leave blank to keep it</string>
+    <string name="remote_provider_token_stored_hint">Bearer token stored securely; leave blank to keep it (a new base URL drops it)</string>
     <string name="remote_provider_save">Save remote provider settings</string>
     <string name="remote_provider_clear_token">Remove stored token</string>
     <string name="remote_provider_disabled_status">Remote fallback is disabled. Drafts stay local.</string>
