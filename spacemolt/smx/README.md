@@ -118,6 +118,7 @@ smx spacemolt_shipping/list_blocked
 
 1. **Live v2 wins.** Official v2 CLI/OpenAPI and live game state outrank local cards.
 2. **No second auth/API stack.** `smx` composes official commands instead of reimplementing mechanics, retries or response models.
+   JSON that `smx` composes or parses (`nearby`, `missions`, `sell-all`, `--fields`, ...) omits the response's `session` block, whose ID is a bearer token. Passthrough output, including `--json`, is the official client's, unchanged.
 3. **No fuzzy auto-execution.** Unknown commands may get suggestions, never automatic correction.
 4. **Live knowledge first.** `smx guide TOPIC` queries the official server before using a bundled card. `--live` requires the server; `--offline` forces a local snapshot. The upstream guide index remains dynamic.
 5. **MCP roles stay separate.** Docs MCP is for development; the full v2 preset is for gameplay.
