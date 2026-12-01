@@ -190,7 +190,9 @@
     ["Enter a valid HTTP or HTTPS address.", "Podaj poprawny adres HTTP lub HTTPS."],
     ["HTTPS · direct · no Geo", "HTTPS · direct · bez Geo"],
     ["Broad public catalog", "Szeroki katalog publiczny"],
-    ["Public radio · HTTPS · checked stations", "Publiczne radio · HTTPS · sprawdzone stacje"]
+    ["Public radio · HTTPS · checked stations", "Publiczne radio · HTTPS · sprawdzone stacje"],
+    ["Metadata", "Metadane"],
+    ["Selected item", "Wybrana pozycja"]
   ];
   // Patterns capture labels such as "Pasted text"; translate those along with the sentence.
   const enByPl = new Map(pairs.map(([en, pl]) => [pl, en]));
@@ -222,7 +224,8 @@
       [/^(.+): brak pozycji do skopiowania$/, toEn("$1: nothing to copy")],
       [/^Wyeksportowano (\d+) pozycji$/, "Exported $1 items"],
       [/^((?:(?:live|VOD) · )?)(\d+) wariantów(?=$| · )/, "$1$2 variants"],
-      [/^Plik · (.+)$/, "File · $1"]
+      [/^Plik · (.+)$/, "File · $1"],
+      [/^Dodano: (.+)$/, "Added: $1"]
     ],
     pl: [
       [/^Loaded (\d+) of (\d+) items$/, "Wczytano $1 z $2 pozycji"],
@@ -246,7 +249,8 @@
       [/^(.+): nothing to copy$/, toPl("$1: brak pozycji do skopiowania")],
       [/^Exported (\d+) items$/, "Wyeksportowano $1 pozycji"],
       [/^((?:(?:live|VOD) · )?)(\d+) variants(?=$| · )/, "$1$2 wariantów"],
-      [/^File · (.+)$/, "Plik · $1"]
+      [/^File · (.+)$/, "Plik · $1"],
+      [/^Added: (.+)$/, "Dodano: $1"]
     ]
   };
   // Without :has() the whole title stays untranslated, default text included.

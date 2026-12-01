@@ -35,6 +35,9 @@ const cases = [
   ["Exported 5 items", "Wyeksportowano 5 pozycji"],
   ["live · 3 variants · 720p", "live · 3 wariantów · 720p"],
   ["3 variants", "3 wariantów"],
+  ["Added: Alpha", "Dodano: Alpha"],
+  ["Metadata", "Metadane"],
+  ["Selected item", "Wybrana pozycja"],
 ];
 
 for (const [en, pl] of cases) {
