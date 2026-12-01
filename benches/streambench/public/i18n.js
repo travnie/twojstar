@@ -174,46 +174,89 @@
     ["No group", "Bez grupy"],
     ["Local", "Lokalna"],
     ["Could not read the playlist file.", "Nie udało się odczytać pliku playlisty."],
-    ["Pasted text", "Wklejony tekst"]
+    ["Pasted text", "Wklejony tekst"],
+    ["Pasted XMLTV", "Wklejony XMLTV"],
+    ["#EXTM3U\n#EXTINF:-1,Sample channel\nhttps://example.com/live.m3u8", "#EXTM3U\n#EXTINF:-1,Przykładowy kanał\nhttps://example.com/live.m3u8"],
+    ["Catalog", "Katalog"],
+    ["Category", "Kategoria"],
+    ["All", "Wszystkie"],
+    ["Built-in", "Wbudowane"],
+    ["Manual", "Własna"],
+    ["File", "Plik"],
+    ["Codec", "Kodek"],
+    ["Untitled", "Bez nazwy"],
+    ["No manifest data", "Brak danych manifestu"],
+    ["Mixed content: the browser may block it", "Mixed content: przeglądarka może zablokować"],
+    ["Enter a valid HTTP or HTTPS address.", "Podaj poprawny adres HTTP lub HTTPS."],
+    ["HTTPS · direct · no Geo", "HTTPS · direct · bez Geo"],
+    ["Broad public catalog", "Szeroki katalog publiczny"],
+    ["Public radio · HTTPS · checked stations", "Publiczne radio · HTTPS · sprawdzone stacje"],
+    ["Metadata", "Metadane"],
+    ["Selected item", "Wybrana pozycja"]
   ];
+  // Patterns capture labels such as "Pasted text"; translate those along with the sentence.
+  const enByPl = new Map(pairs.map(([en, pl]) => [pl, en]));
+  const plByEn = new Map(pairs.map(([en, pl]) => [en, pl]));
+  const labelled = (map, template) => (match, ...groups) =>
+    template.replace(/\$(\d)/g, (_, n) => map.get(groups[n - 1]) ?? groups[n - 1]);
+  const toEn = (template) => labelled(enByPl, template);
+  const toPl = (template) => labelled(plByEn, template);
   const patterns = {
     en: [
       [/^Wczytano (\d+) z (\d+) pozycji$/, "Loaded $1 of $2 items"],
       [/^Wczytano (\d+) pozycji$/, "Loaded $1 items"],
       [/^Ponawianie (\d+)\/(\d+)$/, "Retrying $1/$2"],
-      [/^(.+): (\d+) pozycji$/, "$1: $2 items"],
-      [/^(.+): brak pozycji$/, "$1: no items"],
-      [/^(.+): (\d+) audycji$/, "$1: $2 programs"],
-      [/^(.+): brak audycji$/, "$1: no programs"],
-      [/^(.+): wczytano (\d+) pozycji lokalnie\.$/, "$1: loaded $2 items locally."],
-      [/^(.+): wczytano (\d+) pozycji z publicznego katalogu\.$/, "$1: loaded $2 items from the public catalog."],
-      [/^(.+): nie znaleziono poprawnych adresów HTTP lub HTTPS\.$/, "$1: no valid HTTP or HTTPS addresses found."],
+      [/^(.+): (\d+) pozycji$/, toEn("$1: $2 items")],
+      [/^(.+): brak pozycji$/, toEn("$1: no items")],
+      [/^(.+): (\d+) audycji$/, toEn("$1: $2 programs")],
+      [/^(.+): brak audycji$/, toEn("$1: no programs")],
+      [/^(.+): wczytano (\d+) pozycji lokalnie\.$/, toEn("$1: loaded $2 items locally.")],
+      [/^(.+): wczytano (\d+) pozycji z publicznego katalogu\.$/, toEn("$1: loaded $2 items from the public catalog.")],
+      [/^(.+): nie znaleziono poprawnych adresów HTTP lub HTTPS\.$/, toEn("$1: no valid HTTP or HTTPS addresses found.")],
       [/^Nie udało się pobrać katalogu (.+)\.$/, "Could not fetch the $1 catalog."],
       [/^Nie udało się pobrać playlisty (.+)\.$/, "Could not fetch the $1 playlist."],
-      [/^Źródło: (.+)$/, "Source: $1"],
+      [/^Źródło: (.+)$/, toEn("Source: $1")],
       [/^Pobieranie: (.+)…$/u, "Fetching: $1…"],
-      [/^(.+): M3U skopiowane$/, "$1: M3U copied"],
-      [/^HLS: nieznany błąd$/, "HLS: unknown error"]
+      [/^(.+): M3U skopiowane$/, toEn("$1: M3U copied")],
+      [/^HLS: nieznany błąd$/, "HLS: unknown error"],
+      [/^(.+): wyeksportowano (\d+) pozycji$/, toEn("$1: exported $2 items")],
+      [/^(.+): brak pozycji do eksportu$/, toEn("$1: nothing to export")],
+      [/^(.+): brak pozycji do skopiowania$/, toEn("$1: nothing to copy")],
+      [/^Wyeksportowano (\d+) pozycji$/, "Exported $1 items"],
+      [/^((?:(?:live|VOD) · )?)(\d+) wariantów(?=$| · )/, "$1$2 variants"],
+      [/^Plik · (.+)$/, "File · $1"],
+      [/^Dodano: (.+)$/, "Added: $1"]
     ],
     pl: [
       [/^Loaded (\d+) of (\d+) items$/, "Wczytano $1 z $2 pozycji"],
       [/^Loaded (\d+) items$/, "Wczytano $1 pozycji"],
       [/^Retrying (\d+)\/(\d+)$/, "Ponawianie $1/$2"],
-      [/^(.+): (\d+) items$/, "$1: $2 pozycji"],
-      [/^(.+): no items$/, "$1: brak pozycji"],
-      [/^(.+): (\d+) programs$/, "$1: $2 audycji"],
-      [/^(.+): no programs$/, "$1: brak audycji"],
-      [/^(.+): loaded (\d+) items locally\.$/, "$1: wczytano $2 pozycji lokalnie."],
-      [/^(.+): loaded (\d+) items from the public catalog\.$/, "$1: wczytano $2 pozycji z publicznego katalogu."],
-      [/^(.+): no valid HTTP or HTTPS addresses found\.$/, "$1: nie znaleziono poprawnych adresów HTTP lub HTTPS."],
+      [/^(.+): (\d+) items$/, toPl("$1: $2 pozycji")],
+      [/^(.+): no items$/, toPl("$1: brak pozycji")],
+      [/^(.+): (\d+) programs$/, toPl("$1: $2 audycji")],
+      [/^(.+): no programs$/, toPl("$1: brak audycji")],
+      [/^(.+): loaded (\d+) items locally\.$/, toPl("$1: wczytano $2 pozycji lokalnie.")],
+      [/^(.+): loaded (\d+) items from the public catalog\.$/, toPl("$1: wczytano $2 pozycji z publicznego katalogu.")],
+      [/^(.+): no valid HTTP or HTTPS addresses found\.$/, toPl("$1: nie znaleziono poprawnych adresów HTTP lub HTTPS.")],
       [/^Could not fetch the (.+) catalog\.$/, "Nie udało się pobrać katalogu $1."],
       [/^Could not fetch the (.+) playlist\.$/, "Nie udało się pobrać playlisty $1."],
-      [/^Source: (.+)$/, "Źródło: $1"],
+      [/^Source: (.+)$/, toPl("Źródło: $1")],
       [/^Fetching: (.+)…$/u, "Pobieranie: $1…"],
-      [/^(.+): M3U copied$/, "$1: M3U skopiowane"],
-      [/^HLS: unknown error$/, "HLS: nieznany błąd"]
+      [/^(.+): M3U copied$/, toPl("$1: M3U skopiowane")],
+      [/^HLS: unknown error$/, "HLS: nieznany błąd"],
+      [/^(.+): exported (\d+) items$/, toPl("$1: wyeksportowano $2 pozycji")],
+      [/^(.+): nothing to export$/, toPl("$1: brak pozycji do eksportu")],
+      [/^(.+): nothing to copy$/, toPl("$1: brak pozycji do skopiowania")],
+      [/^Exported (\d+) items$/, "Wyeksportowano $1 pozycji"],
+      [/^((?:(?:live|VOD) · )?)(\d+) variants(?=$| · )/, "$1$2 wariantów"],
+      [/^File · (.+)$/, "Plik · $1"],
+      [/^Added: (.+)$/, "Dodano: $1"]
     ]
   };
+  // Without :has() the whole title stays untranslated, default text included.
+  const titleSkip = globalThis.CSS?.supports?.("selector(:has(*))")
+    ? "#nowPlaying:not(:has(> [data-default-title]))"
+    : "#nowPlaying";
   globalThis.BenchI18n = globalThis.createBenchI18n({
     baseLanguage: "pl",
     storageKey: "streambench.language.v1",
@@ -227,6 +270,6 @@
     pairs,
     patterns,
     mountSelector: ".site-header",
-    skipSelector: "#nowPlaying, #playlistEntries .channel-name, #playlistEntries .channel-meta, #playlistEntries .channel-badges, #libraryEntries .library-play, #editChannelDialog input",
+    skipSelector: `${titleSkip}, #playlistEntries .channel-name, #playlistEntries .channel-meta, #libraryEntries .library-play strong, #editChannelDialog input`,
   });
 })();

@@ -363,6 +363,8 @@ function itemFromActiveEdit() {
     || null;
 }
 
+const APP_GROUPS = new Set(["Własne", "Własny adres", "Bez grupy"]);
+
 function libraryRow(item) {
   const row = document.createElement("li");
   row.className = "library-entry";
@@ -374,7 +376,18 @@ function libraryRow(item) {
   const title = document.createElement("strong");
   title.textContent = item.title;
   const meta = document.createElement("span");
-  meta.textContent = [item.providerLabel, item.group, item.playback].filter(Boolean).join(" · ");
+  const parts = [
+    { text: item.providerLabel, userData: false },
+    { text: item.group, userData: !APP_GROUPS.has(item.group) },
+    { text: item.playback, userData: false },
+  ].filter((part) => part.text);
+  parts.forEach(({ text, userData }, index) => {
+    if (index) meta.append(" · ");
+    const span = document.createElement("span");
+    span.textContent = text;
+    if (userData) span.setAttribute("data-i18n-skip", "");
+    meta.append(span);
+  });
   play.append(title, meta);
 
   const actions = document.createElement("span");
