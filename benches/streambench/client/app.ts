@@ -391,10 +391,14 @@ function channelBadges(item) {
   const container = document.createElement("span");
   container.className = "channel-badges";
 
-  for (const label of [item.providerLabel, item.protocol, item.playback, item.quality].filter(Boolean)) {
+  const labels = [item.providerLabel, item.protocol, item.playback].map((label) => ({ label, userData: false }));
+  labels.push({ label: item.quality, userData: true });
+  for (const { label, userData } of labels) {
+    if (!label) continue;
     const badge = document.createElement("span");
     badge.className = "channel-badge";
     badge.textContent = label;
+    if (userData) badge.setAttribute("data-i18n-skip", "");
     container.append(badge);
   }
   return container;
@@ -502,6 +506,24 @@ function currentScope(provider = currentProvider()) {
   return provider?.scopes.find((scope) => scope.id === ui.providerScope.value) || null;
 }
 
+function countryName(entry) {
+  const i18n = (globalThis as any).BenchI18n;
+  if (!i18n) return entry.name;
+  if (!/^[A-Z]{2}$/.test(entry.code)) return i18n.t(entry.name);
+  return new Intl.DisplayNames([i18n.getLanguage()], { type: "region" }).of(entry.code) || entry.name;
+}
+
+window.addEventListener("bench:languagechange", () => {
+  if (currentScope()?.values !== "countries") return;
+  const selected = ui.providerValue.value;
+  const disabled = ui.providerValue.disabled;
+  const loadDisabled = ui.providerLoad.disabled;
+  renderProviderValues();
+  if (selected) ui.providerValue.value = selected;
+  ui.providerValue.disabled = disabled;
+  ui.providerLoad.disabled = loadDisabled;
+});
+
 function renderProviderValues() {
   const provider = currentProvider();
   const scope = currentScope(provider);
@@ -511,7 +533,7 @@ function renderProviderValues() {
   ui.providerValue.replaceChildren(...(entries || []).map((entry) => {
     const option = document.createElement("option");
     option.value = scope.values === "countries" ? entry.code : entry.id;
-    option.textContent = scope.values === "countries" ? `${entry.flag || "🌐"} ${entry.name}` : entry.name;
+    option.textContent = scope.values === "countries" ? `${entry.flag || "🌐"} ${countryName(entry)}` : entry.name;
     return option;
   }));
 
