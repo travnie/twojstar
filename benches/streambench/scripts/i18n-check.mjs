@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import vm from "node:vm";
 
 // Capture what i18n.js hands to the shared runtime, then exercise it without a DOM.
-let options;
-const context = vm.createContext({ createBenchI18n: (value) => ((options = value), {}) });
-context.globalThis = context;
-vm.runInContext(await readFile(new URL("../public/i18n.js", import.meta.url), "utf8"), context);
+const captured = [];
+globalThis.createBenchI18n = (value) => {
+  captured.push(value);
+  return {};
+};
+await import("../public/i18n.js");
+const [options] = captured;
 
 function translate(value, target) {
   const pair = options.pairs.find((entry) => entry.includes(value));
@@ -33,6 +34,7 @@ const cases = [
   ["Hidden: nothing to copy", "Ukryte: brak pozycji do skopiowania"],
   ["Exported 5 items", "Wyeksportowano 5 pozycji"],
   ["live · 3 variants · 720p", "live · 3 wariantów · 720p"],
+  ["3 variants", "3 wariantów"],
 ];
 
 for (const [en, pl] of cases) {
@@ -40,11 +42,14 @@ for (const [en, pl] of cases) {
   assert.equal(translate(en, "pl"), pl, `EN -> PL: ${en}`);
 }
 
-// One English string for two Polish ones would make the way back ambiguous.
-const english = new Map();
-for (const [en, pl] of options.pairs) {
-  assert.ok(!english.has(en) || english.get(en) === pl, `ambiguous English source: ${en}`);
-  english.set(en, pl);
+// A string paired twice with different partners makes one direction depend on pair order.
+for (const [from, to] of [[0, 1], [1, 0]]) {
+  const seen = new Map();
+  for (const pair of options.pairs) {
+    const partner = seen.get(pair[from]) ?? pair[to];
+    assert.equal(pair[to], partner, `ambiguous pair source: ${pair[from]}`);
+    seen.set(pair[from], pair[to]);
+  }
 }
 
 console.log(`i18n: ${cases.length} round-trips OK, ${options.pairs.length} pairs`);

@@ -249,6 +249,10 @@
       [/^File · (.+)$/, "Plik · $1"]
     ]
   };
+  // Without :has() the whole title stays untranslated, default text included.
+  const titleSkip = globalThis.CSS?.supports?.("selector(:has(*))")
+    ? "#nowPlaying:not(:has(> [data-default-title]))"
+    : "#nowPlaying";
   globalThis.BenchI18n = globalThis.createBenchI18n({
     baseLanguage: "pl",
     storageKey: "streambench.language.v1",
@@ -262,6 +266,6 @@
     pairs,
     patterns,
     mountSelector: ".site-header",
-    skipSelector: "#nowPlaying:not(:has(> [data-default-title])), #playlistEntries .channel-name, #playlistEntries .channel-meta, #libraryEntries .library-play strong, #editChannelDialog input",
+    skipSelector: `${titleSkip}, #playlistEntries .channel-name, #playlistEntries .channel-meta, #libraryEntries .library-play strong, #editChannelDialog input`,
   });
 })();

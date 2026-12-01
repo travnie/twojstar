@@ -363,6 +363,8 @@ function itemFromActiveEdit() {
     || null;
 }
 
+const APP_GROUPS = new Set(["Własne", "Własny adres", "Bez grupy"]);
+
 function libraryRow(item) {
   const row = document.createElement("li");
   row.className = "library-entry";
@@ -376,7 +378,7 @@ function libraryRow(item) {
   const meta = document.createElement("span");
   const parts = [
     { text: item.providerLabel, userData: false },
-    { text: item.group, userData: true },
+    { text: item.group, userData: !APP_GROUPS.has(item.group) },
     { text: item.playback, userData: false },
   ].filter((part) => part.text);
   parts.forEach(({ text, userData }, index) => {

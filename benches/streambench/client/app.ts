@@ -506,11 +506,16 @@ function currentScope(provider = currentProvider()) {
   return provider?.scopes.find((scope) => scope.id === ui.providerScope.value) || null;
 }
 
-function countryName(entry) {
-  const i18n = (globalThis as any).BenchI18n;
+type BenchTranslator = { t(value: string): string; getLanguage(): string };
+
+function countryName(entry: { code: string; name: string }): string {
+  const i18n = (globalThis as { BenchI18n?: BenchTranslator }).BenchI18n;
   if (!i18n) return entry.name;
   if (!/^[A-Z]{2}$/.test(entry.code)) return i18n.t(entry.name);
-  return new Intl.DisplayNames([i18n.getLanguage()], { type: "region" }).of(entry.code) || entry.name;
+  // older WebViews lack DisplayNames; "none" keeps the catalog name for unknown regions
+  if (typeof Intl.DisplayNames !== "function") return entry.name;
+  const names = new Intl.DisplayNames([i18n.getLanguage()], { type: "region", fallback: "none" });
+  return names.of(entry.code) || entry.name;
 }
 
 window.addEventListener("bench:languagechange", () => {
