@@ -19,18 +19,19 @@ data class CharacterLayout(
 object PrototypeKeyboardLayout {
     private val englishLetters = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val polishLetters = englishLetters + "ąćęłńóśźż"
-    private val qwertzLetters = listOf("qwertzuiop", "asdfghjkl", "yxcvbnm")
-    private val azertyLetters = listOf("azertyuiop", "qsdfghjklm", "wxcvbn")
+    private val qwertzLetters = listOf("qwertzuiop", "asdfghjkl", "yxcvbnm", "äöüß")
+    private val azertyLetters = listOf("azertyuiop", "qsdfghjklm", "wxcvbn", "àâçéèêëîôù")
 
     private val numbersAndSymbols = listOf(
         "1234567890",
-        ":;!?-_/@",
+        ":;!?-_/@'",
         "€$+%=()",
     )
 
     fun layout(page: CharacterPage, uppercase: Boolean = false): CharacterLayout =
         layoutFor(KeyboardLayoutPreset.POLISH_QWERTY, page, uppercase, false)
 
+    /** Number page independent of preset, case and optional digit row. */
     fun layoutFor(
         preset: KeyboardLayoutPreset,
         page: CharacterPage,
@@ -45,7 +46,7 @@ object PrototypeKeyboardLayout {
             KeyboardLayoutPreset.QWERTZ -> qwertzLetters
             KeyboardLayoutPreset.AZERTY -> azertyLetters
         }
-        val rows = if (uppercase) letters.map(String::uppercase) else letters
+        val rows = if (uppercase) letters.map { it.replace('ß', 'ẞ').uppercase() } else letters
         return CharacterLayout(if (numberRow) listOf(numbersAndSymbols.first()) + rows else rows)
     }
 }

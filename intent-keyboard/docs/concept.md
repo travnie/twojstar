@@ -222,7 +222,7 @@ Open work. One logical slice per PR. Android-first; preserve shared core and nat
 ### P0 — typing, ergonomics and customization
 
 - [x] Selectable layouts: existing Polish QWERTY, English QWERTY, QWERTZ, AZERTY; optional number row (hidden in short windows). Software implementation; physical validation pending.
-- [ ] Long-press locale accents and symbols; complete locale-specific coverage.
+- [ ] Long-press locale accents and symbols; complete locale-specific coverage (German umlauts/ß and common French accents available directly; remaining French accents pending).
 - [ ] Themes: light, dark, AMOLED, Material You where supported, custom colors.
 - [ ] Geometry: key/keyboard height, spacing, corner radius, label size; compact and one-handed modes.
 - [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.

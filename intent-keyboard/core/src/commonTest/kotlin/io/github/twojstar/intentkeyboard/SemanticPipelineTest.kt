@@ -203,19 +203,28 @@ class SemanticPipelineTest {
         val expected = mapOf(
             KeyboardLayoutPreset.POLISH_QWERTY to (qwerty + "ąćęłńóśźż"),
             KeyboardLayoutPreset.ENGLISH_QWERTY to qwerty,
-            KeyboardLayoutPreset.QWERTZ to listOf("qwertzuiop", homeRow, "yxcvbnm"),
-            KeyboardLayoutPreset.AZERTY to listOf("azertyuiop", "qsdfghjklm", "wxcvbn"),
+            KeyboardLayoutPreset.QWERTZ to listOf("qwertzuiop", homeRow, "yxcvbnm", "äöüß"),
+            KeyboardLayoutPreset.AZERTY to listOf("azertyuiop", "qsdfghjklm", "wxcvbn", "àâçéèêëîôù"),
         )
+        val digitRow = listOf("1234567890")
+        val symbols = PrototypeKeyboardLayout.layout(CharacterPage.NUMBERS)
+        assertTrue('\'' in symbols.rows.joinToString(""))
         expected.forEach { (preset, rows) ->
-            assertEquals(rows, PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.LETTERS, false, false).rows)
-            assertEquals(
-                listOf("1234567890") + rows.map(String::uppercase),
-                PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.LETTERS, true, true).rows,
-            )
-            assertEquals(
-                PrototypeKeyboardLayout.layout(CharacterPage.NUMBERS),
-                PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.NUMBERS, true, true),
-            )
+            val capitals = rows.map { it.uppercase().replace("ÄÖÜSS", "ÄÖÜẞ") }
+            for (uppercase in listOf(false, true)) {
+                for (numberRow in listOf(false, true)) {
+                    val letters = if (uppercase) capitals else rows
+                    val expectedRows = if (numberRow) digitRow + letters else letters
+                    assertEquals(
+                        expectedRows,
+                        PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.LETTERS, uppercase, numberRow).rows,
+                    )
+                    assertEquals(
+                        symbols,
+                        PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.NUMBERS, uppercase, numberRow),
+                    )
+                }
+            }
         }
         assertEquals(
             expected.getValue(KeyboardLayoutPreset.POLISH_QWERTY),
