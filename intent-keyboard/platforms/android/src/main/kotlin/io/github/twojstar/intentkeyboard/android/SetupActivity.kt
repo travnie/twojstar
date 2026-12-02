@@ -64,6 +64,7 @@ class SetupActivity : Activity() {
     private var localPerformanceView: TextView? = null
     private var layoutPresetButton: Button? = null
     private var numberRowButton: Button? = null
+    private var themeButton: Button? = null
     private var toneButton: Button? = null
     private var recipientProfileButton: Button? = null
     private var sourceLanguageButton: Button? = null
@@ -141,6 +142,7 @@ class SetupActivity : Activity() {
             }
 
             addKeyboardLayoutSettings()
+            addKeyboardThemeSettings()
             addLocalRuntimeDiagnostics()
             addSemanticOutputSettings()
             addRemoteProviderSettings()
@@ -212,6 +214,7 @@ class SetupActivity : Activity() {
         refreshLocalPerformanceMetrics()
         refreshRenderSettings()
         refreshKeyboardLayoutSettings()
+        refreshKeyboardThemeSettings()
         refreshRemoteProviderSettings()
     }
 
@@ -241,6 +244,7 @@ class SetupActivity : Activity() {
                         refreshKeyboardLayoutSettings()
                         dialog.dismiss()
                     }
+                    .setNegativeButton(android.R.string.cancel, null)
                     .show()
             }
             addView(button, matchWidth())
@@ -269,6 +273,99 @@ class SetupActivity : Activity() {
         KeyboardLayoutPreset.ENGLISH_QWERTY -> R.string.keyboard_layout_english
         KeyboardLayoutPreset.QWERTZ -> R.string.keyboard_layout_qwertz
         KeyboardLayoutPreset.AZERTY -> R.string.keyboard_layout_azerty
+    }
+
+    private fun LinearLayout.addKeyboardThemeSettings() {
+        addView(TextView(context).apply {
+            text = getString(R.string.keyboard_theme_title)
+            textSize = 18f
+            setPadding(0, dp(24), 0, dp(8))
+        }, matchWidth())
+        themeButton = Button(context).also { button ->
+            button.isAllCaps = false
+            button.setOnClickListener {
+                val presets = KeyboardThemePreset.entries
+                AlertDialog.Builder(this@SetupActivity)
+                    .setTitle(R.string.keyboard_theme_title)
+                    .setSingleChoiceItems(
+                        presets.map { getString(themeLabel(it)) }.toTypedArray(),
+                        layoutPreferenceStore.current().theme.ordinal,
+                    ) { dialog, index ->
+                        layoutPreferenceStore.setTheme(presets[index])
+                        refreshKeyboardThemeSettings()
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+            addView(button, matchWidth())
+        }
+        Button(context).also { button ->
+            button.text = getString(R.string.keyboard_theme_edit)
+            button.isAllCaps = false
+            button.setOnClickListener { editCustomColors() }
+            addView(button, matchWidth())
+        }
+        addView(TextView(context).apply {
+            text = getString(R.string.keyboard_theme_summary)
+            textSize = 14f
+        }, matchWidth())
+    }
+
+    private fun refreshKeyboardThemeSettings() {
+        val preferences = layoutPreferenceStore.current()
+        themeButton?.text = getString(R.string.keyboard_theme_selected, getString(themeLabel(preferences.theme)))
+    }
+
+    private fun themeLabel(preset: KeyboardThemePreset): Int = when (preset) {
+        KeyboardThemePreset.CLASSIC -> R.string.keyboard_theme_classic
+        KeyboardThemePreset.LIGHT -> R.string.keyboard_theme_light
+        KeyboardThemePreset.DARK -> R.string.keyboard_theme_dark
+        KeyboardThemePreset.AMOLED -> R.string.keyboard_theme_amoled
+        KeyboardThemePreset.MATERIAL_YOU -> R.string.keyboard_theme_material_you
+        KeyboardThemePreset.CUSTOM -> R.string.keyboard_theme_custom
+    }
+
+    private fun editCustomColors() {
+        val palette = layoutPreferenceStore.current().customPalette
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        fun field(label: Int, color: Int): EditText {
+            content.addView(TextView(this).apply { text = getString(label) })
+            return EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                isSingleLine = true
+                setText(KeyboardPalette.formatColor(color))
+                content.addView(this, matchWidth())
+            }
+        }
+        val background = field(R.string.keyboard_theme_background, palette.background)
+        val key = field(R.string.keyboard_theme_key, palette.key)
+        val action = field(R.string.keyboard_theme_action, palette.action)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.keyboard_theme_edit)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.keyboard_theme_save, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val colors = listOf(background, key, action).map { input ->
+                    KeyboardPalette.parseColor(input.text.toString()).also {
+                        input.error = if (it == null) getString(R.string.keyboard_theme_invalid) else null
+                    }
+                }
+                val backgroundColor = colors[0] ?: return@setOnClickListener
+                val keyColor = colors[1] ?: return@setOnClickListener
+                val actionColor = colors[2] ?: return@setOnClickListener
+                layoutPreferenceStore.setCustomPalette(KeyboardPalette(backgroundColor, keyColor, actionColor))
+                refreshKeyboardThemeSettings()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun LinearLayout.addLocalRuntimeDiagnostics() {
@@ -423,6 +520,7 @@ class SetupActivity : Activity() {
         refreshLocalPerformanceMetrics()
         refreshRenderSettings()
         refreshKeyboardLayoutSettings()
+        refreshKeyboardThemeSettings()
         // The activity is exported, so a second instance can save while this one is stopped.
         // Reload only then, otherwise unsaved edits stay.
         if (remoteProviderStore.current() != shownRemoteSettings) {

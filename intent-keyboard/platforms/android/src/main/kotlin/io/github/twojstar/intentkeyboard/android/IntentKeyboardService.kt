@@ -62,6 +62,10 @@ class IntentKeyboardService : InputMethodService() {
         KeyboardLayoutPreferenceStore(applicationContext)
     }
     private var layoutPreferences = KeyboardLayoutPreferences()
+    private val themePainter = KeyboardThemePainter()
+    private var keyboardRoot: LinearLayout? = null
+    private var toolbarView: LinearLayout? = null
+    private var activePalette: KeyboardPalette? = null
     private var compact = false
     private var modeButton: Button? = null
     private var revertButton: Button? = null
@@ -90,14 +94,16 @@ class IntentKeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
+        keyboardRoot = this
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
         compact = resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
         layoutPreferences = layoutPreferenceStore.current()
+        activePalette = layoutPreferences.palette(this@IntentKeyboardService)
         val textPadding = if (compact) 0 else dp(4)
         setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
         // Without its own background the keyboard shows whatever the app draws underneath.
-        setBackgroundColor(themeBackgroundColor())
+        setBackgroundColor(activePalette?.background ?: themeBackgroundColor())
         padForSystemBars(includeTop = false, includeIme = false)
 
         rawView = TextView(context).also { view ->
@@ -122,7 +128,7 @@ class IntentKeyboardService : InputMethodService() {
             addView(view, matchWidth())
         }
 
-        addView(toolbar())
+        toolbarView = toolbar().also { addView(it) }
 
         keysContainer = LinearLayout(context).also { container ->
             container.orientation = LinearLayout.VERTICAL
@@ -142,6 +148,7 @@ class IntentKeyboardService : InputMethodService() {
         }
 
         refreshViews()
+        refreshKeyboardTheme()
     }
 
     private fun TextView.keepOneLine(cut: TextUtils.TruncateAt) {
@@ -170,6 +177,15 @@ class IntentKeyboardService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        refreshKeyboardTheme()
+    }
+
+    private fun refreshKeyboardTheme() {
+        activePalette = layoutPreferences.palette(this)
+        keyboardRoot?.let { root ->
+            root.setBackgroundColor(activePalette?.background ?: themeBackgroundColor())
+            themePainter.paint(root, activePalette, toolbarView)
+        }
         matchNavigationIconsToBackground()
     }
 
@@ -186,7 +202,8 @@ class IntentKeyboardService : InputMethodService() {
     // Before that they sit on the system's own navigation bar, which may be dark.
     private fun matchNavigationIconsToBackground() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
-        val light = Color.luminance(themeBackgroundColor()) > 0.5f
+        val light = activePalette?.let { KeyboardPalette.foreground(it.background) == Color.BLACK }
+            ?: (Color.luminance(themeBackgroundColor()) > 0.5f)
         val mask = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window?.window?.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
@@ -232,9 +249,11 @@ class IntentKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         val current = layoutPreferenceStore.current()
         if (current != layoutPreferences) {
+            val layoutChanged = current.preset != layoutPreferences.preset || current.numberRow != layoutPreferences.numberRow
             layoutPreferences = current
-            rebuildCharacterRows()
+            if (layoutChanged) rebuildCharacterRows()
         }
+        refreshKeyboardTheme()
     }
 
     override fun onFinishInput() {
@@ -361,6 +380,7 @@ class IntentKeyboardService : InputMethodService() {
         ).rows.forEach { row ->
             container.addView(keyRow(row), matchWidth())
         }
+        themePainter.paint(container, activePalette)
 
         pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
         shiftButton?.isEnabled = characterPage == CharacterPage.LETTERS

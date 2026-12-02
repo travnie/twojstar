@@ -48,6 +48,8 @@ See [docs/concept.md](docs/concept.md) for architecture, implementation status a
 
 Android setup includes persistent layout presets (Polish/English QWERTY, QWERTZ, AZERTY) and an optional number row. Changes apply when the keyboard next opens; short windows hide the extra row. Polish QWERTY remains the default.
 
+Keyboard themes: Classic (platform default), Light, Dark, AMOLED, Material You (Android 12+, light/dark fallback), and custom background/key/toolbar colors. Text contrast is selected automatically; preferences are independent of AI rendering.
+
 ## Android flow
 
 1. Install the debug APK produced by **Intent keyboard CI**.
