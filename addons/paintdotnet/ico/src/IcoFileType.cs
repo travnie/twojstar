@@ -26,17 +26,7 @@ public sealed class IcoFileType : PropertyBasedFileType
 
     public override PropertyCollection OnCreateSavePropertyCollection()
     {
-        var properties = new List<Property>
-        {
-            new BooleanProperty(IcoExportOptions.PreserveAspectRatio, true)
-        };
-
-        foreach ((string name, int _) in IcoExportOptions.Sizes)
-        {
-            properties.Add(new BooleanProperty(name, true));
-        }
-
-        return new PropertyCollection(properties);
+        return IcoSaveProperties.Create();
     }
 
     protected override Document OnLoad(Stream input)

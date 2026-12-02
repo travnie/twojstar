@@ -135,17 +135,7 @@ public sealed class IcoFileTypeModern : PropertyBasedFileType, IPluginSupportInf
         }
         protected override PropertyCollection OnCreateDefaultSaveProperties()
         {
-            var properties = new List<Property>
-            {
-                new BooleanProperty(IcoExportOptions.PreserveAspectRatio, true)
-            };
-
-            foreach ((string name, int _) in IcoExportOptions.Sizes)
-            {
-                properties.Add(new BooleanProperty(name, true));
-            }
-
-            return new PropertyCollection(properties);
+            return IcoSaveProperties.Create();
         }
 
         protected override void OnSave(IPropertyBasedFileTypeSaveContext context)

@@ -31,7 +31,7 @@ internal static class IcoExportOptions
             }
         }
 
-        // Save preview also runs while all checkboxes are cleared.
+        // Defensive fallback for invalid options outside the save UI.
         if (sizes.Count == 0)
         {
             sizes.Add(32);
