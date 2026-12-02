@@ -43,3 +43,5 @@ CI and the rolling release do **not** enforce this in-app check. Use the checkli
 - Paint.NET 5.2+: `IcoFileType.Modern.dll`
 - Paint.NET 5.1: `IcoFileType.Modern.Compat.dll`
 - Manual upgrade: remove only `Travny.PaintDotNet.IcoFileType.dll` and `Travny.PaintDotNet.IcoFileType.Modern.dll` from FileTypes. Install.bat migrates automatically.
+
+DLL file description: default Classic installation path. Store/custom/portable paths differ. Close Paint.NET before updating.
