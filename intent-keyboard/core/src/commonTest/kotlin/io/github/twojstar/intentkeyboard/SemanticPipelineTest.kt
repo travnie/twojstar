@@ -196,6 +196,31 @@ class SemanticPipelineTest {
         "0123456789:€$".forEach { assertTrue(it in symbols) }
     }
 
+    @Test
+    fun selectableLayoutsPreserveDefaultAndSymbolPage() {
+        val expected = mapOf(
+            KeyboardLayoutPreset.POLISH_QWERTY to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm", "ąćęłńóśźż"),
+            KeyboardLayoutPreset.ENGLISH_QWERTY to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
+            KeyboardLayoutPreset.QWERTZ to listOf("qwertzuiop", "asdfghjkl", "yxcvbnm"),
+            KeyboardLayoutPreset.AZERTY to listOf("azertyuiop", "qsdfghjklm", "wxcvbn"),
+        )
+        expected.forEach { (preset, rows) ->
+            assertEquals(rows, PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.LETTERS, false, false).rows)
+            assertEquals(
+                listOf("1234567890") + rows.map(String::uppercase),
+                PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.LETTERS, true, true).rows,
+            )
+            assertEquals(
+                PrototypeKeyboardLayout.layout(CharacterPage.NUMBERS),
+                PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.NUMBERS, true, true),
+            )
+        }
+        assertEquals(
+            expected.getValue(KeyboardLayoutPreset.POLISH_QWERTY),
+            PrototypeKeyboardLayout.layout(CharacterPage.LETTERS).rows,
+        )
+    }
+
     private fun runTest(block: suspend () -> Unit) {
         var failure: Throwable? = null
         block.startCoroutine(

@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.twojstar.intentkeyboard.KeyboardLayoutPreset
 import io.github.twojstar.intentkeyboard.RecipientProfile
 import io.github.twojstar.intentkeyboard.Tone
 import kotlinx.coroutines.CancellationException
@@ -40,6 +41,9 @@ class SetupActivity : Activity() {
     private val renderPreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
         RenderPreferenceStore(applicationContext)
     }
+    private val layoutPreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
+        KeyboardLayoutPreferenceStore(applicationContext)
+    }
     private val remoteProviderStore by lazy(LazyThreadSafetyMode.NONE) {
         RemoteProviderStore(applicationContext)
     }
@@ -57,6 +61,8 @@ class SetupActivity : Activity() {
     private var importModelButton: Button? = null
     private var clearModelButton: Button? = null
     private var localPerformanceView: TextView? = null
+    private var layoutPresetButton: Button? = null
+    private var numberRowButton: Button? = null
     private var toneButton: Button? = null
     private var recipientProfileButton: Button? = null
     private var sourceLanguageButton: Button? = null
@@ -133,6 +139,7 @@ class SetupActivity : Activity() {
                 addView(button, matchWidth())
             }
 
+            addKeyboardLayoutSettings()
             addLocalRuntimeDiagnostics()
             addSemanticOutputSettings()
             addRemoteProviderSettings()
@@ -203,7 +210,55 @@ class SetupActivity : Activity() {
         updateModelControls()
         refreshLocalPerformanceMetrics()
         refreshRenderSettings()
+        refreshKeyboardLayoutSettings()
         refreshRemoteProviderSettings()
+    }
+
+    private fun LinearLayout.addKeyboardLayoutSettings() {
+        addView(TextView(context).apply {
+            text = getString(R.string.keyboard_layout_title)
+            textSize = 18f
+            setPadding(0, dp(24), 0, dp(8))
+        }, matchWidth())
+
+        addView(TextView(context).apply {
+            text = getString(R.string.keyboard_layout_summary)
+            textSize = 14f
+        }, matchWidth())
+
+        layoutPresetButton = Button(context).also { button ->
+            button.isAllCaps = false
+            button.setOnClickListener {
+                val presets = KeyboardLayoutPreset.entries
+                val current = layoutPreferenceStore.current().preset
+                layoutPreferenceStore.setPreset(presets[(current.ordinal + 1) % presets.size])
+                refreshKeyboardLayoutSettings()
+            }
+            addView(button, matchWidth())
+        }
+
+        numberRowButton = Button(context).also { button ->
+            button.isAllCaps = false
+            button.setOnClickListener {
+                layoutPreferenceStore.setNumberRow(!layoutPreferenceStore.current().numberRow)
+                refreshKeyboardLayoutSettings()
+            }
+            addView(button, matchWidth())
+        }
+    }
+
+    private fun refreshKeyboardLayoutSettings() {
+        val preferences = layoutPreferenceStore.current()
+        val label = when (preferences.preset) {
+            KeyboardLayoutPreset.POLISH_QWERTY -> R.string.keyboard_layout_polish
+            KeyboardLayoutPreset.ENGLISH_QWERTY -> R.string.keyboard_layout_english
+            KeyboardLayoutPreset.QWERTZ -> R.string.keyboard_layout_qwertz
+            KeyboardLayoutPreset.AZERTY -> R.string.keyboard_layout_azerty
+        }
+        layoutPresetButton?.text = getString(R.string.keyboard_layout_selected, getString(label))
+        numberRowButton?.text = getString(
+            if (preferences.numberRow) R.string.keyboard_number_row_on else R.string.keyboard_number_row_off,
+        )
     }
 
     private fun LinearLayout.addLocalRuntimeDiagnostics() {
@@ -357,6 +412,7 @@ class SetupActivity : Activity() {
         }
         refreshLocalPerformanceMetrics()
         refreshRenderSettings()
+        refreshKeyboardLayoutSettings()
         // The activity is exported, so a second instance can save while this one is stopped.
         // Reload only then, otherwise unsaved edits stay.
         if (remoteProviderStore.current() != shownRemoteSettings) {
