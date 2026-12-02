@@ -99,9 +99,9 @@ jobs:
       PLUGIN_DIR: addons/paintdotnet/ai
       MODEL_URL: https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/resolve/main/realesr-general-x4v3.onnx?download=true
       MODEL_SHA256: 1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112
-      FBCNN_URL: https://huggingface.co/colpona/dejpeg-models/resolve/main/fbcnn/fbcnn_color_fp16.onnx
+      FBCNN_URL: https://huggingface.co/colpona/dejpeg-models/resolve/8f3dc5225cf584776105ce31598953c069e0aecd/fbcnn/fbcnn_color_fp16.onnx
       FBCNN_SHA256: 1a678ff4f721b557fd8a7e560b99cb94ba92f201545c7181c703e7808b93e922
-      SCUNET_URL: https://huggingface.co/colpona/dejpeg-models/resolve/main/scunet/scunet_color_real_psnr_fp16.onnx
+      SCUNET_URL: https://huggingface.co/colpona/dejpeg-models/resolve/8f3dc5225cf584776105ce31598953c069e0aecd/scunet/scunet_color_real_psnr_fp16.onnx
       SCUNET_SHA256: 8923b09e240e0078b3247964e9b105cbfbb4da01e260b29a961d038f8fa7791a
       U2NETP_URL: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
       U2NETP_SHA256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
