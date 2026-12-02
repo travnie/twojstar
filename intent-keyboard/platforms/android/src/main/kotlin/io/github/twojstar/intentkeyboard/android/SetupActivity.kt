@@ -1,6 +1,7 @@
 package io.github.twojstar.intentkeyboard.android
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -230,9 +231,17 @@ class SetupActivity : Activity() {
             button.isAllCaps = false
             button.setOnClickListener {
                 val presets = KeyboardLayoutPreset.entries
-                val current = layoutPreferenceStore.current().preset
-                layoutPreferenceStore.setPreset(presets[(current.ordinal + 1) % presets.size])
-                refreshKeyboardLayoutSettings()
+                AlertDialog.Builder(this@SetupActivity)
+                    .setTitle(R.string.keyboard_layout_title)
+                    .setSingleChoiceItems(
+                        presets.map { getString(layoutLabel(it)) }.toTypedArray(),
+                        layoutPreferenceStore.current().preset.ordinal,
+                    ) { dialog, index ->
+                        layoutPreferenceStore.setPreset(presets[index])
+                        refreshKeyboardLayoutSettings()
+                        dialog.dismiss()
+                    }
+                    .show()
             }
             addView(button, matchWidth())
         }
@@ -249,16 +258,17 @@ class SetupActivity : Activity() {
 
     private fun refreshKeyboardLayoutSettings() {
         val preferences = layoutPreferenceStore.current()
-        val label = when (preferences.preset) {
-            KeyboardLayoutPreset.POLISH_QWERTY -> R.string.keyboard_layout_polish
-            KeyboardLayoutPreset.ENGLISH_QWERTY -> R.string.keyboard_layout_english
-            KeyboardLayoutPreset.QWERTZ -> R.string.keyboard_layout_qwertz
-            KeyboardLayoutPreset.AZERTY -> R.string.keyboard_layout_azerty
-        }
-        layoutPresetButton?.text = getString(R.string.keyboard_layout_selected, getString(label))
+        layoutPresetButton?.text = getString(R.string.keyboard_layout_selected, getString(layoutLabel(preferences.preset)))
         numberRowButton?.text = getString(
             if (preferences.numberRow) R.string.keyboard_number_row_on else R.string.keyboard_number_row_off,
         )
+    }
+
+    private fun layoutLabel(preset: KeyboardLayoutPreset): Int = when (preset) {
+        KeyboardLayoutPreset.POLISH_QWERTY -> R.string.keyboard_layout_polish
+        KeyboardLayoutPreset.ENGLISH_QWERTY -> R.string.keyboard_layout_english
+        KeyboardLayoutPreset.QWERTZ -> R.string.keyboard_layout_qwertz
+        KeyboardLayoutPreset.AZERTY -> R.string.keyboard_layout_azerty
     }
 
     private fun LinearLayout.addLocalRuntimeDiagnostics() {
