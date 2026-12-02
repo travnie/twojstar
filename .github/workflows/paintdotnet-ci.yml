@@ -260,7 +260,7 @@ jobs:
 
           foreach ($dll in @("$legacyBuild/AIEffects.Compat.dll", "$modernBuild/AIEffects.dll")) {
             $description = (Get-Item $dll).VersionInfo.FileDescription
-            if ($description -notmatch 'Install complete package in Effects/AIEffects') { throw "Missing install description: $dll" }
+            if ($description -ne 'C:\Program Files\paint.net\Effects\AIEffects') { throw "Missing install description: $dll" }
           }
           Copy-Item "$legacyBuild/AIEffects.Compat.dll" $legacyPackage
           Copy-Item "$modernBuild/AIEffects.dll" $modernPackage
@@ -534,7 +534,7 @@ jobs:
           $modernDll = 'bin/Release/net11.0-windows/IcoFileType.Modern.dll'
           foreach ($dll in @($legacyDll, $modernDll)) {
             $description = (Get-Item $dll).VersionInfo.FileDescription
-            if ($description -notmatch 'Install in FileTypes') { throw "Missing install description: $dll" }
+            if ($description -ne 'C:\Program Files\paint.net\FileTypes') { throw "Missing install description: $dll" }
           }
           Copy-Item $legacyDll "$package/Paint.NET-5.1/"
           Copy-Item $modernDll "$package/Paint.NET-5.2+/"

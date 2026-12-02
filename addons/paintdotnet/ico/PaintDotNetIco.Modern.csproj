@@ -8,8 +8,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>IcoFileType.Modern</AssemblyName>
-    <AssemblyTitle>Paint.NET 5.2+ multi-size ICO import/export. Install in FileTypes.</AssemblyTitle>
-    <Description>Paint.NET 5.2+ multi-size ICO import/export. Install in FileTypes.</Description>
+    <AssemblyTitle>C:\Program Files\paint.net\FileTypes</AssemblyTitle>
+    <Description>C:\Program Files\paint.net\FileTypes</Description>
     <Company>trvny</Company>
     <RootNamespace>Travny.PaintDotNetIco</RootNamespace>
     <Version>0.2.3</Version>
