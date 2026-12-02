@@ -224,6 +224,7 @@ Open work. One logical slice per PR. Android-first; preserve shared core and nat
 - [x] Selectable layouts: existing Polish QWERTY, English QWERTY, QWERTZ, AZERTY; optional number row (hidden in short windows). Software implementation; physical validation pending.
 - [ ] Long-press locale accents and symbols; complete locale-specific coverage (German umlauts/ß and common French accents available directly; remaining French accents pending).
 - [x] Themes: Classic, light, dark, AMOLED, Material You (Android 12+; light/dark fallback), custom background/key/toolbar colors. Automatic foreground contrast; physical validation pending.
+- [ ] Fonts: system/Sans/Serif/Monospace, imported TTF/OTF, independent key and preview typography, size/weight, preserve system CJK and emoji fallback.
 - [ ] Geometry: key/keyboard height, spacing, corner radius, label size; compact and one-handed modes.
 - [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.
 - [ ] Configurable toolbar: AI actions, translation, clipboard; reorder and hide optional actions.
@@ -247,6 +248,7 @@ Keep appearance preferences separate from semantic output preferences. Preserve 
 ### P3 — semantic tools
 
 - [ ] Custom style profiles (including Caveman), shorten, expand, translate, rewrite selected text.
+- [ ] Live translation: direct language picker, Simplified/Traditional Chinese (zh-Hans/zh-Hant), quick source/target swap, protected values, local/remote quality and latency validation. No claim of native Chinese pinyin IME.
 - [ ] General semantic-lock equivalence design; fail closed until validated.
 - [ ] Meaning preservation, protected facts, explicit review/commit and safe selection ownership.
 
