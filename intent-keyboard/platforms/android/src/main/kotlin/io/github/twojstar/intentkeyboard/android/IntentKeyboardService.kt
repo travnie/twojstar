@@ -1,6 +1,7 @@
 package io.github.twojstar.intentkeyboard.android
 
 import android.graphics.Color
+import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.text.InputType
@@ -65,6 +66,7 @@ class IntentKeyboardService : InputMethodService() {
     private val themePainter = KeyboardThemePainter()
     private var keyboardRoot: LinearLayout? = null
     private var toolbarView: LinearLayout? = null
+    private var bottomRowView: LinearLayout? = null
     private var activePalette: KeyboardPalette? = null
     private var compact = false
     private var modeButton: Button? = null
@@ -136,7 +138,7 @@ class IntentKeyboardService : InputMethodService() {
         }
         rebuildCharacterRows()
 
-        addView(bottomRow())
+        bottomRowView = bottomRow().also { addView(it) }
 
         statusView = TextView(context).also { view ->
             view.textSize = 12f
@@ -149,6 +151,7 @@ class IntentKeyboardService : InputMethodService() {
 
         refreshViews()
         refreshKeyboardTheme()
+        refreshTypography()
     }
 
     private fun TextView.keepOneLine(cut: TextUtils.TruncateAt) {
@@ -156,9 +159,9 @@ class IntentKeyboardService : InputMethodService() {
         ellipsize = cut
     }
 
-    private fun keyHeight(): Int = if (compact) compactRowHeight(32) else dp(42)
+    private fun keyHeight(): Int = if (compact) compactRowHeight(32) else dp(appearancePreferences.geometry.rowHeight)
 
-    private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(44)
+    private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(appearancePreferences.geometry.rowHeight + 2)
 
     // Labels fit a short row up to a font scale of about 1.3; growing it earlier would push the
     // host field off a landscape screen again. Beyond that the rows follow the text.
@@ -250,8 +253,15 @@ class IntentKeyboardService : InputMethodService() {
         val current = appearancePreferenceStore.current()
         if (current != appearancePreferences) {
             val layoutChanged = current.preset != appearancePreferences.preset || current.numberRow != appearancePreferences.numberRow
+            val geometryChanged = current.geometry != appearancePreferences.geometry
             appearancePreferences = current
-            if (layoutChanged) rebuildCharacterRows()
+            if (geometryChanged) {
+                keyboardRoot?.let {
+                    val status = statusView?.text
+                    setInputView(onCreateInputView())
+                    statusView?.text = status
+                }
+            } else if (layoutChanged) rebuildCharacterRows()
         }
         refreshKeyboardTheme()
     }
@@ -381,6 +391,7 @@ class IntentKeyboardService : InputMethodService() {
             container.addView(keyRow(row), matchWidth())
         }
         themePainter.paint(container, activePalette)
+        applyKeyTypography(container)
 
         pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
         shiftButton?.isEnabled = characterPage == CharacterPage.LETTERS
@@ -417,6 +428,32 @@ class IntentKeyboardService : InputMethodService() {
         }
 
         rebuildCharacterRows()
+    }
+
+    private fun font(value: KeyboardFont): Typeface? = when (value) {
+        KeyboardFont.SYSTEM -> null
+        KeyboardFont.SANS -> Typeface.SANS_SERIF
+        KeyboardFont.SERIF -> Typeface.SERIF
+        KeyboardFont.MONOSPACE -> Typeface.MONOSPACE
+    }
+
+    private fun applyKeyTypography(view: View) {
+        if (view is Button) {
+            font(appearancePreferences.geometry.keyFont)?.let { view.typeface = it }
+            val size = appearancePreferences.geometry.labelSize
+            if (size != 0) view.textSize = if (compact) size.coerceAtMost(16).toFloat() else size.toFloat()
+        }
+        if (view is LinearLayout) {
+            for (index in 0 until view.childCount) applyKeyTypography(view.getChildAt(index))
+        }
+    }
+
+    private fun refreshTypography() {
+        keyboardRoot?.let(::applyKeyTypography)
+        font(appearancePreferences.geometry.previewFont)?.let { typeface ->
+            rawView?.typeface = typeface
+            previewView?.typeface = typeface
+        }
     }
 
     private fun keyButton(label: String, action: () -> Unit) = Button(this).apply {
@@ -893,7 +930,10 @@ class IntentKeyboardService : InputMethodService() {
         0,
         height,
         weight,
-    )
+    ).apply {
+        val gap = if (compact) 0 else dp(appearancePreferences.geometry.gap)
+        setMargins(gap, gap, gap, gap)
+    }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()

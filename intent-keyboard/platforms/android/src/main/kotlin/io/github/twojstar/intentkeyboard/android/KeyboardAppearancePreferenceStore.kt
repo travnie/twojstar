@@ -8,6 +8,7 @@ data class KeyboardAppearancePreferences(
     val numberRow: Boolean = false,
     val theme: KeyboardThemePreset = KeyboardThemePreset.CLASSIC,
     val customPalette: KeyboardPalette = KeyboardPalette.DARK,
+    val geometry: KeyboardGeometry = KeyboardGeometry(),
 )
 
 class KeyboardAppearancePreferenceStore(context: Context) {
@@ -29,7 +30,28 @@ class KeyboardAppearancePreferenceStore(context: Context) {
             preferences.getInt(KEY_CUSTOM_KEY, KeyboardPalette.DARK.key) or 0xFF000000.toInt(),
             preferences.getInt(KEY_CUSTOM_ACTION, KeyboardPalette.DARK.action) or 0xFF000000.toInt(),
         ),
+        geometry = KeyboardGeometry(
+            rowHeight = preferences.getInt(KEY_HEIGHT, 42),
+            gap = preferences.getInt(KEY_GAP, 0),
+            keyFont = readFont(KEY_KEY_FONT),
+            previewFont = readFont(KEY_PREVIEW_FONT),
+            labelSize = preferences.getInt(KEY_LABEL_SIZE, 0),
+        ).normalized(),
     )
+
+    private fun readFont(key: String): KeyboardFont =
+        KeyboardFont.entries.firstOrNull { it.name == preferences.getString(key, null) } ?: KeyboardFont.SYSTEM
+
+    fun setGeometry(value: KeyboardGeometry) {
+        val geometry = value.normalized()
+        preferences.edit()
+            .putInt(KEY_HEIGHT, geometry.rowHeight)
+            .putInt(KEY_GAP, geometry.gap)
+            .putString(KEY_KEY_FONT, geometry.keyFont.name)
+            .putString(KEY_PREVIEW_FONT, geometry.previewFont.name)
+            .putInt(KEY_LABEL_SIZE, geometry.labelSize)
+            .apply()
+    }
 
     fun setPreset(preset: KeyboardLayoutPreset) {
         preferences.edit().putString(KEY_LAYOUT_PRESET, preset.name).apply()
@@ -58,5 +80,10 @@ class KeyboardAppearancePreferenceStore(context: Context) {
         const val KEY_CUSTOM_BACKGROUND = "custom_background"
         const val KEY_CUSTOM_KEY = "custom_key"
         const val KEY_CUSTOM_ACTION = "custom_action"
+        const val KEY_HEIGHT = "row_height"
+        const val KEY_GAP = "key_gap"
+        const val KEY_KEY_FONT = "key_font"
+        const val KEY_PREVIEW_FONT = "preview_font"
+        const val KEY_LABEL_SIZE = "label_size"
     }
 }
