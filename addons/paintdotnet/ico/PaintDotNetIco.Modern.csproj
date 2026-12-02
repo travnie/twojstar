@@ -19,6 +19,7 @@
     <Compile Include="src\IcoDecoder.cs" />
     <Compile Include="src\IcoEncoder.cs" />
     <Compile Include="src\IcoExportOptions.cs" />
+    <Compile Include="src\IcoSaveProperties.cs" />
     <Compile Include="src\PluginSupportInfo.cs" />
     <Compile Include="modern\IcoFileTypeModern.cs" />
     <Compile Include="modern\IcoFileTypeFactoryModern.cs" />
