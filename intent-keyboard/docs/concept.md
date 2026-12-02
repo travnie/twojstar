@@ -215,6 +215,45 @@ The current high-value unresolved gates are evidence-gathering tasks rather than
 
 A future general `SEMANTIC` equivalence validator is a separate design/implementation project. Until then, transformed semantic locks remain fail-closed.
 
+## Roadmap (restart)
+
+Open work. One logical slice per PR. Android-first; preserve shared core and native adapters.
+
+### P0 — typing, ergonomics and customization
+
+- [ ] Selectable layouts: existing Polish QWERTY, English QWERTY, QWERTZ, AZERTY; optional number row; long-press locale accents and symbols.
+- [ ] Themes: light, dark, AMOLED, Material You where supported, custom colors.
+- [ ] Geometry: key/keyboard height, spacing, corner radius, label size; compact and one-handed modes.
+- [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.
+- [ ] Configurable toolbar: AI actions, translation, clipboard; reorder and hide optional actions.
+- [ ] Appearance settings: live preview, reset, later import/export (no secrets or draft history).
+- [ ] Real editor/device validation: [editor matrix](android-editor-matrix.md); include rotation, short windows, accessibility and literal/sensitive fields.
+
+Keep appearance preferences separate from semantic output preferences. Preserve default layout and behavior for existing installations; layout changes must not rewrite owned text or trigger inference. Usable without an AI model or network.
+
+### P1 — local AI
+
+- [ ] Benchmark current pinned CPU baseline on physical devices; latency, RAM, thermal behavior, quality.
+- [ ] Evaluate compatible newer model packs; verify artifact, license and smoke tests.
+- [ ] Evaluate GPU/NPU, streaming previews, context/output limits; preserve cancellation and integrity gates.
+- [ ] Follow [local benchmark](android-local-benchmark.md); no performance claims without measurements.
+
+### P2 — remote providers
+
+- [ ] Provider presets, multiple saved configurations, model discovery/selection, explicit connection test.
+- [ ] Explicit local-first / remote-preferred policy; retain opt-in, disclosure and secure endpoint-bound credentials.
+
+### P3 — semantic tools
+
+- [ ] Custom style profiles (including Caveman), shorten, expand, translate, rewrite selected text.
+- [ ] General semantic-lock equivalence design; fail closed until validated.
+- [ ] Meaning preservation, protected facts, explicit review/commit and safe selection ownership.
+
+### P4 — iOS and desktop
+
+- [ ] Model-backed iOS runtime; preserve extension privacy and resource limits.
+- [ ] Native desktop insertion adapters, Windows first; explicit clipboard fallback.
+
 ## Working-name note
 
 `IntentIME` was considered, but an unrelated current product named **Intentime** already exists. The repository folder therefore uses the neutral working name `intent-keyboard` until branding is decided.
