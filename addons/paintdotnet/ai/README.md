@@ -121,3 +121,7 @@ CI pins and verifies every bundled model before packaging:
 - U2Net-p rembg v0.0.0, SHA-256 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8 (U2-Net weights Apache-2.0, distributed by rembg under MIT).
 
 FBCNN and SCUNet upstream projects are Apache-2.0 licensed. Their license texts, ONNX Runtime and Real-ESRGAN notices, plus the Windows ML runtime license and third-party notices are shipped in `licenses/`. The DeJPEG Android application itself is only a model/behavior reference; its AGPL application code is not copied into this plugin.
+
+DLL file description: default Classic installation path. Store/custom/portable paths differ. Close Paint.NET before updating.
+
+Migration removes only old adapter DLLs. The old runtime/model folder remains; remove it manually after checking for custom files.
