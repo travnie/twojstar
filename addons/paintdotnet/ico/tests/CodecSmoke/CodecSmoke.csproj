@@ -11,5 +11,6 @@
   <ItemGroup>
     <Compile Include="../../src/IcoDecoder.cs" Link="IcoDecoder.cs" />
     <Compile Include="../../src/IcoEncoder.cs" Link="IcoEncoder.cs" />
+    <Compile Include="../../src/IcoExportOptions.cs" Link="IcoExportOptions.cs" />
   </ItemGroup>
 </Project>

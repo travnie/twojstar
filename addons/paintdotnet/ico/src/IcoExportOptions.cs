@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace Travny.PaintDotNetIco;
 
 internal static class IcoExportOptions
@@ -16,4 +19,24 @@ internal static class IcoExportOptions
         ("128 x 128", 128),
         ("256 x 256", 256)
     };
+
+    internal static IReadOnlyList<int> SelectSizes(Func<string, bool> isSelected)
+    {
+        var sizes = new List<int>(Sizes.Length);
+        foreach ((string name, int size) in Sizes)
+        {
+            if (isSelected(name))
+            {
+                sizes.Add(size);
+            }
+        }
+
+        // Save preview also runs while all checkboxes are cleared.
+        if (sizes.Count == 0)
+        {
+            sizes.Add(32);
+        }
+
+        return sizes;
+    }
 }
