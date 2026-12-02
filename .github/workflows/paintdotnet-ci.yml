@@ -253,13 +253,17 @@ jobs:
           $modernBuild = Join-Path $PWD 'bin/Release/net11.0-windows10.0.18362.0'
           $dist = Join-Path $PWD 'dist'
           $package = Join-Path $dist 'package'
-          $common = Join-Path $package 'Common/Travny.PaintDotNet.AI'
+          $common = Join-Path $package 'Common/AIEffects'
           $legacyPackage = Join-Path $package 'Paint.NET-5.1'
           $modernPackage = Join-Path $package 'Paint.NET-5.2+'
           New-Item -ItemType Directory -Force -Path $common, $legacyPackage, $modernPackage | Out-Null
 
-          Copy-Item "$legacyBuild/Travny.PaintDotNet.AI.dll" $legacyPackage
-          Copy-Item "$modernBuild/Travny.PaintDotNet.AI.Modern.dll" $modernPackage
+          foreach ($dll in @("$legacyBuild/AIEffects.Compat.dll", "$modernBuild/AIEffects.dll")) {
+            $description = (Get-Item $dll).VersionInfo.FileDescription
+            if ($description -notmatch 'Install complete package in Effects/AIEffects') { throw "Missing install description: $dll" }
+          }
+          Copy-Item "$legacyBuild/AIEffects.Compat.dll" $legacyPackage
+          Copy-Item "$modernBuild/AIEffects.dll" $modernPackage
           Get-ChildItem $legacyBuild -Filter 'Microsoft.ML.OnnxRuntime*.dll' | Copy-Item -Destination $common
 
           $native = Get-ChildItem $legacyBuild -Recurse -Filter onnxruntime.dll |
@@ -301,8 +305,8 @@ jobs:
           Copy-Item .\Install.bat "$package/Install.bat"
 
           foreach ($required in @(
-            "$legacyPackage/Travny.PaintDotNet.AI.dll",
-            "$modernPackage/Travny.PaintDotNet.AI.Modern.dll",
+            "$legacyPackage/AIEffects.Compat.dll",
+            "$modernPackage/AIEffects.dll",
             "$common/Microsoft.ML.OnnxRuntime.dll",
             "$common/Microsoft.Windows.AI.MachineLearning.dll",
             "$common/onnxruntime.dll",
@@ -424,12 +428,12 @@ jobs:
 
           Run Install.bat and select the installation type and Paint.NET version. It combines the matching
           adapter with the shared ONNX Runtime, models and license files. Classic builds install
-          to C:\Program Files\paint.net\Effects\Travny.PaintDotNet.AI (admin required).
+          to C:\Program Files\paint.net\Effects\AIEffects (admin required).
           Microsoft Store builds fall back to Documents\Paint.NET App Files\Effects.
 
-          Portable users: create Effects\Travny.PaintDotNet.AI, copy everything from
-          Common\Travny.PaintDotNet.AI into it, then add the matching adapter DLL from
-          Paint.NET-5.1 or Paint.NET-5.2+. Restart Paint.NET after installation.
+          Portable users: create Effects\AIEffects, copy everything from
+          Common\AIEffects into it, then add the matching adapter DLL from
+          Paint.NET-5.1 or Paint.NET-5.2+. Remove old Travny-prefixed adapter DLLs before manual installation. Restart Paint.NET.
           '@ | Set-Content "$package/INSTALL.txt"
 
           Compress-Archive -Path "$package/*" -DestinationPath "$dist/paintdotnet-ai.zip" -CompressionLevel Optimal
@@ -526,13 +530,17 @@ jobs:
           $package = Join-Path $dist 'package'
           New-Item "$package/Paint.NET-5.1" -ItemType Directory -Force | Out-Null
           New-Item "$package/Paint.NET-5.2+" -ItemType Directory -Force | Out-Null
-          $legacyDll = 'bin/Release/net9.0-windows/Travny.PaintDotNet.IcoFileType.dll'
-          $modernDll = 'bin/Release/net11.0-windows/Travny.PaintDotNet.IcoFileType.Modern.dll'
+          $legacyDll = 'bin/Release/net9.0-windows/IcoFileType.Modern.Compat.dll'
+          $modernDll = 'bin/Release/net11.0-windows/IcoFileType.Modern.dll'
+          foreach ($dll in @($legacyDll, $modernDll)) {
+            $description = (Get-Item $dll).VersionInfo.FileDescription
+            if ($description -notmatch 'Install in FileTypes') { throw "Missing install description: $dll" }
+          }
           Copy-Item $legacyDll "$package/Paint.NET-5.1/"
           Copy-Item $modernDll "$package/Paint.NET-5.2+/"
           Copy-Item Install.bat "$package/Install.bat"
-          Copy-Item $legacyDll "$dist/Travny.PaintDotNet.IcoFileType.dll"
-          Copy-Item $modernDll "$dist/Travny.PaintDotNet.IcoFileType.Modern.dll"
+          Copy-Item $legacyDll "$dist/IcoFileType.Modern.Compat.dll"
+          Copy-Item $modernDll "$dist/IcoFileType.Modern.dll"
           @'
           Paint.NET ICO FileType
 
@@ -541,12 +549,12 @@ jobs:
           fall back to Documents\Paint.NET App Files\FileTypes.
 
           Portable users: copy the matching DLL from Paint.NET-5.1 or Paint.NET-5.2+
-          to the portable Paint.NET\FileTypes folder. Restart Paint.NET after installation.
+          to the portable Paint.NET\FileTypes folder. Remove old Travny-prefixed adapter DLLs first. Restart Paint.NET.
           '@ | Set-Content "$package/INSTALL.txt"
           Compress-Archive -Path "$package/*" -DestinationPath "$dist/paintdotnet-ico.zip" -CompressionLevel Optimal
           $assets = @(
-            "$dist/Travny.PaintDotNet.IcoFileType.dll",
-            "$dist/Travny.PaintDotNet.IcoFileType.Modern.dll",
+            "$dist/IcoFileType.Modern.Compat.dll",
+            "$dist/IcoFileType.Modern.dll",
             "$dist/paintdotnet-ico.zip"
           )
           $lines = foreach ($asset in $assets) {
@@ -561,8 +569,8 @@ jobs:
         with:
           name: paintdotnet-ico-release
           path: |
-            addons/paintdotnet/ico/dist/Travny.PaintDotNet.IcoFileType.dll
-            addons/paintdotnet/ico/dist/Travny.PaintDotNet.IcoFileType.Modern.dll
+            addons/paintdotnet/ico/dist/IcoFileType.Modern.Compat.dll
+            addons/paintdotnet/ico/dist/IcoFileType.Modern.dll
             addons/paintdotnet/ico/dist/paintdotnet-ico.zip
             addons/paintdotnet/ico/dist/SHA256SUMS
           retention-days: 7

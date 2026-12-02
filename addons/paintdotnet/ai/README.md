@@ -44,7 +44,7 @@ The models are not tiny: FBCNN is about 144 MB and SCUNet about 38 MB. They are 
 
 True new-resolution PNG export, without pretending a Paint.NET effect can resize the document.
 
-- Drag an image onto Upscale-2x.cmd or Upscale-4x.cmd in the installed Travny.PaintDotNet.AI Effects folder. Open the output PNG in Paint.NET.
+- Drag an image onto Upscale-2x.cmd or Upscale-4x.cmd in the installed AIEffects folder. Open the output PNG in Paint.NET.
 - CLI alternative: TravnyAIUpscale.exe input.png 2 [output.png] (or 4).
 - Reuses the bundled Real-ESRGAN x4 model with 34 px receptive-field overlap and 128 px tiles. x2 is an area reduction of the native x4 result.
 - Alpha resampled separately. RGB computed from alpha-weighted source, then unpremultiplied before PNG export.
@@ -74,7 +74,7 @@ The **current** release layout remains the source of truth:
 
 ```text
 Common/
-└── Travny.PaintDotNet.AI/
+└── AIEffects/
     ├── Microsoft.ML.OnnxRuntime.dll
     ├── Microsoft.Windows.AI.MachineLearning.dll
     ├── onnxruntime.dll
@@ -101,11 +101,15 @@ The package ships separate adapters for **Paint.NET 5.1.x** and **Paint.NET 5.2+
 
 Use the release ZIP and run `Install.bat`, then choose the installation type and Paint.NET version. The installer distinguishes a standard Classic install, Microsoft Store, and a custom Classic folder. Classic targets request administrator permission and install the complete plugin folder to:
 
-`C:\Program Files\paint.net\Effects\Travny.PaintDotNet.AI`
+`C:\Program Files\paint.net\Effects\AIEffects`
 
-Microsoft Store builds fall back to `Documents\Paint.NET App Files\Effects\Travny.PaintDotNet.AI`.
+Microsoft Store builds fall back to `Documents\Paint.NET App Files\Effects\AIEffects`.
 
-Portable Paint.NET users can create `Effects\Travny.PaintDotNet.AI`, copy everything from `Common\Travny.PaintDotNet.AI` into it, then add the matching adapter DLL from `Paint.NET-5.1` or `Paint.NET-5.2+`.
+Adapter: `AIEffects.dll` (5.2+) or `AIEffects.Compat.dll` (5.1).
+
+Remove the old Travny.PaintDotNet.AI adapter DLLs before manual installation. Use Install.bat for automatic migration. Keep the full shared runtime and model directory.
+
+Portable Paint.NET users can create `Effects\AIEffects`, copy everything from `Common\AIEffects` into it, then add the matching adapter DLL from `Paint.NET-5.1` or `Paint.NET-5.2+`.
 
 ## Model provenance
 

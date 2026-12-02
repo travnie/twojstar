@@ -7,9 +7,12 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <AssemblyName>Travny.PaintDotNet.IcoFileType.Modern</AssemblyName>
+    <AssemblyName>IcoFileType.Modern</AssemblyName>
+    <AssemblyTitle>Paint.NET 5.2+ multi-size ICO import/export. Install in FileTypes.</AssemblyTitle>
+    <Description>Paint.NET 5.2+ multi-size ICO import/export. Install in FileTypes.</Description>
+    <Company>trvny</Company>
     <RootNamespace>Travny.PaintDotNetIco</RootNamespace>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <NoWarn>MSB3277</NoWarn>
     <PaintDotNetDir Condition="'$(PaintDotNetDir)' == ''">C:\Program Files\Paint.NET</PaintDotNetDir>

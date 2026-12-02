@@ -9,9 +9,12 @@
     <LangVersion>latest</LangVersion>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <AssemblyName>Travny.PaintDotNet.AI</AssemblyName>
+    <AssemblyName>AIEffects.Compat</AssemblyName>
+    <AssemblyTitle>Paint.NET 5.1 AI restoration effects. Install complete package in Effects/AIEffects.</AssemblyTitle>
+    <Description>Paint.NET 5.1 AI restoration effects. Install complete package in Effects/AIEffects.</Description>
+    <Company>trvny</Company>
     <RootNamespace>Travny.PaintDotNet.AI</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <Deterministic>false</Deterministic>
     <NoWarn>MSB3277</NoWarn>
