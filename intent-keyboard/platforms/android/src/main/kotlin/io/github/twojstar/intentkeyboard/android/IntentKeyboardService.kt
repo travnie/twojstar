@@ -58,10 +58,10 @@ class IntentKeyboardService : InputMethodService() {
     private var previewView: TextView? = null
     private var engineView: TextView? = null
     private var statusView: TextView? = null
-    private val layoutPreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
-        KeyboardLayoutPreferenceStore(applicationContext)
+    private val appearancePreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
+        KeyboardAppearancePreferenceStore(applicationContext)
     }
-    private var layoutPreferences = KeyboardLayoutPreferences()
+    private var appearancePreferences = KeyboardAppearancePreferences()
     private val themePainter = KeyboardThemePainter()
     private var keyboardRoot: LinearLayout? = null
     private var toolbarView: LinearLayout? = null
@@ -98,8 +98,8 @@ class IntentKeyboardService : InputMethodService() {
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
         compact = resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
-        layoutPreferences = layoutPreferenceStore.current()
-        activePalette = layoutPreferences.palette(this@IntentKeyboardService)
+        appearancePreferences = appearancePreferenceStore.current()
+        activePalette = appearancePreferences.palette(this@IntentKeyboardService)
         val textPadding = if (compact) 0 else dp(4)
         setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
         // Without its own background the keyboard shows whatever the app draws underneath.
@@ -181,7 +181,7 @@ class IntentKeyboardService : InputMethodService() {
     }
 
     private fun refreshKeyboardTheme() {
-        activePalette = layoutPreferences.palette(this)
+        activePalette = appearancePreferences.palette(this)
         keyboardRoot?.let { root ->
             root.setBackgroundColor(activePalette?.background ?: themeBackgroundColor())
             themePainter.paint(root, activePalette, toolbarView)
@@ -247,10 +247,10 @@ class IntentKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        val current = layoutPreferenceStore.current()
-        if (current != layoutPreferences) {
-            val layoutChanged = current.preset != layoutPreferences.preset || current.numberRow != layoutPreferences.numberRow
-            layoutPreferences = current
+        val current = appearancePreferenceStore.current()
+        if (current != appearancePreferences) {
+            val layoutChanged = current.preset != appearancePreferences.preset || current.numberRow != appearancePreferences.numberRow
+            appearancePreferences = current
             if (layoutChanged) rebuildCharacterRows()
         }
         refreshKeyboardTheme()
@@ -373,10 +373,10 @@ class IntentKeyboardService : InputMethodService() {
         container.removeAllViews()
 
         PrototypeKeyboardLayout.layoutFor(
-            preset = layoutPreferences.preset,
+            preset = appearancePreferences.preset,
             page = characterPage,
             uppercase = uppercase,
-            numberRow = layoutPreferences.numberRow && !compact,
+            numberRow = appearancePreferences.numberRow && !compact,
         ).rows.forEach { row ->
             container.addView(keyRow(row), matchWidth())
         }

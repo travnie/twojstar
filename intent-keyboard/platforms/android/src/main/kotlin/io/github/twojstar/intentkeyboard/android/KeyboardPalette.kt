@@ -38,6 +38,15 @@ data class KeyboardPalette(
             return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
         }
 
+        // Disabled labels intentionally have lower contrast than active labels.
+        fun disabledForeground(background: Int): Int {
+            val foreground = foreground(background)
+            fun blend(shift: Int): Int =
+                ((((foreground shr shift) and 255) * 0.45) +
+                    (((background shr shift) and 255) * 0.55)).toInt()
+            return 0xFF000000.toInt() or (blend(16) shl 16) or (blend(8) shl 8) or blend(0)
+        }
+
         // Choose the higher WCAG contrast against an opaque background.
         fun foreground(background: Int): Int =
             if (luminance(background) > 0.1791287847) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()

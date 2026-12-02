@@ -17,6 +17,16 @@ class KeyboardPaletteTest {
     }
 
     @Test
+    fun disabledForegroundIsDimmed() {
+        listOf(KeyboardPalette.LIGHT.background, KeyboardPalette.DARK.background).forEach { background ->
+            val active = KeyboardPalette.luminance(KeyboardPalette.foreground(background))
+            val disabled = KeyboardPalette.luminance(KeyboardPalette.disabledForeground(background))
+            val surface = KeyboardPalette.luminance(background)
+            assertTrue(kotlin.math.abs(disabled - surface) < kotlin.math.abs(active - surface))
+        }
+    }
+
+    @Test
     fun foregroundMaintainsTextContrast() {
         val palettes = listOf(KeyboardPalette.LIGHT, KeyboardPalette.DARK, KeyboardPalette.AMOLED)
         val samples = palettes.flatMap { listOf(it.background, it.key, it.action) } +
@@ -24,7 +34,7 @@ class KeyboardPaletteTest {
         samples.forEach { background ->
             val a = KeyboardPalette.luminance(background)
             val b = KeyboardPalette.luminance(KeyboardPalette.foreground(background))
-            assertTrue((maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05) >= 4.5)
+            assertTrue("Contrast for ${KeyboardPalette.formatColor(background)}", (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05) >= 4.5)
         }
         assertEquals(0xFF000000.toInt(), KeyboardPalette.AMOLED.background)
     }

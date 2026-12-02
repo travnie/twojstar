@@ -42,8 +42,8 @@ class SetupActivity : Activity() {
     private val renderPreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
         RenderPreferenceStore(applicationContext)
     }
-    private val layoutPreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
-        KeyboardLayoutPreferenceStore(applicationContext)
+    private val appearancePreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
+        KeyboardAppearancePreferenceStore(applicationContext)
     }
     private val remoteProviderStore by lazy(LazyThreadSafetyMode.NONE) {
         RemoteProviderStore(applicationContext)
@@ -238,9 +238,9 @@ class SetupActivity : Activity() {
                     .setTitle(R.string.keyboard_layout_title)
                     .setSingleChoiceItems(
                         presets.map { getString(layoutLabel(it)) }.toTypedArray(),
-                        layoutPreferenceStore.current().preset.ordinal,
+                        appearancePreferenceStore.current().preset.ordinal,
                     ) { dialog, index ->
-                        layoutPreferenceStore.setPreset(presets[index])
+                        appearancePreferenceStore.setPreset(presets[index])
                         refreshKeyboardLayoutSettings()
                         dialog.dismiss()
                     }
@@ -253,7 +253,7 @@ class SetupActivity : Activity() {
         numberRowButton = Button(context).also { button ->
             button.isAllCaps = false
             button.setOnClickListener {
-                layoutPreferenceStore.setNumberRow(!layoutPreferenceStore.current().numberRow)
+                appearancePreferenceStore.setNumberRow(!appearancePreferenceStore.current().numberRow)
                 refreshKeyboardLayoutSettings()
             }
             addView(button, matchWidth())
@@ -261,7 +261,7 @@ class SetupActivity : Activity() {
     }
 
     private fun refreshKeyboardLayoutSettings() {
-        val preferences = layoutPreferenceStore.current()
+        val preferences = appearancePreferenceStore.current()
         layoutPresetButton?.text = getString(R.string.keyboard_layout_selected, getString(layoutLabel(preferences.preset)))
         numberRowButton?.text = getString(
             if (preferences.numberRow) R.string.keyboard_number_row_on else R.string.keyboard_number_row_off,
@@ -289,9 +289,9 @@ class SetupActivity : Activity() {
                     .setTitle(R.string.keyboard_theme_title)
                     .setSingleChoiceItems(
                         presets.map { getString(themeLabel(it)) }.toTypedArray(),
-                        layoutPreferenceStore.current().theme.ordinal,
+                        appearancePreferenceStore.current().theme.ordinal,
                     ) { dialog, index ->
-                        layoutPreferenceStore.setTheme(presets[index])
+                        appearancePreferenceStore.setTheme(presets[index])
                         refreshKeyboardThemeSettings()
                         dialog.dismiss()
                     }
@@ -313,7 +313,7 @@ class SetupActivity : Activity() {
     }
 
     private fun refreshKeyboardThemeSettings() {
-        val preferences = layoutPreferenceStore.current()
+        val preferences = appearancePreferenceStore.current()
         themeButton?.text = getString(R.string.keyboard_theme_selected, getString(themeLabel(preferences.theme)))
     }
 
@@ -327,7 +327,7 @@ class SetupActivity : Activity() {
     }
 
     private fun editCustomColors() {
-        val palette = layoutPreferenceStore.current().customPalette
+        val palette = appearancePreferenceStore.current().customPalette
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(8), dp(24), dp(8))
@@ -335,6 +335,7 @@ class SetupActivity : Activity() {
         fun field(label: Int, color: Int): EditText {
             content.addView(TextView(this).apply { text = getString(label) })
             return EditText(this).apply {
+                hint = getString(label)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
                 isSingleLine = true
                 setText(KeyboardPalette.formatColor(color))
@@ -360,7 +361,7 @@ class SetupActivity : Activity() {
                 val backgroundColor = colors[0] ?: return@setOnClickListener
                 val keyColor = colors[1] ?: return@setOnClickListener
                 val actionColor = colors[2] ?: return@setOnClickListener
-                layoutPreferenceStore.setCustomPalette(KeyboardPalette(backgroundColor, keyColor, actionColor))
+                appearancePreferenceStore.setCustomPalette(KeyboardPalette(backgroundColor, keyColor, actionColor))
                 refreshKeyboardThemeSettings()
                 dialog.dismiss()
             }

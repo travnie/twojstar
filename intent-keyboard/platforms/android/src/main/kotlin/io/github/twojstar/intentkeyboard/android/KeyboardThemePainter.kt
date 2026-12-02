@@ -10,7 +10,7 @@ import android.widget.Button
 import android.widget.TextView
 import java.util.WeakHashMap
 
-internal fun KeyboardLayoutPreferences.palette(context: Context): KeyboardPalette? = when (theme) {
+internal fun KeyboardAppearancePreferences.palette(context: Context): KeyboardPalette? = when (theme) {
     KeyboardThemePreset.CLASSIC -> null
     KeyboardThemePreset.LIGHT -> KeyboardPalette.LIGHT
     KeyboardThemePreset.DARK -> KeyboardPalette.DARK
@@ -64,7 +64,7 @@ internal class KeyboardThemePainter {
                     view.backgroundTintList = ColorStateList(states, intArrayOf(palette.background, fill))
                     view.setTextColor(
                         ColorStateList(states, intArrayOf(
-                            KeyboardPalette.foreground(palette.background),
+                            KeyboardPalette.disabledForeground(palette.background),
                             KeyboardPalette.foreground(fill),
                         )),
                     )
