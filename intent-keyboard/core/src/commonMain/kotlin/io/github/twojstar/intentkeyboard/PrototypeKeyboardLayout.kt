@@ -5,24 +5,22 @@ enum class CharacterPage {
     NUMBERS,
 }
 
+enum class KeyboardLayoutPreset {
+    POLISH_QWERTY,
+    ENGLISH_QWERTY,
+    QWERTZ,
+    AZERTY,
+}
+
 data class CharacterLayout(
     val rows: List<String>,
 )
 
-/**
- * Small shared layout definition for the prototype adapters.
- *
- * This is intentionally not a full locale-aware keyboard engine yet. It keeps
- * the character coverage required by the semantic-input MVP consistent across
- * Android and future iOS/desktop adapters.
- */
 object PrototypeKeyboardLayout {
-    private val polishLetters = listOf(
-        "qwertyuiop",
-        "asdfghjkl",
-        "zxcvbnm",
-        "ąćęłńóśźż",
-    )
+    private val englishLetters = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    private val polishLetters = englishLetters + "ąćęłńóśźż"
+    private val qwertzLetters = listOf("qwertzuiop", "asdfghjkl", "yxcvbnm")
+    private val azertyLetters = listOf("azertyuiop", "qsdfghjklm", "wxcvbn")
 
     private val numbersAndSymbols = listOf(
         "1234567890",
@@ -30,18 +28,24 @@ object PrototypeKeyboardLayout {
         "€$+%=()",
     )
 
-    fun layout(page: CharacterPage, uppercase: Boolean = false): CharacterLayout {
-        val rows = when (page) {
-            CharacterPage.LETTERS -> polishLetters
-            CharacterPage.NUMBERS -> numbersAndSymbols
-        }
+    fun layout(page: CharacterPage, uppercase: Boolean = false): CharacterLayout =
+        layoutFor(KeyboardLayoutPreset.POLISH_QWERTY, page, uppercase, false)
 
-        return CharacterLayout(
-            rows = if (page == CharacterPage.LETTERS && uppercase) {
-                rows.map(String::uppercase)
-            } else {
-                rows
-            },
-        )
+    fun layoutFor(
+        preset: KeyboardLayoutPreset,
+        page: CharacterPage,
+        uppercase: Boolean,
+        numberRow: Boolean,
+    ): CharacterLayout {
+        if (page == CharacterPage.NUMBERS) return CharacterLayout(numbersAndSymbols)
+
+        val letters = when (preset) {
+            KeyboardLayoutPreset.POLISH_QWERTY -> polishLetters
+            KeyboardLayoutPreset.ENGLISH_QWERTY -> englishLetters
+            KeyboardLayoutPreset.QWERTZ -> qwertzLetters
+            KeyboardLayoutPreset.AZERTY -> azertyLetters
+        }
+        val rows = if (uppercase) letters.map(String::uppercase) else letters
+        return CharacterLayout(if (numberRow) listOf(numbersAndSymbols.first()) + rows else rows)
     }
 }

@@ -58,6 +58,10 @@ class IntentKeyboardService : InputMethodService() {
     private var previewView: TextView? = null
     private var engineView: TextView? = null
     private var statusView: TextView? = null
+    private val layoutPreferenceStore by lazy(LazyThreadSafetyMode.NONE) {
+        KeyboardLayoutPreferenceStore(applicationContext)
+    }
+    private var layoutPreferences = KeyboardLayoutPreferences()
     private var compact = false
     private var modeButton: Button? = null
     private var revertButton: Button? = null
@@ -89,6 +93,7 @@ class IntentKeyboardService : InputMethodService() {
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
         compact = resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
+        layoutPreferences = layoutPreferenceStore.current()
         val textPadding = if (compact) 0 else dp(4)
         setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
         // Without its own background the keyboard shows whatever the app draws underneath.
@@ -223,6 +228,15 @@ class IntentKeyboardService : InputMethodService() {
         }
     }
 
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        val current = layoutPreferenceStore.current()
+        if (current != layoutPreferences) {
+            layoutPreferences = current
+            rebuildCharacterRows()
+        }
+    }
+
     override fun onFinishInput() {
         val finalized = finishOwnedHostComposition()
         clearInternalBuffer()
@@ -339,7 +353,12 @@ class IntentKeyboardService : InputMethodService() {
         val container = keysContainer ?: return
         container.removeAllViews()
 
-        PrototypeKeyboardLayout.layout(characterPage, uppercase).rows.forEach { row ->
+        PrototypeKeyboardLayout.layoutFor(
+            preset = layoutPreferences.preset,
+            page = characterPage,
+            uppercase = uppercase,
+            numberRow = layoutPreferences.numberRow && !compact,
+        ).rows.forEach { row ->
             container.addView(keyRow(row), matchWidth())
         }
 

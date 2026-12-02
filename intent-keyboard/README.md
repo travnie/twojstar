@@ -44,7 +44,9 @@ The shared engine lives in Kotlin Multiplatform `commonMain`; platform input hoo
 - **iOS/iPadOS:** Keyboard Extension with debounced preview and safe commit/Revert; `RequestsOpenAccess=false`, so the current extension has no remote-provider path.
 - **Desktop:** JVM/Swing proof using the same core and an explicit clipboard output boundary; it does not install an input method or global hooks.
 
-See [docs/concept.md](docs/concept.md) for architecture and detailed implementation status.
+See [docs/concept.md](docs/concept.md) for architecture, implementation status and roadmap.
+
+Android setup includes persistent layout presets (Polish/English QWERTY, QWERTZ, AZERTY) and an optional number row. Changes apply when the keyboard next opens; short windows hide the extra row. Polish QWERTY remains the default.
 
 ## Android flow
 
