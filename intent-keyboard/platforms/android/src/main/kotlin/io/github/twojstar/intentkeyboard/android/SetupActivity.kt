@@ -143,6 +143,7 @@ class SetupActivity : Activity() {
 
             addKeyboardLayoutSettings()
             addKeyboardThemeSettings()
+            addKeyboardGeometrySettings()
             addLocalRuntimeDiagnostics()
             addSemanticOutputSettings()
             addRemoteProviderSettings()
@@ -367,6 +368,74 @@ class SetupActivity : Activity() {
             }
         }
         dialog.show()
+    }
+
+    private fun LinearLayout.addKeyboardGeometrySettings() {
+        addView(Button(context).apply {
+            text = getString(R.string.keyboard_geometry_title)
+            isAllCaps = false
+            setOnClickListener { editKeyboardGeometry() }
+        }, matchWidth())
+    }
+
+    private fun editKeyboardGeometry() {
+        val current = appearancePreferenceStore.current().geometry
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        fun choice(label: Int, options: List<String>, index: Int): android.widget.Spinner {
+            val spinner = android.widget.Spinner(this)
+            spinner.id = android.view.View.generateViewId()
+            content.addView(TextView(this).apply {
+                text = getString(label)
+                labelFor = spinner.id
+            }, matchWidth())
+            spinner.adapter = android.widget.ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item, options,
+            )
+            spinner.setSelection(index)
+            content.addView(spinner, matchWidth())
+            return spinner
+        }
+        val heights = (36..58).toList()
+        val gaps = (0..3).toList()
+        val sizes = listOf(0) + (12..22).toList()
+        val fonts = KeyboardFont.entries
+        val fontNames = fonts.map { getString(fontLabel(it)) }
+        val height = choice(R.string.keyboard_geometry_height, heights.map { "$it dp" }, heights.indexOf(current.rowHeight))
+        val gap = choice(R.string.keyboard_geometry_gap, gaps.map { "$it dp" }, gaps.indexOf(current.gap))
+        val size = choice(R.string.keyboard_geometry_size, sizes.map {
+            if (it == 0) getString(R.string.keyboard_font_system) else "$it sp"
+        }, sizes.indexOf(current.labelSize))
+        val keys = choice(R.string.keyboard_geometry_key_font, fontNames, current.keyFont.ordinal)
+        val preview = choice(R.string.keyboard_geometry_preview_font, fontNames, current.previewFont.ordinal)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.keyboard_geometry_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNeutralButton(R.string.keyboard_geometry_reset) { _, _ ->
+                appearancePreferenceStore.setGeometry(KeyboardGeometry())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                appearancePreferenceStore.setGeometry(
+                    KeyboardGeometry(
+                        rowHeight = heights[height.selectedItemPosition],
+                        gap = gaps[gap.selectedItemPosition],
+                        keyFont = fonts[keys.selectedItemPosition],
+                        previewFont = fonts[preview.selectedItemPosition],
+                        labelSize = sizes[size.selectedItemPosition],
+                    ),
+                )
+            }
+            .show()
+    }
+
+    private fun fontLabel(font: KeyboardFont): Int = when (font) {
+        KeyboardFont.SYSTEM -> R.string.keyboard_font_system
+        KeyboardFont.SANS -> R.string.keyboard_font_sans
+        KeyboardFont.SERIF -> R.string.keyboard_font_serif
+        KeyboardFont.MONOSPACE -> R.string.keyboard_font_monospace
     }
 
     private fun LinearLayout.addLocalRuntimeDiagnostics() {

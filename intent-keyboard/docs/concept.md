@@ -224,8 +224,10 @@ Open work. One logical slice per PR. Android-first; preserve shared core and nat
 - [x] Selectable layouts: existing Polish QWERTY, English QWERTY, QWERTZ, AZERTY; optional number row (hidden in short windows). Software implementation; physical validation pending.
 - [ ] Long-press locale accents and symbols; complete locale-specific coverage (German umlauts/ß and common French accents available directly; remaining French accents pending).
 - [x] Themes: Classic, light, dark, AMOLED, Material You (Android 12+; light/dark fallback), custom background/key/toolbar colors. Automatic foreground contrast; physical validation pending.
-- [ ] Fonts: system/Sans/Serif/Monospace, imported TTF/OTF, independent key and preview typography, size/weight, preserve system CJK and emoji fallback.
-- [ ] Geometry: key/keyboard height, spacing, corner radius, label size; compact and one-handed modes.
+- [x] Built-in fonts: system/Sans/Serif/Monospace, independent key and preview family, key label size. Physical glyph fallback validation pending.
+- [ ] Imported TTF/OTF, weight control, preview size; preserve system CJK and emoji fallback.
+- [x] Geometry: bounded portrait key height and spacing; compact window limits retained; reset sizing/fonts.
+- [ ] Corner radius, one-handed mode, live preview and physical validation.
 - [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.
 - [ ] Configurable toolbar: AI actions, translation, clipboard; reorder and hide optional actions.
 - [ ] Appearance settings: live preview, reset, later import/export (no secrets or draft history).
