@@ -11,7 +11,7 @@ if /I "%~1"=="classic-custom" (
 )
 
 if not defined PDN_INSTALL_KIND (
-  echo Travny Paint.NET AI installer
+  echo Paint.NET AI Effects installer
   echo.
   echo [1] Classic Paint.NET ^(Program Files^)
   echo [2] Microsoft Store Paint.NET ^(Documents^)
@@ -51,16 +51,16 @@ echo [1] Paint.NET 5.1.x
 echo [2] Paint.NET 5.2+
 choice /C 12 /N /M "Choose Paint.NET version [1/2]: "
 if errorlevel 2 goto modern
-set "AI_ADAPTER=%~dp0Paint.NET-5.1\Travny.PaintDotNet.AI.dll"
-set "AI_OTHER=Travny.PaintDotNet.AI.Modern.dll"
+set "AI_ADAPTER=%~dp0Paint.NET-5.1\AIEffects.Compat.dll"
+set "AI_OTHER=AIEffects.dll"
 goto install
 
 :modern
-set "AI_ADAPTER=%~dp0Paint.NET-5.2+\Travny.PaintDotNet.AI.Modern.dll"
-set "AI_OTHER=Travny.PaintDotNet.AI.dll"
+set "AI_ADAPTER=%~dp0Paint.NET-5.2+\AIEffects.dll"
+set "AI_OTHER=AIEffects.Compat.dll"
 
 :install
-set "AI_COMMON=%~dp0Common\Travny.PaintDotNet.AI"
+set "AI_COMMON=%~dp0Common\AIEffects"
 if not exist "%AI_ADAPTER%" goto :incomplete
 if not exist "%AI_COMMON%\Microsoft.ML.OnnxRuntime.dll" goto :incomplete
 if not exist "%AI_COMMON%\Microsoft.Windows.AI.MachineLearning.dll" goto :incomplete
@@ -70,7 +70,7 @@ if not exist "%AI_COMMON%\model\realesr-general-x4v3.onnx" goto :incomplete
 if not exist "%AI_COMMON%\model\fbcnn_color_fp16.onnx" goto :incomplete
 if not exist "%AI_COMMON%\model\scunet_color_real_psnr_fp16.onnx" goto :incomplete
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; $common = [IO.Path]::GetFullPath($env:AI_COMMON); $adapter = [IO.Path]::GetFullPath($env:AI_ADAPTER); $kind = $env:PDN_INSTALL_KIND; if ($kind -eq 'store') { $target = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paint.NET App Files\Effects\Travny.PaintDotNet.AI' } else { if ($kind -eq 'classic-custom') { $classic = $env:PDN_CLASSIC_DIR } else { $roots = @([Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles), [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique; $classic = $roots | ForEach-Object { Join-Path $_ 'paint.net' } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'paintdotnet.exe') -PathType Leaf } | Select-Object -First 1; if (-not $classic) { throw 'Classic Paint.NET was not found in Program Files. Rerun and choose the custom-folder option.' } }; if ([string]::IsNullOrWhiteSpace($classic)) { throw 'Classic Paint.NET folder is required.' }; $classic = [IO.Path]::GetFullPath($classic.Trim()); if (-not (Test-Path -LiteralPath (Join-Path $classic 'paintdotnet.exe') -PathType Leaf)) { throw 'The selected folder does not contain paintdotnet.exe.' }; $target = Join-Path $classic 'Effects\Travny.PaintDotNet.AI' }; New-Item -ItemType Directory -Force -Path $target | Out-Null; Get-ChildItem -LiteralPath $common -Force | Copy-Item -Destination $target -Recurse -Force; $installed = Join-Path $target ([IO.Path]::GetFileName($adapter)); Copy-Item -LiteralPath $adapter -Destination $installed -Force; $other = Join-Path $target $env:AI_OTHER; if (Test-Path -LiteralPath $other) { Remove-Item -LiteralPath $other -Force }; if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw 'Adapter installation verification failed.' }; foreach ($model in @('realesr-general-x4v3.onnx','fbcnn_color_fp16.onnx','scunet_color_real_psnr_fp16.onnx')) { if (-not (Test-Path -LiteralPath (Join-Path $target ('model\' + $model)) -PathType Leaf)) { throw ('Model installation verification failed: ' + $model) } }; Get-ChildItem -LiteralPath $target -Recurse -File | Unblock-File -ErrorAction SilentlyContinue; Write-Host ('Installed to ' + $target)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; $common = [IO.Path]::GetFullPath($env:AI_COMMON); $adapter = [IO.Path]::GetFullPath($env:AI_ADAPTER); $kind = $env:PDN_INSTALL_KIND; if ($kind -eq 'store') { $target = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paint.NET App Files\Effects\AIEffects' } else { if ($kind -eq 'classic-custom') { $classic = $env:PDN_CLASSIC_DIR } else { $roots = @([Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles), [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique; $classic = $roots | ForEach-Object { Join-Path $_ 'paint.net' } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'paintdotnet.exe') -PathType Leaf } | Select-Object -First 1; if (-not $classic) { throw 'Classic Paint.NET was not found in Program Files. Rerun and choose the custom-folder option.' } }; if ([string]::IsNullOrWhiteSpace($classic)) { throw 'Classic Paint.NET folder is required.' }; $classic = [IO.Path]::GetFullPath($classic.Trim()); if (-not (Test-Path -LiteralPath (Join-Path $classic 'paintdotnet.exe') -PathType Leaf)) { throw 'The selected folder does not contain paintdotnet.exe.' }; $target = Join-Path $classic 'Effects\AIEffects' }; New-Item -ItemType Directory -Force -Path $target | Out-Null; Get-ChildItem -LiteralPath $common -Force | Copy-Item -Destination $target -Recurse -Force; $installed = Join-Path $target ([IO.Path]::GetFileName($adapter)); Copy-Item -LiteralPath $adapter -Destination $installed -Force; $other = Join-Path $target $env:AI_OTHER; if (Test-Path -LiteralPath $other) { Remove-Item -LiteralPath $other -Force }; if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw 'Adapter installation verification failed.' }; foreach ($model in @('realesr-general-x4v3.onnx','fbcnn_color_fp16.onnx','scunet_color_real_psnr_fp16.onnx')) { if (-not (Test-Path -LiteralPath (Join-Path $target ('model\' + $model)) -PathType Leaf)) { throw ('Model installation verification failed: ' + $model) } }; foreach ($oldName in @('Travny.PaintDotNet.AI.dll','Travny.PaintDotNet.AI.Modern.dll')) { foreach ($oldFolder in @($target,(Join-Path (Split-Path -Parent $target) 'Travny.PaintDotNet.AI'))) { $oldDll = Join-Path $oldFolder $oldName; if (Test-Path -LiteralPath $oldDll -PathType Leaf) { Remove-Item -LiteralPath $oldDll -Force } } }; Get-ChildItem -LiteralPath $target -Recurse -File | Unblock-File -ErrorAction SilentlyContinue; Write-Host ('Installed to ' + $target)"
 if errorlevel 1 (
   echo Installation failed.
   pause
@@ -79,7 +79,7 @@ if errorlevel 1 (
 
 echo.
 echo Restart Paint.NET to load AI Restore, AI DeJPEG, and AI Denoise.
-echo Portable users: combine Common\Travny.PaintDotNet.AI with the matching adapter DLL in Effects\Travny.PaintDotNet.AI.
+echo Portable users: combine Common\AIEffects with the matching adapter DLL in Effects\AIEffects.
 pause
 exit /b 0
 

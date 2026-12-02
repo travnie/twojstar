@@ -16,7 +16,7 @@ internal static class ModelPath
         if (!File.Exists(modelPath))
         {
             throw new FileNotFoundException(
-                $"AI model '{modelFileName}' is missing. Install the complete Travny.PaintDotNet.AI plugin folder.",
+                $"AI model '{modelFileName}' is missing. Install the complete AIEffects plugin folder.",
                 modelPath);
         }
 

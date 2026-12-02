@@ -2,7 +2,7 @@
 
 [![Paint.NET CI](https://github.com/travnie/twojstar/actions/workflows/paintdotnet-ci.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/paintdotnet-ci.yml) [![C Sharp](https://img.shields.io/badge/C_Sharp-512BD4?logo=dotnet&logoColor=white&style=flat-square)](https://dotnet.microsoft.com/en-us/languages/csharp)
 
-Dependency-free C# codec for multi-frame Windows `.ico` files (v0.2.2). [Latest ZIP](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ico.zip) includes adapters and `Install.bat` for Paint.NET 5.1 and 5.2+.
+Dependency-free C# codec for multi-frame Windows `.ico` files (v0.2.3). [Latest ZIP](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ico.zip) includes adapters and `Install.bat` for Paint.NET 5.1 and 5.2+.
 
 ## Source / behavior
 
@@ -37,3 +37,9 @@ Install the `Paint.NET-5.2+` DLL, restart Paint.NET 5.2, then verify:
 6. If the format is missing, inspect **Settings → Plugin Errors** before assuming the decoder is broken.
 
 CI and the rolling release do **not** enforce this in-app check. Use the checklist for manual host verification; do not treat a successful build as proof of Paint.NET UI compatibility.
+
+## Adapter names
+
+- Paint.NET 5.2+: `IcoFileType.Modern.dll`
+- Paint.NET 5.1: `IcoFileType.Modern.Compat.dll`
+- Manual upgrade: remove only `Travny.PaintDotNet.IcoFileType.dll` and `Travny.PaintDotNet.IcoFileType.Modern.dll` from FileTypes. Install.bat migrates automatically.
