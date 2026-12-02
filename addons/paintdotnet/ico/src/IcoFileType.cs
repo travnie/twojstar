@@ -123,19 +123,8 @@ public sealed class IcoFileType : PropertyBasedFileType
         scratchSurface.Clear();
         input.CreateRenderer().Render(scratchSurface);
 
-        var sizes = new List<int>(IcoExportOptions.Sizes.Length);
-        foreach ((string name, int size) in IcoExportOptions.Sizes)
-        {
-            if (Convert.ToBoolean(token.GetProperty(name)!.Value))
-            {
-                sizes.Add(size);
-            }
-        }
-
-        if (sizes.Count == 0)
-        {
-            throw new InvalidOperationException("Select at least one icon size before saving.");
-        }
+        IReadOnlyList<int> sizes = IcoExportOptions.SelectSizes(
+            name => Convert.ToBoolean(token.GetProperty(name)!.Value));
 
         bool preserve = Convert.ToBoolean(token.GetProperty(IcoExportOptions.PreserveAspectRatio)!.Value);
         using Bitmap source = scratchSurface.CreateAliasedBitmap();

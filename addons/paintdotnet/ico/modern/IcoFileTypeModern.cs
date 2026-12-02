@@ -150,19 +150,8 @@ public sealed class IcoFileTypeModern : PropertyBasedFileType, IPluginSupportInf
 
         protected override void OnSave(IPropertyBasedFileTypeSaveContext context)
         {
-            var sizes = new List<int>(IcoExportOptions.Sizes.Length);
-            foreach ((string name, int size) in IcoExportOptions.Sizes)
-            {
-                if (Convert.ToBoolean(context.Options.GetProperty(name)!.Value))
-                {
-                    sizes.Add(size);
-                }
-            }
-
-            if (sizes.Count == 0)
-            {
-                throw new InvalidOperationException("Select at least one icon size before saving.");
-            }
+            IReadOnlyList<int> sizes = IcoExportOptions.SelectSizes(
+                name => Convert.ToBoolean(context.Options.GetProperty(name)!.Value));
 
             bool preserve = Convert.ToBoolean(
                 context.Options.GetProperty(IcoExportOptions.PreserveAspectRatio)!.Value);

@@ -41,6 +41,7 @@ internal static class Program
         }
 
         VerifyMixedPngAndDibFrames();
+        VerifySizeSelection(source);
 
         using var malformed = new MemoryStream(new byte[] { 1, 0, 1, 0, 1, 0 });
         try
@@ -54,6 +55,25 @@ internal static class Program
 
         Console.WriteLine("Paint.NET ICO codec smoke test passed.");
     }
+    private static void VerifySizeSelection(Bitmap source)
+    {
+        Assert(IcoExportOptions.SelectSizes(_ => true).SequenceEqual(
+            IcoExportOptions.Sizes.Select(option => option.Size)), "Default selection changed.");
+        Assert(IcoExportOptions.SelectSizes(name => name == "16 x 16" || name == "256 x 256")
+            .SequenceEqual(new[] { 16, 256 }), "Explicit selection changed.");
+
+        IReadOnlyList<int> fallback = IcoExportOptions.SelectSizes(_ => false);
+        Assert(fallback.SequenceEqual(new[] { 32 }), "Empty selection must fall back to 32 px.");
+        using var encoded = new MemoryStream();
+        IcoEncoder.Write(encoded, source, fallback, preserveAspectRatio: true, _ => { });
+        encoded.Position = 0;
+        using IcoDocument document = IcoDecoder.Read(encoded);
+        Assert(document.Frames.Count == 1, "Fallback must write exactly one frame.");
+        IcoFrame frame = document.Frames[0];
+        using Bitmap decoded = document.Decode(frame);
+        Assert(decoded.Width == 32 && decoded.Height == 32, "Fallback frame must be 32 x 32.");
+    }
+
     private static void VerifyMixedPngAndDibFrames()
     {
         using var bitmap = new Bitmap(32, 32);
