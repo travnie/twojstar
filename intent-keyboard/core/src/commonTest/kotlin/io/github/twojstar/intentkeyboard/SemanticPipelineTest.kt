@@ -198,10 +198,12 @@ class SemanticPipelineTest {
 
     @Test
     fun selectableLayoutsPreserveDefaultAndSymbolPage() {
+        val homeRow = "asdfghjkl"
+        val qwerty = listOf("qwertyuiop", homeRow, "zxcvbnm")
         val expected = mapOf(
-            KeyboardLayoutPreset.POLISH_QWERTY to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm", "ąćęłńóśźż"),
-            KeyboardLayoutPreset.ENGLISH_QWERTY to listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
-            KeyboardLayoutPreset.QWERTZ to listOf("qwertzuiop", "asdfghjkl", "yxcvbnm"),
+            KeyboardLayoutPreset.POLISH_QWERTY to (qwerty + "ąćęłńóśźż"),
+            KeyboardLayoutPreset.ENGLISH_QWERTY to qwerty,
+            KeyboardLayoutPreset.QWERTZ to listOf("qwertzuiop", homeRow, "yxcvbnm"),
             KeyboardLayoutPreset.AZERTY to listOf("azertyuiop", "qsdfghjklm", "wxcvbn"),
         )
         expected.forEach { (preset, rows) ->
