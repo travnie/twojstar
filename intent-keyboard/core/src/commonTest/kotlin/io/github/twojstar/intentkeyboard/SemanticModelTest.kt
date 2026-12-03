@@ -74,6 +74,35 @@ class SemanticModelTest {
     }
 
     @Test
+    fun chineseTranslationPreservesProtectedTime() = runBlocking {
+        val raw = "jutro będę o $LOCKED_TIME"
+        for ((target, translated) in listOf(
+            "Simplified Chinese (zh-Hans)" to "我明天$LOCKED_TIME到。",
+            "Traditional Chinese (zh-Hant)" to "我明天$LOCKED_TIME到。",
+        )) {
+            val client = object : SemanticCompletionClient {
+                override suspend fun complete(prompt: ModelPrompt): CompletionOutcome {
+                    val envelope = Json.parseToJsonElement(prompt.input) as JsonObject
+                    assertEquals("Polish", envelope["sourceLanguage"]?.jsonPrimitive?.content)
+                    assertEquals(target, envelope["targetLanguage"]?.jsonPrimitive?.content)
+                    return CompletionOutcome.Success(translated)
+                }
+            }
+            val result = SemanticPipeline(ModelSemanticRenderer(client)).render(
+                RenderRequest(
+                    rawIntent = raw,
+                    register = Register.NATURAL,
+                    sourceLanguage = "Polish",
+                    targetLanguage = target,
+                    locks = ConservativeLockDetector.detect(raw),
+                ),
+            )
+            assertEquals(translated, result.text)
+            assertTrue(result.canCommit)
+        }
+    }
+
+    @Test
     fun rawModeDoesNotCallProvider() = runBlocking {
         var calls = 0
         val renderer = ModelSemanticRenderer(

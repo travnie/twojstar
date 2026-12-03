@@ -248,7 +248,8 @@ Keep appearance preferences separate from semantic output preferences. Preserve 
 ### P3 — semantic tools
 
 - [ ] Custom style profiles (including Caveman), shorten, expand, translate, rewrite selected text.
-- [ ] Live translation: direct language picker, Simplified/Traditional Chinese (zh-Hans/zh-Hant), quick source/target swap, protected values, local/remote quality and latency validation. No claim of native Chinese pinyin IME.
+- [x] Android direct source/target picker, Simplified/Traditional Chinese (zh-Hans/zh-Hant), swap explicit languages; existing protected-value pipeline. Mock provider coverage only.
+- [ ] Live translation quality/latency on local and remote models; keyboard-side quick language controls. No native Chinese pinyin IME.
 - [ ] General semantic-lock equivalence design; fail closed until validated.
 - [ ] Meaning preservation, protected facts, explicit review/commit and safe selection ownership.
 

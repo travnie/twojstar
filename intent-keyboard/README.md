@@ -50,6 +50,8 @@ Android setup includes persistent layout presets (Polish/English QWERTY, QWERTZ,
 
 Keyboard themes: Classic (platform default), Light, Dark, AMOLED, Material You (Android 12+, light/dark fallback), and custom background/key/toolbar colors. Text contrast is selected automatically; preferences are independent of AI rendering.
 
+Android source/target language picker: Auto/Same, Polish, English, Simplified Chinese and Traditional Chinese. Swap explicit language pairs. Live semantic previews use the existing local-first renderer; mechanical fallback does not translate. Model quality and latency require real-device validation.
+
 ## Android flow
 
 1. Install the debug APK produced by **Intent keyboard CI**.

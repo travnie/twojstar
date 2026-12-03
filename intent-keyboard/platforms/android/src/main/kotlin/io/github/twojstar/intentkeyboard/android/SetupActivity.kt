@@ -69,6 +69,7 @@ class SetupActivity : Activity() {
     private var recipientProfileButton: Button? = null
     private var sourceLanguageButton: Button? = null
     private var targetLanguageButton: Button? = null
+    private var swapLanguagesButton: Button? = null
     private var remoteEnabledCheckBox: CheckBox? = null
     private var remoteBaseUrlInput: EditText? = null
     private var remoteModelInput: EditText? = null
@@ -431,13 +432,23 @@ class SetupActivity : Activity() {
 
         sourceLanguageButton = Button(context).also { button ->
             button.isAllCaps = false
-            button.setOnClickListener { cycleSourceLanguage() }
+            button.setOnClickListener { chooseLanguage(source = true) }
             addView(button, matchWidth())
         }
 
         targetLanguageButton = Button(context).also { button ->
             button.isAllCaps = false
-            button.setOnClickListener { cycleTargetLanguage() }
+            button.setOnClickListener { chooseLanguage(source = false) }
+            addView(button, matchWidth())
+        }
+
+        swapLanguagesButton = Button(context).also { button ->
+            button.text = getString(R.string.language_swap)
+            button.isAllCaps = false
+            button.setOnClickListener {
+                renderPreferenceStore.swapLanguages()
+                refreshRenderSettings()
+            }
             addView(button, matchWidth())
         }
     }
@@ -761,22 +772,25 @@ class SetupActivity : Activity() {
         refreshRenderSettings()
     }
 
-    private fun cycleSourceLanguage() {
-        val current = renderPreferenceStore.current().sourceLanguage
-        renderPreferenceStore.setSourceLanguage(nextLanguage(current))
-        refreshRenderSettings()
-    }
-
-    private fun cycleTargetLanguage() {
-        val current = renderPreferenceStore.current().targetLanguage
-        renderPreferenceStore.setTargetLanguage(nextLanguage(current))
-        refreshRenderSettings()
-    }
-
-    private fun nextLanguage(current: String?): String? = when (current) {
-        null -> LANGUAGE_POLISH
-        LANGUAGE_POLISH -> LANGUAGE_ENGLISH
-        else -> null
+    private fun chooseLanguage(source: Boolean) {
+        val preferences = renderPreferenceStore.current()
+        val current = if (source) preferences.sourceLanguage else preferences.targetLanguage
+        val languages = listOf(null, LANGUAGE_POLISH, LANGUAGE_ENGLISH, LANGUAGE_CHINESE_SIMPLIFIED, LANGUAGE_CHINESE_TRADITIONAL)
+            .let { choices -> if (current in choices) choices else choices + current }
+        val emptyLabel = if (source) R.string.language_auto else R.string.language_same
+        AlertDialog.Builder(this)
+            .setTitle(if (source) R.string.language_choose_source else R.string.language_choose_target)
+            .setSingleChoiceItems(
+                languages.map { languageLabel(it, emptyLabel) }.toTypedArray(),
+                languages.indexOf(current),
+            ) { dialog, index ->
+                if (source) renderPreferenceStore.setSourceLanguage(languages[index])
+                else renderPreferenceStore.setTargetLanguage(languages[index])
+                refreshRenderSettings()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun refreshRenderSettings() {
@@ -795,6 +809,7 @@ class SetupActivity : Activity() {
             R.string.semantic_target_language,
             languageLabel(preferences.targetLanguage, R.string.language_same),
         )
+        swapLanguagesButton?.isEnabled = preferences.canSwapLanguages
     }
 
     private fun saveRemoteProviderSettings() {
@@ -875,6 +890,8 @@ class SetupActivity : Activity() {
         null -> getString(emptyLabel)
         LANGUAGE_POLISH -> getString(R.string.language_polish)
         LANGUAGE_ENGLISH -> getString(R.string.language_english)
+        LANGUAGE_CHINESE_SIMPLIFIED -> getString(R.string.language_chinese_simplified)
+        LANGUAGE_CHINESE_TRADITIONAL -> getString(R.string.language_chinese_traditional)
         else -> language
     }
 
@@ -894,5 +911,7 @@ class SetupActivity : Activity() {
         const val TAG = "IntentKeyboardSetup"
         const val LANGUAGE_POLISH = "Polish"
         const val LANGUAGE_ENGLISH = "English"
+        const val LANGUAGE_CHINESE_SIMPLIFIED = "Simplified Chinese (zh-Hans)"
+        const val LANGUAGE_CHINESE_TRADITIONAL = "Traditional Chinese (zh-Hant)"
     }
 }
