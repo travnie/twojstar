@@ -10,8 +10,14 @@ data class KeyboardGeometry(
     val labelSize: Int = 0,
 ) {
     fun normalized() = copy(
-        rowHeight = rowHeight.coerceIn(36, 58),
-        gap = gap.coerceIn(0, 3),
-        labelSize = if (labelSize == 0) 0 else labelSize.coerceIn(12, 22),
+        rowHeight = rowHeight.coerceIn(HEIGHT_RANGE),
+        gap = gap.coerceIn(GAP_RANGE),
+        labelSize = if (labelSize == 0) 0 else labelSize.coerceIn(LABEL_RANGE),
     )
+
+    companion object {
+        val HEIGHT_RANGE = 36..58
+        val GAP_RANGE = 0..3
+        val LABEL_RANGE = 12..22
+    }
 }

@@ -91,9 +91,9 @@
     <string name="keyboard_theme_invalid">Enter six hexadecimal digits, optionally prefixed with #.</string>
     <string name="keyboard_theme_summary">Changes apply when the keyboard next opens. Material You uses Android 12+ wallpaper colors, or light/dark fallback on older devices. Classic restores platform styling.</string>
     <string name="keyboard_geometry_title">Keyboard sizing and fonts</string>
-    <string name="keyboard_geometry_height">Key height (portrait)</string>
-    <string name="keyboard_geometry_gap">Key spacing (portrait)</string>
-    <string name="keyboard_geometry_size">Key label size</string>
+    <string name="keyboard_geometry_height">Key height (non-compact)</string>
+    <string name="keyboard_geometry_gap">Key spacing (non-compact)</string>
+    <string name="keyboard_geometry_size">Key label size (max 16 sp in compact mode)</string>
     <string name="keyboard_geometry_key_font">Key font</string>
     <string name="keyboard_geometry_preview_font">Preview font</string>
     <string name="keyboard_geometry_reset">Reset sizing and fonts</string>

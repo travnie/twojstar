@@ -17,6 +17,8 @@ class KeyboardAppearancePreferenceStore(context: Context) {
         Context.MODE_PRIVATE,
     )
 
+    private val defaultGeometry = KeyboardGeometry()
+
     fun current(): KeyboardAppearancePreferences = KeyboardAppearancePreferences(
         preset = preferences.getString(KEY_LAYOUT_PRESET, null)
             ?.let { stored -> KeyboardLayoutPreset.entries.firstOrNull { it.name == stored } }
@@ -31,11 +33,11 @@ class KeyboardAppearancePreferenceStore(context: Context) {
             preferences.getInt(KEY_CUSTOM_ACTION, KeyboardPalette.DARK.action) or 0xFF000000.toInt(),
         ),
         geometry = KeyboardGeometry(
-            rowHeight = preferences.getInt(KEY_HEIGHT, 42),
-            gap = preferences.getInt(KEY_GAP, 0),
+            rowHeight = preferences.getInt(KEY_HEIGHT, defaultGeometry.rowHeight),
+            gap = preferences.getInt(KEY_GAP, defaultGeometry.gap),
             keyFont = readFont(KEY_KEY_FONT),
             previewFont = readFont(KEY_PREVIEW_FONT),
-            labelSize = preferences.getInt(KEY_LABEL_SIZE, 0),
+            labelSize = preferences.getInt(KEY_LABEL_SIZE, defaultGeometry.labelSize),
         ).normalized(),
     )
 
