@@ -11,7 +11,10 @@ data class RenderPreferences(
     val sourceLanguage: String? = null,
     val targetLanguage: String? = null,
     val recipientProfile: RecipientProfile = RecipientProfile.NONE,
-)
+) {
+    val canSwapLanguages: Boolean
+        get() = sourceLanguage != null && targetLanguage != null && sourceLanguage != targetLanguage
+}
 
 class RenderPreferenceStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -40,6 +43,15 @@ class RenderPreferenceStore(context: Context) {
 
     fun setTargetLanguage(language: String?) {
         setLanguage(KEY_TARGET_LANGUAGE, language)
+    }
+
+    fun swapLanguages() {
+        val current = current()
+        if (!current.canSwapLanguages) return
+        preferences.edit()
+            .putString(KEY_SOURCE_LANGUAGE, current.targetLanguage)
+            .putString(KEY_TARGET_LANGUAGE, current.sourceLanguage)
+            .apply()
     }
 
     fun setRecipientProfile(profile: RecipientProfile) {

@@ -49,6 +49,11 @@
     <string name="language_same">Same as source</string>
     <string name="language_polish">Polish</string>
     <string name="language_english">English</string>
+    <string name="language_chinese_simplified">Chinese (Simplified) · 简体中文</string>
+    <string name="language_chinese_traditional">Chinese (Traditional) · 繁體中文</string>
+    <string name="language_choose_source">Source language</string>
+    <string name="language_choose_target">Target language</string>
+    <string name="language_swap">Swap source and target</string>
     <string name="remote_provider_title">Remote provider (optional)</string>
     <string name="remote_provider_summary">Local processing stays first. When explicitly enabled, the remote provider is used only if no local model is ready or local rendering fails. In that case draft text leaves this device.</string>
     <string name="remote_provider_enable">Enable remote fallback</string>

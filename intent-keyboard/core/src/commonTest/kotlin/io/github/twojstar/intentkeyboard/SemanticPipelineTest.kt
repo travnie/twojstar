@@ -117,6 +117,33 @@ class SemanticPipelineTest {
     }
 
     @Test
+    fun chineseClockTimeBoundariesStayExact() = runTest {
+        val time = "18:30"
+        val raw = "我明天${time}到。"
+        val locks = ConservativeLockDetector.detect(raw)
+        assertEquals(listOf(SemanticLock(time)), locks)
+        listOf("ó", "x", "_").forEach { prefix ->
+            assertTrue(ConservativeLockDetector.detect("$prefix$time").isEmpty())
+        }
+        for ((text, expected) in listOf(
+            raw to true,
+            "明天${time}見。" to true,
+            "明天118:30到。" to false,
+            "明天18:300到。" to false,
+            "x${time}y" to false,
+            "ó${time}y" to false,
+            "_${time}_" to false,
+            "明天19:30到。" to false,
+        )) {
+            val pipeline = SemanticPipeline(object : SemanticRenderer {
+                override suspend fun render(request: RenderRequest) =
+                    RendererOutcome.Success(RenderResult(text))
+            })
+            assertEquals(expected, pipeline.render(RenderRequest(rawIntent = raw, locks = locks)).canCommit, text)
+        }
+    }
+
+    @Test
     fun repeatedLocksPreserveMultiplicity() = runTest {
         val pipeline = SemanticPipeline(
             renderer = object : SemanticRenderer {

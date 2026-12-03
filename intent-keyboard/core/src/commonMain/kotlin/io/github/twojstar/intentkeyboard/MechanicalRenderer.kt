@@ -58,7 +58,12 @@ object ConservativeLockDetector {
     private const val NUMBER_PATTERN = "(?:\\d{1,3}(?:[ \u00A0\u202F]\\d{3})+|\\d+)(?:[.,]\\d+)?"
 
     // 18:30 and the Polish 18.30 form.
-    private val timePattern = Regex("""\b(?:[01]?\d|2[0-3])[:.][0-5]\d\b""")
+    private val timePattern = Regex("""(?:[01]?\d|2[0-3])[:.][0-5]\d""")
+
+    internal fun isTime(value: String): Boolean = timePattern.matches(value)
+
+    internal fun isTimeBoundary(char: Char): Boolean =
+        (!char.isLetterOrDigit() && char != '_') || char.isHanCharacter()
     private val emailPattern = Regex(
         """(?<![\w.+-])[\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?<!\.)""",
     )
@@ -92,7 +97,12 @@ object ConservativeLockDetector {
     private val urlWrapperTrailingPunctuation = setOf('.', ',', ';', ':', '!', '?')
 
     fun detect(text: String): List<SemanticLock> = buildList {
-        sequenceOf(timePattern, suffixMoneyPattern, prefixMoneyPattern, emailPattern)
+        fun timeBoundary(index: Int): Boolean =
+            index !in text.indices || isTimeBoundary(text[index])
+        timePattern.findAll(text)
+            .filter { timeBoundary(it.range.first - 1) && timeBoundary(it.range.last + 1) }
+            .forEach { add(SemanticLock(it.value)) }
+        sequenceOf(suffixMoneyPattern, prefixMoneyPattern, emailPattern)
             .flatMap { pattern -> pattern.findAll(text).map { SemanticLock(it.value) } }
             .forEach { lock -> add(lock) }
 
@@ -139,3 +149,7 @@ object ConservativeLockDetector {
         return withoutOutsidePunctuation.dropLast(expectedClosers.length)
     }
 }
+
+// BMP Han ideographs are word boundaries for clock times in unspaced Chinese prose.
+internal fun Char.isHanCharacter(): Boolean =
+    this in '\u3400'..'\u4DBF' || this in '\u4E00'..'\u9FFF' || this in '\uF900'..'\uFAFF'
