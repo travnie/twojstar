@@ -29,16 +29,23 @@ class KeyboardGeometryTest {
     @Test
     fun largeRowsTriggerCompactBeforeCrowdingEditor() {
         val geometry = KeyboardGeometry(rowHeight = 58, gap = 3)
-        assertTrue(geometry.requiresCompact(480, 1f, 5))
-        assertFalse(geometry.requiresCompact(800, 1f, 5))
-        assertFalse(KeyboardGeometry().requiresCompact(480, 1f, 5))
-        assertTrue(KeyboardGeometry().requiresCompact(479, 1f, 4))
+        assertTrue(geometry.requiresCompact(480, 1f, 5, 14f))
+        assertFalse(geometry.requiresCompact(800, 1f, 5, 14f))
+        assertFalse(KeyboardGeometry().requiresCompact(480, 1f, 5, 14f))
+        assertTrue(KeyboardGeometry().requiresCompact(479, 1f, 4, 14f))
     }
 
     @Test
     fun scaledLabelsGrowRowsAndCanTriggerCompact() {
         val geometry = KeyboardGeometry(rowHeight = 36, labelSize = 22)
-        assertTrue(geometry.effectiveRowHeight(2f) > geometry.effectiveRowHeight(1f))
-        assertTrue(geometry.requiresCompact(600, 2f, 5))
+        assertTrue(geometry.effectiveRowHeight(44f) > geometry.effectiveRowHeight(22f))
+        assertTrue(geometry.requiresCompact(600, 2f, 5, 44f))
+    }
+
+    @Test
+    fun systemDefaultLabelsAlsoGrowRows() {
+        val geometry = KeyboardGeometry()
+        assertTrue(geometry.effectiveRowHeight(36f) > geometry.effectiveRowHeight(14f))
+        assertTrue(geometry.requiresCompact(600, 2f, 5, 36f))
     }
 }

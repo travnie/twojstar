@@ -69,6 +69,7 @@ class IntentKeyboardService : InputMethodService() {
     private var toolbarView: LinearLayout? = null
     private var activePalette: KeyboardPalette? = null
     private var compact = false
+    private var labelHeightDp = 0f
     private var modeButton: Button? = null
     private var revertButton: Button? = null
     private var pageButton: Button? = null
@@ -107,8 +108,13 @@ class IntentKeyboardService : InputMethodService() {
             uppercase = false,
             numberRow = appearancePreferences.numberRow,
         ).rows.size
+        val metrics = resources.displayMetrics
+        val labelSize = appearancePreferences.geometry.labelSize
+        val labelPixels = if (labelSize == 0) Button(context).textSize else
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, labelSize.toFloat(), metrics)
+        labelHeightDp = labelPixels / metrics.density
         compact = appearancePreferences.geometry.requiresCompact(
-            config.screenHeightDp, config.fontScale, characterRows,
+            config.screenHeightDp, config.fontScale, characterRows, labelHeightDp,
         )
         activePalette = appearancePreferences.palette(this@IntentKeyboardService)
         val textPadding = if (compact) 0 else dp(4)
@@ -172,7 +178,7 @@ class IntentKeyboardService : InputMethodService() {
     private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(effectiveRowHeight() + 2)
 
     private fun effectiveRowHeight(): Int =
-        appearancePreferences.geometry.effectiveRowHeight(resources.configuration.fontScale)
+        appearancePreferences.geometry.effectiveRowHeight(labelHeightDp)
 
     // Labels fit a short row up to a font scale of about 1.3; growing it earlier would push the
     // host field off a landscape screen again. Beyond that the rows follow the text.
@@ -452,8 +458,15 @@ class IntentKeyboardService : InputMethodService() {
             font(appearancePreferences.geometry.keyFont)?.let { view.typeface = it }
             val size = appearancePreferences.geometry.labelSize
             if (size != 0) {
-                val maxSize = if (compact) size.coerceAtMost(16) else size
-                view.setAutoSizeTextTypeUniformWithConfiguration(10, maxSize, 1, TypedValue.COMPLEX_UNIT_SP)
+                val maxSize = if (compact) size.coerceAtMost(COMPACT_LABEL_MAX_SP) else size
+                view.setAutoSizeTextTypeUniformWithConfiguration(MIN_AUTO_SIZE_SP, maxSize, 1, TypedValue.COMPLEX_UNIT_SP)
+            } else if (compact) {
+                // Keep system text size as the upper bound; fit short keys when necessary.
+                val minPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, MIN_AUTO_SIZE_SP.toFloat(), resources.displayMetrics).toInt()
+                val maxPx = view.textSize.toInt()
+                if (maxPx > minPx && minPx > 0) {
+                    view.setAutoSizeTextTypeUniformWithConfiguration(minPx, maxPx, 1, TypedValue.COMPLEX_UNIT_PX)
+                }
             }
         }
         if (view is LinearLayout) {
@@ -956,6 +969,8 @@ class IntentKeyboardService : InputMethodService() {
     private companion object {
         const val AUTO_RENDER_DEBOUNCE_MS = 450L
         const val ROW_FITS_FONT_SCALE = 1.3f
+        const val COMPACT_LABEL_MAX_SP = 16
+        const val MIN_AUTO_SIZE_SP = 10
         const val STATUS_PREVIEW_PENDING = "Preview updates after a short pause…"
         const val STATUS_RENDERING = "Rendering…"
         const val STATUS_COMMIT_FAILED = "Commit failed. Draft preserved."

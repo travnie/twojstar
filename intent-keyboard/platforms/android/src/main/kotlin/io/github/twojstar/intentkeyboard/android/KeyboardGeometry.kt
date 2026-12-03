@@ -1,5 +1,7 @@
 package io.github.twojstar.intentkeyboard.android
 
+import kotlin.math.ceil
+
 enum class KeyboardFont { SYSTEM, SANS, SERIF, MONOSPACE }
 
 data class KeyboardGeometry(
@@ -15,20 +17,26 @@ data class KeyboardGeometry(
         labelSize = if (labelSize == 0) 0 else labelSize.coerceIn(LABEL_RANGE),
     )
 
-    fun effectiveRowHeight(fontScale: Float): Int =
-        maxOf(rowHeight, if (labelSize == 0) 0 else kotlin.math.ceil(labelSize * fontScale * 1.35 + 8).toInt())
+    fun effectiveRowHeight(labelHeightDp: Float): Int =
+        maxOf(rowHeight, ceil(labelHeightDp * LABEL_LINE_RATIO + LABEL_PADDING_DP).toInt())
 
-    // Reserve room for text panels, system bars and the editor. Count the largest letter page.
-    fun requiresCompact(screenHeightDp: Int, fontScale: Float, characterRows: Int): Boolean {
-        val reserved = kotlin.math.ceil(180 * fontScale.coerceAtLeast(1f)).toInt()
-        val keyboardRows = characterRows + 2
-        val requiredHeight = keyboardRows * (effectiveRowHeight(fontScale) + gap) + 4 + reserved
-        return screenHeightDp < maxOf(480, requiredHeight)
+    // Window-height estimate, not a measured IME allocation.
+    fun requiresCompact(screenHeightDp: Int, fontScale: Float, characterRows: Int, labelHeightDp: Float): Boolean {
+        val reserved = ceil(PANEL_AND_EDITOR_RESERVE_DP * fontScale.coerceAtLeast(1f)).toInt()
+        val keyboardRows = characterRows + ACTION_ROWS
+        val requiredHeight = keyboardRows * (effectiveRowHeight(labelHeightDp) + gap) + ACTION_ROW_EXTRA_DP + reserved
+        return screenHeightDp < maxOf(MIN_WINDOW_HEIGHT_DP, requiredHeight)
     }
 
     companion object {
         val HEIGHT_RANGE = 36..58
         val GAP_RANGE = 0..3
         val LABEL_RANGE = 12..22
+        private const val LABEL_LINE_RATIO = 1.35f // Font line-height allowance.
+        private const val LABEL_PADDING_DP = 8
+        private const val PANEL_AND_EDITOR_RESERVE_DP = 180 // Raw, preview, engine, status, insets and editor headroom.
+        private const val ACTION_ROWS = 2 // Toolbar and bottom row.
+        private const val ACTION_ROW_EXTRA_DP = 4 // Two action rows, each 2dp taller.
+        private const val MIN_WINDOW_HEIGHT_DP = 480 // Previous compact floor.
     }
 }

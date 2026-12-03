@@ -394,7 +394,7 @@ class SetupActivity : Activity() {
             spinner.adapter = android.widget.ArrayAdapter(
                 this, android.R.layout.simple_spinner_dropdown_item, options,
             )
-            spinner.setSelection(index)
+            spinner.setSelection(index.coerceAtLeast(0))
             content.addView(spinner, matchWidth())
             return spinner
         }
