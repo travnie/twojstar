@@ -52,12 +52,19 @@ class KeyboardGeometryTest {
     @Test
     fun typographyDefaultsAndBounds() {
         val defaults = KeyboardGeometry()
+        assertEquals(KeyboardFont.SYSTEM, defaults.keyFont)
+        assertEquals(KeyboardFont.SYSTEM, defaults.previewFont)
         assertEquals(KeyboardFontWeight.DEFAULT, defaults.keyWeight)
         assertEquals(KeyboardFontWeight.DEFAULT, defaults.previewWeight)
         assertEquals(0, defaults.previewSize)
         assertEquals(12, defaults.copy(previewSize = 1).normalized().previewSize)
         assertEquals(24, defaults.copy(previewSize = 99).normalized().previewSize)
-        val customized = defaults.copy(keyFont = KeyboardFont.IMPORTED, keyWeight = KeyboardFontWeight.BOLD, previewWeight = KeyboardFontWeight.REGULAR)
+        val customized = defaults.copy(
+            keyFont = KeyboardFont.IMPORTED,
+            previewFont = KeyboardFont.SERIF,
+            keyWeight = KeyboardFontWeight.BOLD,
+            previewWeight = KeyboardFontWeight.REGULAR,
+        )
         assertEquals(customized, customized.normalized())
     }
 }

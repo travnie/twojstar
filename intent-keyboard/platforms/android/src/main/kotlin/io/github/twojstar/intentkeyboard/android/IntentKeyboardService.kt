@@ -496,8 +496,8 @@ class IntentKeyboardService : InputMethodService() {
         val selected = font(family)
         when (weight) {
             KeyboardFontWeight.DEFAULT -> selected?.let { view.typeface = it }
-            KeyboardFontWeight.REGULAR -> view.setTypeface(selected ?: view.typeface, Typeface.NORMAL)
-            KeyboardFontWeight.BOLD -> view.setTypeface(selected ?: view.typeface, Typeface.BOLD)
+            KeyboardFontWeight.REGULAR -> view.setTypeface(selected ?: Typeface.DEFAULT, Typeface.NORMAL)
+            KeyboardFontWeight.BOLD -> view.setTypeface(selected ?: Typeface.DEFAULT, Typeface.BOLD)
         }
     }
 
