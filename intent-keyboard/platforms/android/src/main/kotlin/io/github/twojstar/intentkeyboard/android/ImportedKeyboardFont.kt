@@ -6,12 +6,12 @@ import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.net.Uri
 import android.os.Build
-import android.system.Os
 import android.util.Log
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -22,20 +22,19 @@ internal class ImportedKeyboardFont(context: Context) {
 
     fun exists(): Boolean = file.isFile
 
-    // Atomic replacement changes the inode even if size and timestamp match.
-    fun revision(): Long? = try {
-        Os.stat(file.absolutePath).st_ino
-    } catch (_: android.system.ErrnoException) {
-        null
-    }
+    // Setup and IME share one process; the cache also resets on process restart.
+    fun revision(): Long? = if (exists()) generation.get() else null
 
     fun load(): Typeface? = try {
         if (exists()) build(file) else null
-    } catch (_: IOException) {
-        Log.w(TAG, "Imported font could not be read")
+    } catch (error: IOException) {
+        Log.w(TAG, "Imported font read failed: ${error.javaClass.simpleName}")
         null
-    } catch (_: RuntimeException) {
-        Log.w(TAG, "Imported font could not be loaded")
+    } catch (error: IllegalArgumentException) {
+        Log.w(TAG, "Imported font invalid: ${error.javaClass.simpleName}")
+        null
+    } catch (error: SecurityException) {
+        Log.w(TAG, "Imported font inaccessible: ${error.javaClass.simpleName}")
         null
     }
 
@@ -72,6 +71,8 @@ internal class ImportedKeyboardFont(context: Context) {
             ensureActive()
             // Same-directory rename replaces only after successful validation.
             Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            generation.incrementAndGet()
+            Unit
         } finally {
             temporary.delete()
         }
@@ -89,6 +90,7 @@ internal class ImportedKeyboardFont(context: Context) {
         }
 
     private companion object {
+        val generation = AtomicLong()
         const val MAX_BYTES = 32L * 1024 * 1024
         const val TAG = "ImportedKeyboardFont"
     }

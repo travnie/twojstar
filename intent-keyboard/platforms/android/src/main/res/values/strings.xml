@@ -112,6 +112,7 @@
     <string name="keyboard_font_imported">Font imported. Select Imported font in sizing and fonts.</string>
     <string name="keyboard_font_failed">Font import failed. Select a valid single TTF or OTF file up to 32 MiB.</string>
     <string name="keyboard_font_imported_choice">Imported font</string>
+    <string name="keyboard_font_missing">Imported font (missing)</string>
     <string name="keyboard_setup_title">Keyboard setup</string>
     <string name="open_keyboard_settings">Open keyboard settings</string>
     <string name="choose_keyboard">Choose keyboard</string>

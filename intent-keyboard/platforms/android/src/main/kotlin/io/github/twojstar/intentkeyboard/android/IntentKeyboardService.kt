@@ -108,6 +108,9 @@ class IntentKeyboardService : InputMethodService() {
         if (revision != importedFontRevision) {
             importedTypeface = if (revision != null) importedFont.load() else null
             importedFontRevision = revision
+            if (usesImportedFont(appearancePreferences) && importedTypeface == null) {
+                android.util.Log.w("IntentKeyboard", "Imported font unavailable; using system font")
+            }
         }
         val config = resources.configuration
         val characterRows = PrototypeKeyboardLayout.layoutFor(

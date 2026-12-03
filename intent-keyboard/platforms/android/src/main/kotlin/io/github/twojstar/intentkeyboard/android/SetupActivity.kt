@@ -26,6 +26,7 @@ import android.widget.TextView
 import io.github.twojstar.intentkeyboard.KeyboardLayoutPreset
 import io.github.twojstar.intentkeyboard.RecipientProfile
 import io.github.twojstar.intentkeyboard.Tone
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -415,15 +416,22 @@ class SetupActivity : Activity() {
             try {
                 importedFont.import(uri)
                 android.widget.Toast.makeText(this@SetupActivity, R.string.keyboard_font_imported, android.widget.Toast.LENGTH_LONG).show()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                android.widget.Toast.makeText(this@SetupActivity, R.string.keyboard_font_failed, android.widget.Toast.LENGTH_LONG).show()
+            } catch (error: IOException) {
+                showFontImportFailure(error)
+            } catch (error: IllegalArgumentException) {
+                showFontImportFailure(error)
+            } catch (error: SecurityException) {
+                showFontImportFailure(error)
             } finally {
                 fontImportInProgress = false
                 refreshFontImportButton()
             }
         }
+    }
+
+    private fun showFontImportFailure(error: Exception) {
+        Log.w(TAG, "Font import failed: ${error.javaClass.simpleName}")
+        android.widget.Toast.makeText(this, R.string.keyboard_font_failed, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun editKeyboardGeometry() {
@@ -449,8 +457,12 @@ class SetupActivity : Activity() {
         val heights = KeyboardGeometry.HEIGHT_RANGE.toList()
         val gaps = KeyboardGeometry.GAP_RANGE.toList()
         val sizes = listOf(0) + KeyboardGeometry.LABEL_RANGE.toList()
-        val fonts = KeyboardFont.entries.filter { it != KeyboardFont.IMPORTED || importedFont.exists() }
-        val fontNames = fonts.map { getString(fontLabel(it)) }
+        val hasFont = importedFont.exists()
+        val importedSelected = current.keyFont == KeyboardFont.IMPORTED || current.previewFont == KeyboardFont.IMPORTED
+        val fonts = KeyboardFont.entries.filter { it != KeyboardFont.IMPORTED || hasFont || importedSelected }
+        val fontNames = fonts.map {
+            getString(if (it == KeyboardFont.IMPORTED && !hasFont) R.string.keyboard_font_missing else fontLabel(it))
+        }
         val height = choice(R.string.keyboard_geometry_height, heights.map { "$it dp" }, heights.indexOf(current.rowHeight))
         val gap = choice(R.string.keyboard_geometry_gap, gaps.map { "$it dp" }, gaps.indexOf(current.gap))
         val size = choice(R.string.keyboard_geometry_size, sizes.map {
