@@ -225,7 +225,8 @@ Open work. One logical slice per PR. Android-first; preserve shared core and nat
 - [ ] Long-press locale accents and symbols; complete locale-specific coverage (German umlauts/ß and common French accents available directly; remaining French accents pending).
 - [x] Themes: Classic, light, dark, AMOLED, Material You (Android 12+; light/dark fallback), custom background/key/toolbar colors. Automatic foreground contrast; physical validation pending.
 - [x] Built-in fonts: system/Sans/Serif/Monospace, independent key and preview family, key label size. Physical glyph fallback validation pending.
-- [ ] Imported TTF/OTF, weight control, preview size; preserve system CJK and emoji fallback.
+- [ ] Imported TTF/OTF; preserve system CJK and emoji fallback.
+- [x] Independent key and draft/preview font weight (default/regular/bold), preview size (12–24 sp; compact cap 16 sp). Device validation pending.
 - [x] Geometry: bounded non-compact key height and spacing; adaptive compact mode based on available height, row count and font scale; reset sizing/fonts.
 - [ ] Corner radius, one-handed mode, live preview and physical validation; verify actual allocated IME height in constrained/embedded windows (current compact decision uses configuration estimate).
 - [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.

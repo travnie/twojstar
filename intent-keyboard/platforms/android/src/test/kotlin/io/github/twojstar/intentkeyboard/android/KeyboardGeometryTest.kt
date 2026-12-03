@@ -48,4 +48,16 @@ class KeyboardGeometryTest {
         assertTrue(geometry.effectiveRowHeight(36f) > geometry.effectiveRowHeight(14f))
         assertTrue(geometry.requiresCompact(600, 2f, 5, 36f))
     }
+
+    @Test
+    fun typographyDefaultsAndBounds() {
+        val defaults = KeyboardGeometry()
+        assertEquals(KeyboardFontWeight.DEFAULT, defaults.keyWeight)
+        assertEquals(KeyboardFontWeight.DEFAULT, defaults.previewWeight)
+        assertEquals(0, defaults.previewSize)
+        assertEquals(12, defaults.copy(previewSize = 1).normalized().previewSize)
+        assertEquals(24, defaults.copy(previewSize = 99).normalized().previewSize)
+        val customized = defaults.copy(keyWeight = KeyboardFontWeight.BOLD, previewWeight = KeyboardFontWeight.REGULAR)
+        assertEquals(customized, customized.normalized())
+    }
 }

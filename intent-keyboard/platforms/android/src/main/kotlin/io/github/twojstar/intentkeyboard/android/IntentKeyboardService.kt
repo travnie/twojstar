@@ -455,7 +455,7 @@ class IntentKeyboardService : InputMethodService() {
 
     private fun applyKeyTypography(view: View) {
         if (view is Button) {
-            font(appearancePreferences.geometry.keyFont)?.let { view.typeface = it }
+            applyFont(view, appearancePreferences.geometry.keyFont, appearancePreferences.geometry.keyWeight)
             val size = appearancePreferences.geometry.labelSize
             if (size != 0) {
                 val maxSize = if (compact) size.coerceAtMost(COMPACT_LABEL_MAX_SP) else size
@@ -474,11 +474,25 @@ class IntentKeyboardService : InputMethodService() {
         }
     }
 
+    private fun applyFont(view: TextView, family: KeyboardFont, weight: KeyboardFontWeight) {
+        val selected = font(family)
+        when (weight) {
+            KeyboardFontWeight.DEFAULT -> selected?.let { view.typeface = it }
+            KeyboardFontWeight.REGULAR -> view.setTypeface(selected ?: view.typeface, Typeface.NORMAL)
+            KeyboardFontWeight.BOLD -> view.setTypeface(selected ?: view.typeface, Typeface.BOLD)
+        }
+    }
+
     private fun refreshTypography() {
         keyboardRoot?.let(::applyKeyTypography)
-        font(appearancePreferences.geometry.previewFont)?.let { typeface ->
-            rawView?.typeface = typeface
-            previewView?.typeface = typeface
+        val geometry = appearancePreferences.geometry
+        listOfNotNull(rawView, previewView).forEach { view ->
+            applyFont(view, geometry.previewFont, geometry.previewWeight)
+        }
+        if (geometry.previewSize != 0) {
+            val size = if (compact) geometry.previewSize.coerceAtMost(KeyboardGeometry.COMPACT_PREVIEW_MAX_SP)
+                else geometry.previewSize
+            previewView?.textSize = size.toFloat()
         }
     }
 
