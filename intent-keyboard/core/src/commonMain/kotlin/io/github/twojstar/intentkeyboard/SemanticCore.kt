@@ -134,7 +134,7 @@ class SemanticPipeline(
 
             val end = index + value.length
             fun boundary(char: Char): Boolean =
-                !char.isLetterOrDigit() || (time && char.isHanCharacter())
+                if (time) ConservativeLockDetector.isTimeBoundary(char) else !char.isLetterOrDigit()
             val leftBoundary = index == 0 || boundary(text[index - 1])
             val rightBoundary = end == text.length || boundary(text[end])
 

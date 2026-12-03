@@ -61,6 +61,9 @@ object ConservativeLockDetector {
     private val timePattern = Regex("""(?:[01]?\d|2[0-3])[:.][0-5]\d""")
 
     internal fun isTime(value: String): Boolean = timePattern.matches(value)
+
+    internal fun isTimeBoundary(char: Char): Boolean =
+        (!char.isLetterOrDigit() && char != '_') || char.isHanCharacter()
     private val emailPattern = Regex(
         """(?<![\w.+-])[\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?<!\.)""",
     )
@@ -95,7 +98,7 @@ object ConservativeLockDetector {
 
     fun detect(text: String): List<SemanticLock> = buildList {
         fun timeBoundary(index: Int): Boolean =
-            index !in text.indices || !text[index].isLetterOrDigit() || text[index].isHanCharacter()
+            index !in text.indices || isTimeBoundary(text[index])
         timePattern.findAll(text)
             .filter { timeBoundary(it.range.first - 1) && timeBoundary(it.range.last + 1) }
             .forEach { add(SemanticLock(it.value)) }
