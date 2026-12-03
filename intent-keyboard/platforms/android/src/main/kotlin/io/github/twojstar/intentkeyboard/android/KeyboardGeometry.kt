@@ -2,7 +2,7 @@ package io.github.twojstar.intentkeyboard.android
 
 import kotlin.math.ceil
 
-enum class KeyboardFont { SYSTEM, SANS, SERIF, MONOSPACE }
+enum class KeyboardFont { SYSTEM, SANS, SERIF, MONOSPACE, IMPORTED }
 
 data class KeyboardGeometry(
     val rowHeight: Int = 42,

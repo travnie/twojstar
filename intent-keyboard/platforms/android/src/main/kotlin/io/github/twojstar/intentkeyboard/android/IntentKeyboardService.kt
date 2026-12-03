@@ -70,6 +70,8 @@ class IntentKeyboardService : InputMethodService() {
     private var activePalette: KeyboardPalette? = null
     private var compact = false
     private var labelHeightDp = 0f
+    private val importedFont by lazy { ImportedKeyboardFont(applicationContext) }
+    private var importedTypeface: Typeface? = null
     private var modeButton: Button? = null
     private var revertButton: Button? = null
     private var pageButton: Button? = null
@@ -101,6 +103,7 @@ class IntentKeyboardService : InputMethodService() {
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
         appearancePreferences = appearancePreferenceStore.current()
+        importedTypeface = if (usesImportedFont(appearancePreferences)) importedFont.load() else null
         val config = resources.configuration
         val characterRows = PrototypeKeyboardLayout.layoutFor(
             preset = appearancePreferences.preset,
@@ -268,11 +271,11 @@ class IntentKeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val current = appearancePreferenceStore.current()
-        if (current != appearancePreferences) {
+        if (current != appearancePreferences || usesImportedFont(current)) {
             val layoutChanged = current.preset != appearancePreferences.preset || current.numberRow != appearancePreferences.numberRow
             val geometryChanged = current.geometry != appearancePreferences.geometry
             appearancePreferences = current
-            if (geometryChanged || layoutChanged) {
+            if (geometryChanged || layoutChanged || usesImportedFont(current)) {
                 keyboardRoot?.let {
                     val status = statusView?.text
                     setInputView(onCreateInputView())
@@ -446,11 +449,15 @@ class IntentKeyboardService : InputMethodService() {
 
     }
 
+    private fun usesImportedFont(preferences: KeyboardAppearancePreferences): Boolean =
+        preferences.geometry.keyFont == KeyboardFont.IMPORTED || preferences.geometry.previewFont == KeyboardFont.IMPORTED
+
     private fun font(value: KeyboardFont): Typeface? = when (value) {
         KeyboardFont.SYSTEM -> null
         KeyboardFont.SANS -> Typeface.SANS_SERIF
         KeyboardFont.SERIF -> Typeface.SERIF
         KeyboardFont.MONOSPACE -> Typeface.MONOSPACE
+        KeyboardFont.IMPORTED -> importedTypeface ?: Typeface.DEFAULT
     }
 
     private fun applyKeyTypography(view: View) {

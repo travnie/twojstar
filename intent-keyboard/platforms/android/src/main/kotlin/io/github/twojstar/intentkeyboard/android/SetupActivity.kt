@@ -371,12 +371,59 @@ class SetupActivity : Activity() {
         dialog.show()
     }
 
+    private val importedFont by lazy { ImportedKeyboardFont(applicationContext) }
+    private var fontImportInProgress = false
+    private var fontImportButton: Button? = null
+
     private fun LinearLayout.addKeyboardGeometrySettings() {
         addView(Button(context).apply {
             text = getString(R.string.keyboard_geometry_title)
             isAllCaps = false
             setOnClickListener { editKeyboardGeometry() }
         }, matchWidth())
+        fontImportButton = Button(context).also { button ->
+            button.isAllCaps = false
+            button.setOnClickListener {
+                startActivityForResult(
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                    REQUEST_KEYBOARD_FONT,
+                )
+            }
+            addView(button, matchWidth())
+        }
+        refreshFontImportButton()
+    }
+
+    private fun refreshFontImportButton() {
+        fontImportButton?.isEnabled = !fontImportInProgress
+        fontImportButton?.text = getString(
+            if (fontImportInProgress) R.string.keyboard_font_importing
+            else if (importedFont.exists()) R.string.keyboard_font_replace
+            else R.string.keyboard_font_import,
+        )
+    }
+
+    private fun importKeyboardFont(uri: Uri) {
+        if (fontImportInProgress) return
+        fontImportInProgress = true
+        refreshFontImportButton()
+        scope.launch {
+            try {
+                importedFont.import(uri)
+                android.widget.Toast.makeText(this@SetupActivity, R.string.keyboard_font_imported, android.widget.Toast.LENGTH_LONG).show()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(this@SetupActivity, R.string.keyboard_font_failed, android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                fontImportInProgress = false
+                refreshFontImportButton()
+            }
+        }
     }
 
     private fun editKeyboardGeometry() {
@@ -402,15 +449,15 @@ class SetupActivity : Activity() {
         val heights = KeyboardGeometry.HEIGHT_RANGE.toList()
         val gaps = KeyboardGeometry.GAP_RANGE.toList()
         val sizes = listOf(0) + KeyboardGeometry.LABEL_RANGE.toList()
-        val fonts = KeyboardFont.entries
+        val fonts = KeyboardFont.entries.filter { it != KeyboardFont.IMPORTED || importedFont.exists() }
         val fontNames = fonts.map { getString(fontLabel(it)) }
         val height = choice(R.string.keyboard_geometry_height, heights.map { "$it dp" }, heights.indexOf(current.rowHeight))
         val gap = choice(R.string.keyboard_geometry_gap, gaps.map { "$it dp" }, gaps.indexOf(current.gap))
         val size = choice(R.string.keyboard_geometry_size, sizes.map {
             if (it == 0) getString(R.string.keyboard_font_system) else "$it sp"
         }, sizes.indexOf(current.labelSize))
-        val keys = choice(R.string.keyboard_geometry_key_font, fontNames, current.keyFont.ordinal)
-        val preview = choice(R.string.keyboard_geometry_preview_font, fontNames, current.previewFont.ordinal)
+        val keys = choice(R.string.keyboard_geometry_key_font, fontNames, fonts.indexOf(current.keyFont))
+        val preview = choice(R.string.keyboard_geometry_preview_font, fontNames, fonts.indexOf(current.previewFont))
         AlertDialog.Builder(this)
             .setTitle(R.string.keyboard_geometry_title)
             .setView(ScrollView(this).apply { addView(content) })
@@ -437,6 +484,7 @@ class SetupActivity : Activity() {
         KeyboardFont.SANS -> R.string.keyboard_font_sans
         KeyboardFont.SERIF -> R.string.keyboard_font_serif
         KeyboardFont.MONOSPACE -> R.string.keyboard_font_monospace
+        KeyboardFont.IMPORTED -> R.string.keyboard_font_imported_choice
     }
 
     private fun LinearLayout.addLocalRuntimeDiagnostics() {
@@ -621,9 +669,11 @@ class SetupActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_LOCAL_MODEL || resultCode != RESULT_OK) return
-
-        data?.data?.let(::importLocalModel)
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            REQUEST_LOCAL_MODEL -> data?.data?.let(::importLocalModel)
+            REQUEST_KEYBOARD_FONT -> data?.data?.let(::importKeyboardFont)
+        }
     }
 
     private fun toggleManagedModelInstall() {
@@ -977,6 +1027,7 @@ class SetupActivity : Activity() {
 
     private companion object {
         const val REQUEST_LOCAL_MODEL = 1001
+        const val REQUEST_KEYBOARD_FONT = 1002
         const val TAG = "IntentKeyboardSetup"
         const val LANGUAGE_POLISH = "Polish"
         const val LANGUAGE_ENGLISH = "English"
