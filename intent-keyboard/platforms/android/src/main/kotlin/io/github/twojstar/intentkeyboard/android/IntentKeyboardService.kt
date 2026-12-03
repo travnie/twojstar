@@ -6,6 +6,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.text.InputType
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -98,8 +99,17 @@ class IntentKeyboardService : InputMethodService() {
         keyboardRoot = this
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
-        compact = resources.configuration.screenHeightDp < COMPACT_HEIGHT_DP
         appearancePreferences = appearancePreferenceStore.current()
+        val config = resources.configuration
+        val characterRows = PrototypeKeyboardLayout.layoutFor(
+            preset = appearancePreferences.preset,
+            page = CharacterPage.LETTERS,
+            uppercase = false,
+            numberRow = appearancePreferences.numberRow,
+        ).rows.size
+        compact = appearancePreferences.geometry.requiresCompact(
+            config.screenHeightDp, config.fontScale, characterRows,
+        )
         activePalette = appearancePreferences.palette(this@IntentKeyboardService)
         val textPadding = if (compact) 0 else dp(4)
         setPadding(dp(6), if (compact) dp(2) else dp(6), dp(6), if (compact) dp(2) else dp(8))
@@ -157,9 +167,12 @@ class IntentKeyboardService : InputMethodService() {
         ellipsize = cut
     }
 
-    private fun keyHeight(): Int = if (compact) compactRowHeight(32) else dp(appearancePreferences.geometry.rowHeight)
+    private fun keyHeight(): Int = if (compact) compactRowHeight(32) else dp(effectiveRowHeight())
 
-    private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(appearancePreferences.geometry.rowHeight + 2)
+    private fun barHeight(): Int = if (compact) compactRowHeight(34) else dp(effectiveRowHeight() + 2)
+
+    private fun effectiveRowHeight(): Int =
+        appearancePreferences.geometry.effectiveRowHeight(resources.configuration.fontScale)
 
     // Labels fit a short row up to a font scale of about 1.3; growing it earlier would push the
     // host field off a landscape screen again. Beyond that the rows follow the text.
@@ -253,13 +266,13 @@ class IntentKeyboardService : InputMethodService() {
             val layoutChanged = current.preset != appearancePreferences.preset || current.numberRow != appearancePreferences.numberRow
             val geometryChanged = current.geometry != appearancePreferences.geometry
             appearancePreferences = current
-            if (geometryChanged) {
+            if (geometryChanged || layoutChanged) {
                 keyboardRoot?.let {
                     val status = statusView?.text
                     setInputView(onCreateInputView())
                     statusView?.text = status
                 }
-            } else if (layoutChanged) rebuildCharacterRows()
+            }
         }
         refreshKeyboardTheme()
     }
@@ -438,7 +451,10 @@ class IntentKeyboardService : InputMethodService() {
         if (view is Button) {
             font(appearancePreferences.geometry.keyFont)?.let { view.typeface = it }
             val size = appearancePreferences.geometry.labelSize
-            if (size != 0) view.textSize = if (compact) size.coerceAtMost(16).toFloat() else size.toFloat()
+            if (size != 0) {
+                val maxSize = if (compact) size.coerceAtMost(16) else size
+                view.setAutoSizeTextTypeUniformWithConfiguration(10, maxSize, 1, TypedValue.COMPLEX_UNIT_SP)
+            }
         }
         if (view is LinearLayout) {
             for (index in 0 until view.childCount) applyKeyTypography(view.getChildAt(index))
@@ -929,7 +945,9 @@ class IntentKeyboardService : InputMethodService() {
         weight,
     ).apply {
         val gap = if (compact) 0 else dp(appearancePreferences.geometry.gap)
-        setMargins(gap, gap, gap, gap)
+        val leading = gap / 2
+        val trailing = gap - leading
+        setMargins(leading, leading, trailing, trailing)
     }
 
     private fun dp(value: Int): Int =
@@ -937,7 +955,6 @@ class IntentKeyboardService : InputMethodService() {
 
     private companion object {
         const val AUTO_RENDER_DEBOUNCE_MS = 450L
-        const val COMPACT_HEIGHT_DP = 480
         const val ROW_FITS_FONT_SCALE = 1.3f
         const val STATUS_PREVIEW_PENDING = "Preview updates after a short pause…"
         const val STATUS_RENDERING = "Rendering…"
