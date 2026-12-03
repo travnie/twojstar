@@ -399,9 +399,9 @@ class SetupActivity : Activity() {
             content.addView(spinner, matchWidth())
             return spinner
         }
-        val heights = (36..58).toList()
-        val gaps = (0..3).toList()
-        val sizes = listOf(0) + (12..22).toList()
+        val heights = KeyboardGeometry.HEIGHT_RANGE.toList()
+        val gaps = KeyboardGeometry.GAP_RANGE.toList()
+        val sizes = listOf(0) + KeyboardGeometry.LABEL_RANGE.toList()
         val fonts = KeyboardFont.entries
         val fontNames = fonts.map { getString(fontLabel(it)) }
         val height = choice(R.string.keyboard_geometry_height, heights.map { "$it dp" }, heights.indexOf(current.rowHeight))

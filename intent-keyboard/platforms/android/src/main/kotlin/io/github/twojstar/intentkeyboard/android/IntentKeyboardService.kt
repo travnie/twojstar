@@ -66,7 +66,6 @@ class IntentKeyboardService : InputMethodService() {
     private val themePainter = KeyboardThemePainter()
     private var keyboardRoot: LinearLayout? = null
     private var toolbarView: LinearLayout? = null
-    private var bottomRowView: LinearLayout? = null
     private var activePalette: KeyboardPalette? = null
     private var compact = false
     private var modeButton: Button? = null
@@ -136,9 +135,8 @@ class IntentKeyboardService : InputMethodService() {
             container.orientation = LinearLayout.VERTICAL
             addView(container, matchWidth())
         }
+        addView(bottomRow())
         rebuildCharacterRows()
-
-        bottomRowView = bottomRow().also { addView(it) }
 
         statusView = TextView(context).also { view ->
             view.textSize = 12f
@@ -427,7 +425,6 @@ class IntentKeyboardService : InputMethodService() {
             addView(button, weighted(barHeight()))
         }
 
-        rebuildCharacterRows()
     }
 
     private fun font(value: KeyboardFont): Typeface? = when (value) {
