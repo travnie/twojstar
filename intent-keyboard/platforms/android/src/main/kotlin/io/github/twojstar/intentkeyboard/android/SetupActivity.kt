@@ -417,7 +417,7 @@ class SetupActivity : Activity() {
                 android.widget.Toast.makeText(this@SetupActivity, R.string.keyboard_font_imported, android.widget.Toast.LENGTH_LONG).show()
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 android.widget.Toast.makeText(this@SetupActivity, R.string.keyboard_font_failed, android.widget.Toast.LENGTH_LONG).show()
             } finally {
                 fontImportInProgress = false
@@ -650,6 +650,7 @@ class SetupActivity : Activity() {
         refreshRenderSettings()
         refreshKeyboardLayoutSettings()
         refreshKeyboardThemeSettings()
+        refreshFontImportButton()
         // The activity is exported, so a second instance can save while this one is stopped.
         // Reload only then, otherwise unsaved edits stay.
         if (remoteProviderStore.current() != shownRemoteSettings) {

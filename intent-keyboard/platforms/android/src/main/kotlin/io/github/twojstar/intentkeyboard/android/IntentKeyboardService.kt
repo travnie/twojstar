@@ -72,6 +72,7 @@ class IntentKeyboardService : InputMethodService() {
     private var labelHeightDp = 0f
     private val importedFont by lazy { ImportedKeyboardFont(applicationContext) }
     private var importedTypeface: Typeface? = null
+    private var importedFontRevision: Long? = null
     private var modeButton: Button? = null
     private var revertButton: Button? = null
     private var pageButton: Button? = null
@@ -103,7 +104,11 @@ class IntentKeyboardService : InputMethodService() {
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
         appearancePreferences = appearancePreferenceStore.current()
-        importedTypeface = if (usesImportedFont(appearancePreferences)) importedFont.load() else null
+        val revision = if (usesImportedFont(appearancePreferences)) importedFont.revision() else null
+        if (revision != importedFontRevision) {
+            importedTypeface = if (revision != null) importedFont.load() else null
+            importedFontRevision = revision
+        }
         val config = resources.configuration
         val characterRows = PrototypeKeyboardLayout.layoutFor(
             preset = appearancePreferences.preset,
@@ -271,11 +276,12 @@ class IntentKeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val current = appearancePreferenceStore.current()
-        if (current != appearancePreferences || usesImportedFont(current)) {
+        val fontChanged = usesImportedFont(current) && importedFont.revision() != importedFontRevision
+        if (current != appearancePreferences || fontChanged) {
             val layoutChanged = current.preset != appearancePreferences.preset || current.numberRow != appearancePreferences.numberRow
             val geometryChanged = current.geometry != appearancePreferences.geometry
             appearancePreferences = current
-            if (geometryChanged || layoutChanged || usesImportedFont(current)) {
+            if (geometryChanged || layoutChanged || fontChanged) {
                 keyboardRoot?.let {
                     val status = statusView?.text
                     setInputView(onCreateInputView())
