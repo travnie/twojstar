@@ -227,7 +227,7 @@ Open work. One logical slice per PR. Android-first; preserve shared core and nat
 - [x] Built-in fonts: system/Sans/Serif/Monospace, independent key and preview family, key label size. Physical glyph fallback validation pending.
 - [ ] Imported TTF/OTF, weight control, preview size; preserve system CJK and emoji fallback.
 - [x] Geometry: bounded non-compact key height and spacing; adaptive compact mode based on available height, row count and font scale; reset sizing/fonts.
-- [ ] Corner radius, one-handed mode, live preview and physical validation.
+- [ ] Corner radius, one-handed mode, live preview and physical validation; verify actual allocated IME height in constrained/embedded windows (current compact decision uses configuration estimate).
 - [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.
 - [ ] Configurable toolbar: AI actions, translation, clipboard; reorder and hide optional actions.
 - [ ] Appearance settings: live preview, reset, later import/export (no secrets or draft history).
