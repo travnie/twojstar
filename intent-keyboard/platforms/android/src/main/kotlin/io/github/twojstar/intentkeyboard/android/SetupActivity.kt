@@ -470,6 +470,20 @@ class SetupActivity : Activity() {
         }, sizes.indexOf(current.labelSize))
         val keys = choice(R.string.keyboard_geometry_key_font, fontNames, fonts.indexOf(current.keyFont))
         val preview = choice(R.string.keyboard_geometry_preview_font, fontNames, fonts.indexOf(current.previewFont))
+        val weights = KeyboardFontWeight.entries
+        val weightNames = weights.map { weight ->
+            getString(when (weight) {
+                KeyboardFontWeight.DEFAULT -> R.string.keyboard_font_system
+                KeyboardFontWeight.REGULAR -> R.string.keyboard_font_regular
+                KeyboardFontWeight.BOLD -> R.string.keyboard_font_bold
+            })
+        }
+        val keyWeight = choice(R.string.keyboard_font_key_weight, weightNames, current.keyWeight.ordinal)
+        val previewWeight = choice(R.string.keyboard_font_preview_weight, weightNames, current.previewWeight.ordinal)
+        val previewSizes = listOf(0) + KeyboardGeometry.PREVIEW_RANGE.toList()
+        val previewSize = choice(R.string.keyboard_font_preview_size, previewSizes.map {
+            if (it == 0) getString(R.string.keyboard_font_system) else "$it sp"
+        }, previewSizes.indexOf(current.previewSize))
         AlertDialog.Builder(this)
             .setTitle(R.string.keyboard_geometry_title)
             .setView(ScrollView(this).apply { addView(content) })
@@ -485,6 +499,9 @@ class SetupActivity : Activity() {
                         keyFont = fonts[keys.selectedItemPosition],
                         previewFont = fonts[preview.selectedItemPosition],
                         labelSize = sizes[size.selectedItemPosition],
+                        keyWeight = weights[keyWeight.selectedItemPosition],
+                        previewWeight = weights[previewWeight.selectedItemPosition],
+                        previewSize = previewSizes[previewSize.selectedItemPosition],
                     ),
                 )
             }

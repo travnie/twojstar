@@ -33,11 +33,9 @@ internal class ImportedKeyboardFont(context: Context) {
     } catch (error: IllegalArgumentException) {
         Log.w(TAG, "Imported font invalid: ${error.javaClass.simpleName}")
         null
-    } catch (error: SecurityException) {
-        Log.w(TAG, "Imported font inaccessible: ${error.javaClass.simpleName}")
-        null
     }
 
+    @Throws(IOException::class, IllegalArgumentException::class, SecurityException::class)
     suspend fun import(uri: Uri) = withContext(Dispatchers.IO) {
         require(uri.scheme == "content")
         val temporary = File.createTempFile("keyboard-font-", ".tmp", app.filesDir)

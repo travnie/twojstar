@@ -226,7 +226,8 @@ Open work. One logical slice per PR. Android-first; preserve shared core and nat
 - [x] Themes: Classic, light, dark, AMOLED, Material You (Android 12+; light/dark fallback), custom background/key/toolbar colors. Automatic foreground contrast; physical validation pending.
 - [x] Built-in fonts: system/Sans/Serif/Monospace, independent key and preview family, key label size. Physical glyph fallback validation pending.
 - [x] Import one local TTF/OTF (32 MiB cap), independent key/preview selection; system glyph fallback on API 29+. Device validation pending.
-- [ ] Font weight, preview size, remove imported font, TTC/multiple-font support; verify CJK and emoji fallback across supported OS versions.
+- [x] Independent key and draft/preview font weight (default/regular/bold), preview size (12–24 sp; compact cap 16 sp). Device validation pending.
+- [ ] Remove imported font, TTC/multiple-font support; verify CJK and emoji fallback across supported OS versions.
 - [x] Geometry: bounded non-compact key height and spacing; adaptive compact mode based on available height, row count and font scale; reset sizing/fonts.
 - [ ] Corner radius, one-handed mode, live preview and physical validation; verify actual allocated IME height in constrained/embedded windows (current compact decision uses configuration estimate).
 - [ ] Interaction: long press, repeat backspace, gestures, optional haptics and sound.
