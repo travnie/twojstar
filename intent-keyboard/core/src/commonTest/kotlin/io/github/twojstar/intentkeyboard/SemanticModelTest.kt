@@ -77,8 +77,8 @@ class SemanticModelTest {
     fun chineseTranslationPreservesProtectedTime() = runBlocking {
         val raw = "jutro będę o $LOCKED_TIME"
         for ((target, translated) in listOf(
-            "Simplified Chinese (zh-Hans)" to "我明天$LOCKED_TIME到。",
-            "Traditional Chinese (zh-Hant)" to "我明天$LOCKED_TIME到。",
+            "Simplified Chinese (zh-Hans)" to "我明天$LOCKED_TIME见你。",
+            "Traditional Chinese (zh-Hant)" to "我明天$LOCKED_TIME見你。",
         )) {
             val client = object : SemanticCompletionClient {
                 override suspend fun complete(prompt: ModelPrompt): CompletionOutcome {

@@ -124,6 +124,7 @@ class SemanticPipeline(
     private fun countExactOccurrences(text: String, value: String): Int {
         if (value.isEmpty() || text.length < value.length) return 0
 
+        val time = ConservativeLockDetector.isTime(value)
         var count = 0
         var searchFrom = 0
 
@@ -132,8 +133,10 @@ class SemanticPipeline(
             if (index < 0) break
 
             val end = index + value.length
-            val leftBoundary = index == 0 || !text[index - 1].isLetterOrDigit()
-            val rightBoundary = end == text.length || !text[end].isLetterOrDigit()
+            fun boundary(char: Char): Boolean =
+                !char.isLetterOrDigit() || (time && char.isHanCharacter())
+            val leftBoundary = index == 0 || boundary(text[index - 1])
+            val rightBoundary = end == text.length || boundary(text[end])
 
             if (leftBoundary && rightBoundary) count += 1
             searchFrom = end
