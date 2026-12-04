@@ -9,14 +9,14 @@ Building against the Claude API / Anthropic SDKs. Source of truth: `claude-platf
 - Model id, pricing, limits: look up (`about-claude/models/overview`, `about-claude/pricing`) every time.
 - Long input/output or high `max_tokens` → stream (`get_final_message()` / `finalMessage()`).
 - File already on another provider (OpenAI, Gemini, …) → ask before converting it.
-- Agent requested (model picks its own tools across turns) → upstream defaults to Managed Agents; manual loop only for human-in-the-loop approval, custom logging or conditional execution.
+- Agent requested (model picks its own tools across turns) → upstream defaults to Managed Agents (Anthropic-hosted: check cost, data handling and tool availability against the project); manual loop or Tool Runner when self-hosting, human-in-the-loop approval, custom logging or conditional execution matter.
 
 ## Drift points (training priors that are now wrong, per upstream 2026-12)
 
 | Area | Stale | Current |
 |---|---|---|
 | Thinking | `{type: "enabled", budget_tokens}` | `{type: "adaptive"}` on 4.6+; `budget_tokens` rejected on newest models and on API version `2026-10-21` |
-| Web search/fetch tool | `web_search_20250305`, `web_fetch_20250910` | `*_20260318` on Claude 4.6+ (Vertex: basic search only; Azure-hosted Foundry: basic variants) |
+| Web search/fetch tool | `web_search_20250305`, `web_fetch_20250910` | `*_20260318` on Claude 4.6+ (Google-managed Vertex AI: basic search only; Azure-hosted Foundry: basic variants) |
 | Files / Skills API | `client.beta.files` / `beta.skills` + beta header | GA `client.files` / `client.skills`, no header |
 | Managed Agents secrets | host-side custom tools | vault credentials substituted at egress |
 | API version | `anthropic-version: 2023-06-01` forever | dated versions ship breaking changes (newest `2026-10-21`); move per `api/versioning` guide, apart from model migration |
