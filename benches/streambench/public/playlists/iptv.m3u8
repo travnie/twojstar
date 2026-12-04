@@ -101,11 +101,11 @@ https://tvpi.travny.workers.dev/tvp1.m3u8
 https://tvpi.travny.workers.dev/tvp2.m3u8
 #EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/TVP_Dokument_%282020%29.svg/960px-TVP_Dokument_%282020%29.svg.png" tvg-name="TVP DOKUMENT" group-title="Documentary",TVP DOKUMENT
 https://tvpi.travny.workers.dev/tvpdokument.m3u8
-#EXTINF:-1 tvg-id="399724" tvg-logo="https://s.tvp.pl/files/tvp.pl/images/vod-logo-header.png" tvg-name="TVP Rozrywka" group-title="Entertainment",TVP Rozrywka
+#EXTINF:-1 tvg-id="399724" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/TVP_Rozrywka_%282013%29.svg/960px-TVP_Rozrywka_%282013%29.svg.png" tvg-name="TVP Rozrywka" group-title="Entertainment",TVP Rozrywka
 https://tvpi.travny.workers.dev/tvprozrywka.m3u8
 #EXTINF:-1 tvg-id="2999109" tvg-logo="https://s.tvp.pl/files/tvp.pl/images/vod-logo-header.png" tvg-name="TVP Muzyka i Koncerty" group-title="Music",TVP Muzyka i Koncerty
 https://tvpi.travny.workers.dev/tvpmuzyka.m3u8
-#EXTINF:-1 tvg-id="399703" tvg-logo="https://s.tvp.pl/files/tvp.pl/images/vod-logo-header.png" tvg-name="TVP Historia" group-title="Documentary",TVP Historia
+#EXTINF:-1 tvg-id="399703" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/TVP_Historia_logo.svg/960px-TVP_Historia_logo.svg.png" tvg-name="TVP Historia" group-title="Documentary",TVP Historia
 https://tvpi.travny.workers.dev/tvphistoria.m3u8
 #EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/TVP_HD_logo.svg/960px-TVP_HD_logo.svg.png" tvg-name="TVP HD" group-title="General",TVP HD
 http://78.130.250.2:8023/play/a03a/index.m3u8
