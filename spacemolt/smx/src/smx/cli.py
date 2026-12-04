@@ -316,6 +316,22 @@ def _quiet_state(row: dict[str, Any]) -> str | None:
     return "docked" if entity.get("docked") is True else None
 
 
+def _cap_cut_players(content: Any) -> int:
+    """Server v0.747: nearby lists at most 50; total_players - count - offline_collapsed were cut."""
+    if not isinstance(content, dict):
+        return 0
+    total = content.get("total_players")
+    if not isinstance(total, int) or isinstance(total, bool):
+        return 0
+    listed = content.get("count")
+    if not isinstance(listed, int) or isinstance(listed, bool):
+        nearby = content.get("nearby")
+        listed = len(nearby) if isinstance(nearby, list) else 0
+    collapsed = content.get("offline_collapsed")
+    collapsed = collapsed if isinstance(collapsed, int) and not isinstance(collapsed, bool) else 0
+    return max(total - listed - collapsed, 0)
+
+
 def _one_line(value: Any) -> str:
     """Names are player-written."""
     return " ".join(clean(str(value)).split())
@@ -347,8 +363,13 @@ def cmd_nearby(backend: Backend, argv: list[str]) -> int:
     if unknown_signature:
         print("❔ Unknown signature at this POI (not listed below).")
     collapsed = content.get("offline_collapsed") if isinstance(content, dict) else None
-    unlisted = (f"Also {collapsed} offline players the server did not list."
-                if isinstance(collapsed, int) and collapsed > 0 else None)
+    unlisted_lines = []
+    if isinstance(collapsed, int) and not isinstance(collapsed, bool) and collapsed > 0:
+        unlisted_lines.append(f"Also {collapsed} offline players the server did not list.")
+    capped = _cap_cut_players(content)
+    if capped:
+        unlisted_lines.append(f"Also {capped} players cut by the server's 50-player list cap.")
+    unlisted = "\n".join(unlisted_lines) or None
     if not assessments:
         print("No visible nearby actors.")
         if unlisted:

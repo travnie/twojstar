@@ -155,6 +155,40 @@ class CliTests(unittest.TestCase):
             self.assertEqual(output.getvalue().splitlines(), [
                 "No visible nearby actors.", "Also 12 offline players the server did not list."])
 
+    def test_nearby_reports_players_cut_by_the_list_cap(self):
+        content = {
+            "nearby": [{"player_id": "p1", "username": "Scout"}],
+            "count": 50, "offline_collapsed": 5, "total_players": 62,
+        }
+
+        class Backend:
+            @staticmethod
+            def json(args):
+                return BackendResult(0, "", ""), {"structuredContent": content}
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(cmd_nearby(Backend(), []), 0)
+        lines = output.getvalue().splitlines()
+        self.assertIn("Also 5 offline players the server did not list.", lines)
+        self.assertIn("Also 7 players cut by the server's 50-player list cap.", lines)
+
+    def test_nearby_ignores_missing_or_consistent_totals(self):
+        def backend_for(content):
+            class Backend:
+                @staticmethod
+                def json(args):
+                    return BackendResult(0, "", ""), {"structuredContent": content}
+            return Backend()
+
+        for content in ({"nearby": [{"player_id": "p1", "username": "Scout"}]},
+                        {"nearby": [{"player_id": "p1", "username": "Scout"}], "count": 1, "total_players": 1},
+                        {"nearby": [], "total_players": True}):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(cmd_nearby(backend_for(content), []), 0)
+            self.assertNotIn("list cap", output.getvalue())
+
     def test_nearby_lists_repeaters_and_flags_the_fighting_ones(self):
         content = {"nearby": [], "repeaters": [
             {"repeater_id": "r1", "name": "Relay", "ship_class": "node", "in_battle": False},
