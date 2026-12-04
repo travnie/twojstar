@@ -10,19 +10,21 @@ Every skill is Apache-2.0, following its Google sources; each skill folder keeps
 
 Upstream directory → file: `devtools/android-cli` → cli · `device-ai/appfunctions`, `device-ai/ml-kit-genai-prompt-api` → device-ai · `build-system/agp/agp-9-upgrade` → gradle-toolchain (recipe section) · `jetpack-compose/adaptive`, `jetpack-compose/migration/migrate-xml-views-to-jetpack-compose` → compose (`jetpack-compose/theming/styles` was removed upstream) · `jetpack-compose/jetpack-compose-performance`, `performance/anr-audit-and-fix` → performance · `system/glance-appwidget-updates-and-memory` → widgets-media (Glance section) · `identity/restore-credentials`, `identity/verified-email` → identity · `navigation/navigation-3`, `navigation/navigation-event` → navigation · `media/media3-cast-integration` → cast · `security/android-intent-security`, `security/android-permissions-security` → security · `performance/r8-analyzer` → r8 · `system/edge-to-edge` → edge-to-edge · `testing/testing-setup` → testing.
 
-To refresh: diff those upstream directories against the pinned commit and revise only the affected reference.
+To refresh: diff those upstream directories against the latest refresh commit below and revise only the affected reference.
 
 Selective Android refresh, 2026-11-14: compared `6daa53e` to `5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d`; incorporated AppFunctions scoped testing, restore-credential fixes, adaptive version routing and Binder UID verification. Other covered diffs were version/sample changes or already reflected in the condensation. Original baseline retained for unrelated references.
 
+Selective Android refresh, 2026-12-04: compared `5815d27` to `34c494c3338b336e14c8b7af7f64da7c119a7884` (v1.0.25); incorporated Android CLI commands (`preview`, `analyze`, `describe`, `input`, `signals`, annotated screenshots), AppFunctions rc01, ML Kit GenAI terms, Glance in-memory bitmap preference, Navigation 3 deep-link and decorator APIs, and restore-credential creation and server-lifecycle rules. Verified-email, Cast, edge-to-edge and the remaining covered diffs were formatting, metadata or sample changes. New upstream skills (`identity/digital-credentials/*`, `migration/ios-to-android`, `security/android-jni-security`) are not condensed here.
+
 ## `google-developer-knowledge`
 
-Independent condensed routing and connection diagnosis adapted from the installed Google Developer Knowledge skill and [google/skills](https://github.com/google/skills/tree/67c4dbc8ff6313ef117d938e53bb21315fc281ae/skills/developers) (Google LLC, Apache-2.0); live documentation and upstream catalog linked, not vendored. Apache-2.0 text: `skills/android-compose/LICENSE.txt`.
+Independent condensed routing and connection diagnosis adapted from the installed Google Developer Knowledge skill and [google/skills](https://github.com/google/skills/tree/65da4bfd8ff33d3be421deb219fb50501c09a826/skills/developers) (Google LLC, Apache-2.0); live documentation and upstream catalog linked, not vendored. Apache-2.0 text: `skills/android-compose/LICENSE.txt`.
 
 ## `chrome-web`
 
 `references/extensions.md` and `references/webstore.md` are condensed and re-verified (developer.chrome.com, 2026-11) from the `chrome-extensions` skill in Google's **Modern Web Guidance** plugin v0.0.194 (Apache-2.0, license in `LICENSE.txt`). The Playwright test pattern and parts of `scripts/check_mv3.py` follow ideas from **Chrome Extension Builder** 2.3.0 (MIT, Khadin Akbar Ventures LLC); the script itself is original. `SKILL.md` is original. Modified independent consolidation, not an official Google product.
 
-Live source of the web-platform guides: `npx modern-web-guidance@latest` (not bundled).
+Live source of the web-platform guides: `npx modern-web-guidance@latest` (not bundled). Checked 2026-12-04: `chrome-extensions` unchanged through Modern Web Guidance v1.0.3.
 
 ## Remote MCP servers
 

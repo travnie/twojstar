@@ -42,7 +42,7 @@
       "name": "google",
       "source": "./plugins/google",
       "description": "Google development and Cloud operations: android-compose, chrome-web and google-developer-knowledge (live docs), plus google-cloud-mcp over Google remote MCP servers (Cloud CLI, Cloud Storage, Compute Engine, Monitoring) for hosts without a local gcloud.",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "displayName": "Google Dev",
       "category": "Developer Tools"
     },
