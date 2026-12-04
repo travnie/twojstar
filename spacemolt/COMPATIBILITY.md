@@ -5,6 +5,7 @@
 - Official game server v0.751.0 (published changelog); official client-v2 v1.5.135 (release and generated OpenAPI, server v0.750.0).
 - v0.747.0 `get_nearby` `total_players`: the player list caps at 50. `smx nearby` reports players cut by the cap (`total_players - count - offline_collapsed`), confirmed with docs MCP `get_command`.
 - v0.743.0 pilot rename via `set_status username` (7-day cooldown); `rename` removed. v0.741.0 `report_message`/`report_post` and name filtering; v0.739.0 `set_upkeep_bucket`; v0.745.0 `subscribe_market base_id`. Reached through passthrough; endpoint/request contracts added. Skill and operations card note rename, reporting, forum in-character posts, per-account rate-limit counting, mid-battle retarget, station specialty modifiers, tow `in_fleet` and `switch_ship` without shipyard.
+- v0.747.2: action-budget rejections count per account; an IP is still timed out if one account keeps hitting its limit. v0.738.1: a non-leader fleet member's `distress_signal tow` fails with `in_fleet`. v0.740.1: `switch_ship` at any station storing the ship.
 - Gateway: no rename/report/subscribe use; daily allowlist unchanged.
 - SMX source-reviewed baseline 1.5.135; binary-tested baseline unchanged (1.5.93). Contract drift check clean against the v1.5.135 OpenAPI.
 - No pilot login, live game mutation or credentials used.

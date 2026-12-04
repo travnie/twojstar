@@ -14,7 +14,9 @@ Live state and current official help beat this short checklist. Consult [officia
 
 - A client timeout or interrupted long poll does **not** undo travel, jump or other accepted work. Read status/queue before retrying.
 - `attack` **starts/joins ongoing combat**; it is not a shot-per-call button. Don't re-issue it: read battle status each tick and change stance or target there. Faction allies can be called in. Escape can be blocked by tackle. `default_stance` (if exposed) sets opening posture for involuntary future fights; it changes ship state even though not tick-limited.
-- `get_nearby` lists at most 50 players; `total_players` is the full count. A non-leader fleet member can't `distress_signal tow` (`in_fleet`): leave the fleet first. `switch_ship` works at any station storing the ship, shipyard or not.
+- `get_nearby` lists at most 50 players; `total_players` is the full count.
+- A fleet member that is not the leader can't `distress_signal tow` (`in_fleet`): leave the fleet first.
+- `switch_ship` works at any station storing the ship, shipyard or not.
 - Docking needs a station at your POI and access. Stations under attack may shut docking; an empty fuel tank while docked still needs refueling.
 - `get_notifications` may **consume** notifications. Use `clear=false` only if the connected tool exposes it. Do not discard unread events.
 - Drones use persistent scripts and continue acting each tick after deployment; their load/bandwidth and damage constraints still matter. Never assume drones dock with you.

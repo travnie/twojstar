@@ -364,7 +364,7 @@ def cmd_nearby(backend: Backend, argv: list[str]) -> int:
         print("❔ Unknown signature at this POI (not listed below).")
     collapsed = content.get("offline_collapsed") if isinstance(content, dict) else None
     unlisted_lines = []
-    if isinstance(collapsed, int) and collapsed > 0:
+    if isinstance(collapsed, int) and not isinstance(collapsed, bool) and collapsed > 0:
         unlisted_lines.append(f"Also {collapsed} offline players the server did not list.")
     capped = _cap_cut_players(content)
     if capped:

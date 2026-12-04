@@ -174,17 +174,19 @@ class CliTests(unittest.TestCase):
         self.assertIn("Also 7 players cut by the server's 50-player list cap.", lines)
 
     def test_nearby_ignores_missing_or_consistent_totals(self):
+        def backend_for(content):
+            class Backend:
+                @staticmethod
+                def json(args):
+                    return BackendResult(0, "", ""), {"structuredContent": content}
+            return Backend()
+
         for content in ({"nearby": [{"player_id": "p1", "username": "Scout"}]},
                         {"nearby": [{"player_id": "p1", "username": "Scout"}], "count": 1, "total_players": 1},
                         {"nearby": [], "total_players": True}):
-            class Backend:
-                @staticmethod
-                def json(args, content=content):
-                    return BackendResult(0, "", ""), {"structuredContent": content}
-
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                self.assertEqual(cmd_nearby(Backend(), []), 0)
+                self.assertEqual(cmd_nearby(backend_for(content), []), 0)
             self.assertNotIn("list cap", output.getvalue())
 
     def test_nearby_lists_repeaters_and_flags_the_fighting_ones(self):
