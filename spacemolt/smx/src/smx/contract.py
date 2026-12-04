@@ -50,7 +50,7 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
         "response": (
             "nearby[].username", "nearby[].player_id",
             "nearby[].in_combat", "nearby[].offline", "nearby[].docked", "nearby[].ship_class",
-            "offline_collapsed",
+            "count", "total_players", "offline_collapsed",
             "pirates[].pirate_id", "pirates[].is_boss", "pirates[].tier",
             "empire_npcs[].name", "arena_npcs[].name", "arena_npcs[].ship_class_name",
             "creatures[].name", "prizes[].actor_id",
@@ -123,6 +123,11 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
     "spacemolt_shipping/block_carrier": {"request": ("blocked_carrier_id", "blocked_carrier_type")},
     "spacemolt_shipping/unblock_carrier": {"request": ("blocked_carrier_id", "blocked_carrier_type")},
     "spacemolt_shipping/list_blocked": {},
+    "spacemolt_social/report_message": {"request": ("target", "content")},
+    "spacemolt_social/report_post": {"request": ("target", "content")},
+    "spacemolt_social/set_status": {"request": ("username",)},
+    "spacemolt_facility/set_upkeep_bucket": {"request": ("bucket",)},
+    "spacemolt_market/subscribe_market": {"request": ("base_id",)},
 }
 
 

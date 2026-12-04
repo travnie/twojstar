@@ -64,7 +64,7 @@ Set `SMX_BACKEND` when the official binary is not discoverable as `spacemolt`.
 
 ```bash
 smx status
-smx nearby          # quiet docked/offline players are counted, not listed
+smx nearby          # quiet docked/offline players counted, not listed; notes players cut by the server's 50 cap
 smx nearby --all
 smx missions --json
 smx route tau_ceti --reserve 20 --check
@@ -100,7 +100,7 @@ smx doctor
 smx doctor --online
 smx backend check
 smx backend update
-smx backend update --version 1.5.129
+smx backend update --version 1.5.135
 smx backend rollback
 
 smx mcp
@@ -259,7 +259,7 @@ smx backend status
 smx doctor --online
 smx backend check
 smx backend update
-smx backend update --version 1.5.129
+smx backend update --version 1.5.135
 smx backend rollback
 ```
 
@@ -267,7 +267,7 @@ Managed updates only use official `SpaceMolt/client-v2` releases. Before replaci
 
 Each update keeps the replaced binary next to the managed one. `rollback` swaps the two, so running it twice undoes it. `update --version X` installs that exact official release, including downgrades; plain `update` only moves forward.
 
-`status` and `check` distinguish the last **binary-tested** backend (v1.5.93) from the latest **source-reviewed** upstream release (v1.5.129). `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
+`status` and `check` distinguish the last **binary-tested** backend (v1.5.93) from the latest **source-reviewed** upstream release (v1.5.135). `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
 
 In a terminal, a command that needs the missing backend offers to install it. Non-interactive callers get an error instead and never trigger a download.
 
