@@ -27,7 +27,7 @@ Gemini implementation and deeper Cloud workflows → [Google Dev Kit](../google-
 
 ## Upstream
 
-`android-compose` refs: [android/skills](https://github.com/android/skills) (Apache-2.0) at `6daa53e`, selectively refreshed against `5815d27` (2026-11-14). `chrome-web` refs: Google Modern Web Guidance 0.0.194 (Apache-2.0), re-verified 2026-11; Chrome Extension Builder 2.3.0 (MIT) for test ideas. Attribution in each skill's `NOTICE.md`. Not an official Google product.
+`android-compose` refs: [android/skills](https://github.com/android/skills) (Apache-2.0) at `6daa53e`, selectively refreshed against `5815d27` (2026-11-14) and `34c494c` (2026-12-04, v1.0.25). `chrome-web` refs: Google Modern Web Guidance 0.0.194 (Apache-2.0), re-verified 2026-11, `chrome-extensions` unchanged through 1.0.3; Chrome Extension Builder 2.3.0 (MIT) for test ideas. Attribution in each skill's `NOTICE.md`. Not an official Google product.
 
 ## twojstar package
 

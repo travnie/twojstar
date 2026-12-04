@@ -18,4 +18,4 @@ Use low-level handlers only when built-in navigation does not cover the requeste
 
 Verify system/hardware back, cancelled gestures, dialogs, tab switching, root exit, deep links and restored state. Primary docs: https://developer.android.com/guide/navigation/navigation-3 and https://developer.android.com/guide/navigation/navigation-event .
 
-Source (reviewed snapshot): https://github.com/android/skills/tree/6daa53ef27fa2aa87827d183a85c06cedceca833/navigation; Navigation 3 recipe index refreshed from https://github.com/android/skills/tree/34c494c3338b336e14c8b7af7f64da7c119a7884/navigation/navigation-3
+Source (reviewed snapshot, both directories): https://github.com/android/skills/tree/34c494c3338b336e14c8b7af7f64da7c119a7884/navigation
