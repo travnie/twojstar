@@ -10,7 +10,7 @@ search/fetch standard, MCP Apps archetypes, stateful-widget patterns and the val
 
 `references/evals.md` condenses Anthropic `mcp-builder` `reference/evaluation.md`; `scripts/eval/` is its harness (Apache-2.0, `anthropics/skills@683bc88`) with twojstar's local fixes, and the stale default model replaced by a required `-m`.
 
-SDK v2 traps (codemod, Zod ^4.2, `register*`, per-request server) checked against Anthropic `mcp-builder` (`anthropics/skills@ca45fc4`, Apache-2.0) on 2026-11-13; WebMCP bridge from ext-apps v2.1.0 (MIT).
+SDK v2 traps (codemod, Zod ^4.2, `register*`, per-request server) checked against Anthropic `mcp-builder` (`anthropics/skills@ca45fc4`, Apache-2.0) on 2026-11-13; WebMCP bridge from ext-apps v2.1.0 (MIT). Upstream check 2026-12-04: `mcp-builder`, Anthropic `mcp-server-dev`/`plugin-dev`/`mcp-tunnels` and ext-apps unchanged since; Skills-over-MCP note gains official TS SDK 2.4.0 support.
 
 ## `plugin-dev`
 
@@ -18,7 +18,7 @@ Condensed from Anthropic **plugin-dev** (Apache-2.0) and re-verified 2026-11 aga
 
 `.app.json` / private-install flow and submission limits in `references/openai.md` adapted from travnie's `openai-dev-kit` (`chatgpt-plugin-builder`, Apache-2.0).
 
-`references/claude-api.md` is a pointer sheet distilled from Anthropic's `claude-api` skill (`anthropics/skills@683bc88`, Apache-2.0) `SKILL.md` drift table and `shared/live-sources.md`.
+`references/claude-api.md` is a pointer sheet distilled from Anthropic's `claude-api` skill (`anthropics/skills@c82f95b`, Apache-2.0, resynced 2026-12-04 from `683bc88`) `SKILL.md` drift table, `shared/live-sources.md` and `shared/api-version-migration.md`.
 
 ## OpenAI Dev Kit (`plugin-dev`, `docs-lookup`)
 
