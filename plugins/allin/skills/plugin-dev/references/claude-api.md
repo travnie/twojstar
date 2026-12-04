@@ -15,7 +15,7 @@ Building against the Claude API / Anthropic SDKs. Source of truth: `claude-platf
 
 | Area | Stale | Current |
 |---|---|---|
-| Thinking | `{type: "enabled", budget_tokens}` | `{type: "adaptive"}` on 4.6+; `budget_tokens` rejected on newest models and on API version `2026-10-21` |
+| Thinking | `{type: "enabled", budget_tokens}` | `{type: "adaptive"}` on 4.6+; `budget_tokens` deprecated on 4.6, rejected (400) on newer models; Haiku 4.5 still takes it |
 | Web search/fetch tool | `web_search_20250305`, `web_fetch_20250910` | `*_20260318` on Claude 4.6+ (Google-managed Vertex AI: basic search only; Azure-hosted Foundry: basic variants) |
 | Files / Skills API | `client.beta.files` / `beta.skills` + beta header | GA `client.files` / `client.skills`, no header |
 | Managed Agents secrets | host-side custom tools | vault credentials substituted at egress |
