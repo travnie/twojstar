@@ -35,4 +35,4 @@ Declare in `server/discover` (spec 2026-07-28+):
 
 ## Implementations
 
-mcp-use's TS SDK auto-discovers a `skills/` directory beside the server (`skills: true|false|{directory}`). Otherwise implement the two methods and the resource reads yourself. Look up current SDK support in the ext-skills `docs/implementations.md`.
+Official TS SDK `@modelcontextprotocol/server` 2.4.0+ (raise the floor where a lockfile holds an older 2.x): `(await loadSkills('./skills')).attach(mcp)` before connecting the transport; `loadSkills` from `@modelcontextprotocol/server/ext/skills/node`, or `await SkillsExtension.load(files)` from `…/ext/skills`. `attach` is marked experimental; manifests are computed from served bytes. mcp-use's TS SDK auto-discovers a `skills/` directory beside the server (`skills: true|false|{directory}`). Otherwise implement the two methods and the resource reads yourself. Look up current SDK support in the ext-skills `docs/implementations.md`.
