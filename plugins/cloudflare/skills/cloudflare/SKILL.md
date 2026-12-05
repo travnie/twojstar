@@ -25,7 +25,7 @@ Upstream default is now the `cf` CLI (beta) unless the project already uses Wran
 - `cloudflare.config.ts`, a new project, or no Cloudflare config → `cf` (`references/cf-cli/`). Don't install Wrangler or create a Wrangler config.
 - Exceptions, checked first: the user explicitly asks for Wrangler → Wrangler. A new **framework** project is created with C3 per `references/frameworks/` and then has Wrangler config, so the first bullet applies.
 
-New Workers and supported Vite-based apps default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/); keep an existing toolchain during unrelated changes.
+New Workers and supported Vite-based apps default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) for checks, formatting and tests; dev, build and deploy stay with the CLI chosen above, and framework projects keep the setup from `references/frameworks/`. Keep an existing toolchain during unrelated changes.
 
 Many docs pages show only Wrangler commands and config; in a `cf` project don't run them or add a Wrangler config. One CLI per project, apart from the `npx wrangler` commands `references/cf-cli/` lists as not yet supported by `cf`. Where a reference or doc names a Wrangler command, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) — never translate from memory.
 
@@ -72,7 +72,7 @@ When products could overlap, decide on the deciding requirement: data shape, con
 
 ## Cloudflare product feedback
 
-On a concrete Cloudflare bug, blocker or workaround, offer to draft a report per [Agent feedback](https://developers.cloudflare.com/cf/agent-feedback/index.md). Show the redacted report; submit only with the user's explicit approval.
+On a concrete Cloudflare bug, blocker or workaround, offer to draft a report per [Agent feedback](https://developers.cloudflare.com/cf/agent-feedback/index.md). Redact tokens and secrets, account/zone IDs, internal hostnames and URLs, emails and request/response bodies; show the redacted report and submit only with the user's explicit approval.
 
 ## Skill feedback
 
