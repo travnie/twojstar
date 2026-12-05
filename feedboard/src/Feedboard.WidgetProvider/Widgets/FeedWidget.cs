@@ -249,7 +249,33 @@ public sealed class FeedWidget : IDisposable
         PushCurrentCard();
     }
 
-    public void OnActionInvoked(WidgetActionInvokedArgs args)
+    public void OnActionInvoked(WidgetActionInvokedArgs args) => HandleAction(args.Verb);
+
+    public void OnWebMessage(string message)
+    {
+        lock (_stateGate)
+        {
+            if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
+        }
+
+        if (message == "ready")
+        {
+            SendWebSnapshot();
+            return;
+        }
+        if (message == "classic")
+        {
+            lock (_stateGate) { _state = _state with { UseWebWidget = false }; }
+            PushCurrentCard();
+            return;
+        }
+        if (message is "refresh" or "settings" or "collapse" ||
+            (message.Length <= 512 && (message.StartsWith("open:", StringComparison.Ordinal) ||
+                                      message.StartsWith("expand:", StringComparison.Ordinal))))
+            HandleAction(message);
+    }
+
+    private void HandleAction(string verb)
     {
         const string expandPrefix = "expand:";
         const string openPrefix = "open:";
@@ -257,7 +283,7 @@ public sealed class FeedWidget : IDisposable
         bool customizing;
         lock (_stateGate) { customizing = _isCustomizing; }
 
-        if (args.Verb == "settings")
+        if (verb == "settings")
         {
             try
             {
@@ -275,14 +301,14 @@ public sealed class FeedWidget : IDisposable
             return;
         }
 
-        if (!customizing && args.Verb == "collapse")
+        if (!customizing && verb == "collapse")
         {
             lock (_stateGate) { _state = _state with { ExpandedArticleId = null }; }
             PushCurrentCard();
             return;
         }
 
-        if (!customizing && args.Verb == "refresh")
+        if (!customizing && verb == "refresh")
         {
             _ = RefreshAsync();
             return;
@@ -290,32 +316,38 @@ public sealed class FeedWidget : IDisposable
 
         if (customizing)
         {
-            if (args.Verb == "customize:done")
+            if (verb == "customize:web")
+            {
+                lock (_stateGate) { _state = _state with { UseWebWidget = !_state.UseWebWidget }; }
+                PushCustomizationCard();
+                return;
+            }
+            if (verb == "customize:done")
             {
                 lock (_stateGate) { _isCustomizing = false; }
                 PushCurrentCard();
                 _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
                 return;
             }
-            if (args.Verb == "customize:all")
+            if (verb == "customize:all")
             {
                 lock (_stateGate) { _state = _state with { SelectedFeedUrls = null, SelectedFeedIds = null }; }
                 PushCustomizationCard();
                 return;
             }
-            if (args.Verb == "customize:page:prev" || args.Verb == "customize:page:next")
+            if (verb == "customize:page:prev" || verb == "customize:page:next")
             {
                 lock (_stateGate)
                 {
-                    _customizationPage += args.Verb.EndsWith("next", StringComparison.Ordinal) ? 1 : -1;
+                    _customizationPage += verb.EndsWith("next", StringComparison.Ordinal) ? 1 : -1;
                     ClampCustomizationPageLocked();
                 }
                 PushCustomizationCard();
                 return;
             }
-            if (args.Verb.StartsWith(customizeTogglePrefix, StringComparison.Ordinal))
+            if (verb.StartsWith(customizeTogglePrefix, StringComparison.Ordinal))
             {
-                var feedId = args.Verb[customizeTogglePrefix.Length..];
+                var feedId = verb[customizeTogglePrefix.Length..];
                 var changed = false;
                 lock (_stateGate)
                 {
@@ -330,9 +362,9 @@ public sealed class FeedWidget : IDisposable
             return;
         }
 
-        if (args.Verb.StartsWith(expandPrefix, StringComparison.Ordinal))
+        if (verb.StartsWith(expandPrefix, StringComparison.Ordinal))
         {
-            var articleId = args.Verb[expandPrefix.Length..];
+            var articleId = verb[expandPrefix.Length..];
             var changed = false;
             lock (_stateGate)
             {
@@ -347,9 +379,9 @@ public sealed class FeedWidget : IDisposable
             return;
         }
 
-        if (args.Verb.StartsWith(openPrefix, StringComparison.Ordinal))
+        if (verb.StartsWith(openPrefix, StringComparison.Ordinal))
         {
-            var articleId = args.Verb[openPrefix.Length..];
+            var articleId = verb[openPrefix.Length..];
             FeedArticle? article;
             lock (_stateGate) { article = _articles.FirstOrDefault(x => x.Id == articleId); }
             if (article is not null && Uri.TryCreate(article.Url, UriKind.Absolute, out var uri) &&
@@ -410,6 +442,27 @@ public sealed class FeedWidget : IDisposable
                     customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed)
                 : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, state, updatedAt, size);
             UpdateWidget(template, state);
+            if (!customizing && state.UseWebWidget) SendWebSnapshot();
+        }
+    }
+
+    private void SendWebSnapshot()
+    {
+        string payload;
+        lock (_stateGate)
+        {
+            if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
+            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, _state, _updatedAt);
+        }
+
+        try
+        {
+            WidgetManager.GetDefault().SendMessageToContent(_id, payload);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or NotSupportedException)
+        {
+            // Unsupported hosts and pages still loading retain the Adaptive Card fallback.
+            Trace.TraceInformation($"Feedboard web snapshot not delivered: {ex.Message}");
         }
     }
 

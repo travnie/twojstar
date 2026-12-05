@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Feedboard.Core/Feedboard.Core.csproj" />
+    <Compile Include="../../src/Feedboard.WidgetProvider/Widgets/WidgetWebRenderer.cs" Link="WidgetWebRenderer.cs" />
   </ItemGroup>
 </Project>
