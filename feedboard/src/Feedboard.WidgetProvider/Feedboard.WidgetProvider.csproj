@@ -18,6 +18,7 @@
     <Content Include="Assets\Square44x44Logo.png" />
     <Content Include="Assets\Square150x150Logo.png" />
     <Content Include="Assets\StoreLogo.png" />
+    <Content Include="Assets\Widget.html" />
     <Content Include="Assets\WidgetPreview.png" />
     <Content Include="$(SettingsPackageDir)\**\*"
              Exclude="$(SettingsPackageDir)\_xaml\**\*"

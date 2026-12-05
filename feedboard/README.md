@@ -45,7 +45,7 @@ Feedboard.WidgetProvider
 └─ Package.appxmanifest        single-project MSIX + widget registration
 ```
 
-The Windows 11 board is the Windows Widgets host. Third-party widgets are supplied by a packaged Win32 app (or PWA) and the widget UI is an Adaptive Card. Feedboard follows Microsoft's packaged C# provider shape.
+The Windows 11 board is the Windows Widgets host. Feedboard uses Microsoft's packaged C# provider with Adaptive Cards and an optional [web widget](https://learn.microsoft.com/windows/apps/develop/widgets/web-widget-providers). Open the widget's Customize menu, select **Try web layout (EEA)**, then Done. The experimental web layout uses bundled HTML/CSS/JS, a scrollable headline list and responsive columns. No external UI server. Unsupported hosts retain the Adaptive Card; choose classic in Customize or use the web header's classic button to revert. Host rendering still needs on-device verification.
 
 ## Managing feeds
 
@@ -82,7 +82,7 @@ Requirements:
 - Windows 11
 - Visual Studio 2022+ with **WinUI application development**
 - .NET 8
-- Windows App SDK 2.4.x
+- Windows App SDK 2.7.0 (see project references)
 - a package-signing certificate whose subject exactly matches `CN=Feedboard Development`, or a corresponding local manifest publisher override
 
 The CI workflow is the reference packaging path because it creates the temporary sideload signing certificate, package, installer bundle, and provenance attestations together.

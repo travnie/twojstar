@@ -3,13 +3,14 @@ using Feedboard.Widgets;
 using Microsoft.Windows.Widgets.Providers;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using Windows.Storage.Streams;
 
 namespace Feedboard;
 
 [ComVisible(true)]
 [ComDefaultInterface(typeof(IWidgetProvider))]
 [Guid("6890AE95-9824-4DD2-BF3B-B0E3724639F2")]
-public sealed class WidgetProvider : IWidgetProvider
+public sealed class WidgetProvider : IWidgetProvider, IWidgetResourceProvider, IWidgetProviderMessage
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
@@ -45,6 +46,23 @@ public sealed class WidgetProvider : IWidgetProvider
         {
             widget.OnActionInvoked(actionInvokedArgs);
         }
+    }
+
+    public void OnResourceRequested(WidgetResourceRequestedArgs args)
+    {
+        if (!string.Equals(args.Request.Uri, WidgetWebRenderer.Url, StringComparison.Ordinal)) return;
+        var content = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Widget.html"));
+        var response = new WidgetResourceResponse(content, "OK", 200);
+        response.Headers.Add("Content-Type", "text/html; charset=utf-8");
+        response.Headers.Add("Cache-Control", "no-store");
+        args.Response = response;
+    }
+
+    public void OnMessageReceived(WidgetMessageReceivedArgs args)
+    {
+        RecoverRunningWidgets();
+        if (Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
+            widget.OnWebMessage(args.Message);
     }
 
     public void OnCustomizationRequested(WidgetCustomizationRequestedArgs customizationRequestedArgs)

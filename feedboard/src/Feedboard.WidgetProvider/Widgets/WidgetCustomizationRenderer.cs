@@ -80,6 +80,11 @@ public static class WidgetCustomizationRenderer
             }
         }
 
+        body.Add(new JsonObject
+        {
+            ["type"] = "ActionSet",
+            ["actions"] = new JsonArray { Execute("customize:web", state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)") }
+        });
         var footerActions = new JsonArray();
         if (!isLoading && !loadFailed && sources.Count > 0)
             footerActions.Add(Execute("customize:all", "Use all feeds"));

@@ -71,6 +71,9 @@ public static class WidgetCardRenderer
             ["body"] = body
         };
 
+        if (state.UseWebWidget)
+            card["metadata"] = new JsonObject { ["webUrl"] = WidgetWebRenderer.Url };
+
         return card.ToJsonString(JsonOptions);
     }
 
