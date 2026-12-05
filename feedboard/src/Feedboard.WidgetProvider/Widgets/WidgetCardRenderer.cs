@@ -36,7 +36,7 @@ public static class WidgetCardRenderer
             .ToList();
         var body = new JsonArray
         {
-            Header(updatedAt, size, state.ExpandedArticleId is not null)
+            Header(updatedAt, state.ExpandedArticleId is not null)
         };
 
         if (visibleArticles.Count == 0)
@@ -167,7 +167,7 @@ public static class WidgetCardRenderer
         };
     }
 
-    private static JsonObject Header(DateTimeOffset updatedAt, WidgetSize size, bool expanded)
+    private static JsonObject Header(DateTimeOffset updatedAt, bool expanded)
     {
         var actions = new JsonObject
         {
@@ -181,8 +181,6 @@ public static class WidgetCardRenderer
                 Execute("settings", "\u2699", "Open Feedboard Settings")
             }
         };
-        if (size == WidgetSize.Small) return actions;
-
         return new JsonObject
         {
             ["type"] = "ColumnSet",
@@ -239,25 +237,24 @@ public static class WidgetCardRenderer
         var columns = new JsonArray();
         if (!string.IsNullOrWhiteSpace(imageUrl))
         {
+            var image = new JsonObject
+            {
+                ["type"] = "Image",
+                ["url"] = imageUrl,
+                ["width"] = hasThumbnail ? "32px" : "16px",
+                ["style"] = "Default",
+                ["altText"] = hasThumbnail
+                    ? $"Thumbnail for {article.Title}"
+                    : $"{article.FeedTitle} feed icon"
+            };
+            // Width alone preserves the thumbnail aspect ratio.
+            if (!hasThumbnail) image["height"] = "16px";
             columns.Add(new JsonObject
             {
                 ["type"] = "Column",
                 ["width"] = "auto",
                 ["verticalContentAlignment"] = "Center",
-                ["items"] = new JsonArray
-                {
-                    new JsonObject
-                    {
-                        ["type"] = "Image",
-                        ["url"] = imageUrl,
-                        ["width"] = hasThumbnail ? "32px" : "16px",
-                        ["height"] = hasThumbnail ? "32px" : "16px",
-                        ["style"] = "Default",
-                        ["altText"] = hasThumbnail
-                            ? $"Thumbnail for {article.Title}"
-                            : $"{article.FeedTitle} feed icon"
-                    }
-                }
+                ["items"] = new JsonArray { image }
             });
         }
 

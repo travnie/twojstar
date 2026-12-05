@@ -263,7 +263,7 @@ public sealed class FeedWidget : IDisposable
             {
                 // Activate the registered packaged WinUI app, not its raw executable.
                 var appId = $"{Windows.ApplicationModel.Package.Current.Id.FamilyName}!Settings";
-                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
+                using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
                 {
                     UseShellExecute = true
                 });
