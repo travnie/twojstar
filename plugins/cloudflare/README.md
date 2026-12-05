@@ -36,7 +36,7 @@ python plugins/_shared/plugin_ci.py build cloudflare /tmp/cloudflare
 
 ## Upstream sync
 
-Synced with `github.com/cloudflare/skills` at `cbf893b` (2026-11-10). The upstream `cloudflare-app-bootstrap`, `frameworks-on-cloudflare` and `workers-development` skills are folded in as references, plus the HTTP-error triage section. Local patches are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Synced with `github.com/cloudflare/skills` at `47dfc2c` (2026-12-02). The upstream `cloudflare-app-bootstrap`, `frameworks-on-cloudflare` and `workers-development` skills are folded in as references, plus the HTTP-error triage section. Local patches are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Privacy
 

@@ -23,6 +23,8 @@ Docs index: https://developers.cloudflare.com/cf/llms.txt
 | Environment variables | https://developers.cloudflare.com/cf/environment-variables/index.md |
 | Find slow or expensive D1 databases and queries with `cf sql query` | https://developers.cloudflare.com/d1/observability/find-expensive-queries/index.md |
 
+New Workers: `cf init`, then [Vite+](https://viteplus.dev) for checks, formatting and tests; `cf dev`, `cf build`, `cf deploy` stay the dev/build/deploy path.
+
 ## FIRST: check installation and sign in
 
 ```bash
