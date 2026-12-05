@@ -44,3 +44,18 @@ if (rows[0].GetProperty("id").GetString() != "unread" ||
 using var expanded = JsonDocument.Parse(WidgetWebRenderer.Render(articles, Array.Empty<string>(), 2, state with { ExpandedArticleId = "read" }, now));
 if (expanded.RootElement.GetProperty("articles")[0].GetProperty("summary").GetString() != "Summary")
     throw new InvalidOperationException("Expanded article summary missing.");
+
+var sources = Enumerable.Range(1, 654).Select(i => new FeedSource($"https://example.test/{i}", $"Feed {i}")).ToArray();
+using var overview = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 0, false, false, 4, false));
+var overviewBody = overview.RootElement.GetProperty("body");
+if (overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
+    overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
+    throw new InvalidOperationException("Layout controls must precede feeds.");
+foreach (var pageSize in new[] { 1, 4, 7 })
+{
+    using var feedPage = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 1, false, false, pageSize, true));
+    var feedBody = feedPage.RootElement.GetProperty("body");
+    if (feedBody[0].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:overview" ||
+        feedBody.EnumerateArray().Count(x => x.TryGetProperty("selectAction", out _)) != pageSize)
+        throw new InvalidOperationException("Feed selector paging failed.");
+}
