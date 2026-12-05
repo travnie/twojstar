@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {mkdirSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
+import {mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from "node:fs";
 import {basename, extname, join, relative, sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {load, JSON_SCHEMA} from "js-yaml";
@@ -30,26 +30,28 @@ const entries = [], files = [];
 for (const root of roots) {
   const name = basename(root);
   const uri = `skill://${name}/SKILL.md`;
-  const skill = readFileSync(join(root, "SKILL.md"), "utf8");
-  const yaml = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(skill)?.[1];
-  if (!yaml) throw new Error(`Missing skill frontmatter: ${root}`);
-  const frontmatter = load(yaml, {schema:JSON_SCHEMA});
-  if (frontmatter?.name !== name || typeof frontmatter.description !== "string" || !frontmatter.description.trim()) {
-    throw new Error(`Invalid skill identity: ${root}`);
-  }
+  let frontmatter = null;
   const resources = [];
   let size = 0;
   for (const path of walk(root)) {
+    if (resources.length >= 512 || size + statSync(path).size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${root}`);
     const bytes = readFileSync(path);
+    if (size + bytes.length > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${root}`);
     const fileUri = `skill://${name}/${relative(root, path).split(sep).map(encodeURIComponent).join("/")}`;
     const mimeType = mime[extname(path).toLowerCase()] ?? "application/octet-stream";
     const text = bytes.toString("utf8");
     const isText = mimeType !== "application/octet-stream" && Buffer.from(text, "utf8").equals(bytes);
+    if (fileUri === uri) {
+      const yaml = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
+      if (!isText || !yaml) throw new Error(`Missing skill frontmatter: ${root}`);
+      frontmatter = load(yaml, {schema:JSON_SCHEMA});
+      if (frontmatter?.name !== name || typeof frontmatter.description !== "string" || !frontmatter.description.trim()) throw new Error(`Invalid skill identity: ${root}`);
+    }
     resources.push({uri:fileUri, digest:`sha256:${createHash("sha256").update(bytes).digest("hex")}`, size:bytes.length});
     files.push({uri:fileUri, mimeType, ...(isText ? {text} : {blob:bytes.toString("base64")})});
     size += bytes.length;
   }
-  if (resources.length > 512 || size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${root}`);
+  if (!frontmatter) throw new Error(`Missing skill frontmatter: ${root}`);
   entries.push({uri, frontmatter, resources});
 }
 
