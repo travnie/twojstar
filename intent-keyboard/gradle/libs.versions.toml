@@ -4,7 +4,7 @@ androidCompileSdk = "37"
 androidMinSdk = "26"
 coroutines = "1.11.0"
 junit4 = "4.13.2"
-ktor = "3.6.1"
+ktor = "3.6.2"
 litertLm = "0.20.0"
 serialization = "1.13.0"
 
