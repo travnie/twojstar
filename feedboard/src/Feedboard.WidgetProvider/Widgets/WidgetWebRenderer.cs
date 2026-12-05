@@ -10,11 +10,13 @@ public static class WidgetWebRenderer
 
     public static string Render(
         IReadOnlyList<FeedArticle> articles, IReadOnlyList<string> errors,
-        int visibleFeedCount, WidgetState state, DateTimeOffset updatedAt)
+        int visibleFeedCount, WidgetState state, DateTimeOffset updatedAt, long revision = 0)
     {
         var read = new HashSet<string>(state.ReadArticleIds ?? Array.Empty<string>(), StringComparer.Ordinal);
         return JsonSerializer.Serialize(new
         {
+            revision,
+            unreadCount = articles.Count(x => !read.Contains(x.Id)),
             updated = updatedAt.LocalDateTime.ToString("HH:mm"),
             visibleFeedCount,
             errors = errors.Take(3),

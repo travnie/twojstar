@@ -36,6 +36,7 @@ public sealed class FeedWidget : IDisposable
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
     private bool _isCustomizing;
+    private long _webRevision;
     private volatile bool _disposed;
 
     public FeedWidget(string id, string customState, WidgetSize size)
@@ -249,7 +250,10 @@ public sealed class FeedWidget : IDisposable
         PushCurrentCard();
     }
 
-    public void OnActionInvoked(WidgetActionInvokedArgs args) => HandleAction(args.Verb);
+    public void OnActionInvoked(WidgetActionInvokedArgs args)
+    {
+        lock (_publishGate) HandleAction(args.Verb);
+    }
 
     public void OnWebMessage(string message)
     {
@@ -318,7 +322,11 @@ public sealed class FeedWidget : IDisposable
         {
             if (verb == "customize:web")
             {
-                lock (_stateGate) { _state = _state with { UseWebWidget = !_state.UseWebWidget }; }
+                lock (_stateGate)
+                {
+                    if (!_isCustomizing) return;
+                    _state = _state with { UseWebWidget = !_state.UseWebWidget };
+                }
                 PushCustomizationCard();
                 return;
             }
@@ -452,14 +460,17 @@ public sealed class FeedWidget : IDisposable
         lock (_stateGate)
         {
             if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
-            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, _state, _updatedAt);
+            // Timestamp-based revision survives provider restarts; state lock orders captures.
+            _webRevision = Math.Max(_webRevision + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, _state, _updatedAt, _webRevision);
         }
 
         try
         {
             WidgetManager.GetDefault().SendMessageToContent(_id, payload);
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or NotSupportedException
+            or NotImplementedException or ArgumentException or UnauthorizedAccessException)
         {
             // Unsupported hosts and pages still loading retain the Adaptive Card fallback.
             Trace.TraceInformation($"Feedboard web snapshot not delivered: {ex.Message}");
