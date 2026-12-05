@@ -34,7 +34,7 @@ header button { min-width: 25px; height: 25px; padding: 2px 4px; font-size: 14px
 #errors { flex: none; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
 @media (min-width: 420px) { #list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 2px 6px; } }
 @media (max-width: 200px) { .row img.thumbnail { width: 24px; height: 24px; } }
-#mode { font-size: 11px; }
+#mode { font-size: 11px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body[data-layout="compact"] #list { gap: 1px 5px; }
 body[data-layout="compact"] .row { align-items: center; padding: 3px 2px; gap: 4px; }
 body[data-layout="compact"] .row .title { -webkit-line-clamp: 1; }
@@ -93,7 +93,7 @@ function render(data) {
     const names = { comfortable: "Comfortable", compact: "Compact", magazine: "Magazine" };
     const next = { comfortable: "compact", compact: "magazine", magazine: "comfortable" };
     mode.disabled = false;
-    mode.textContent = { comfortable: "☷", compact: "☰", magazine: "▦" }[layout];
+    mode.textContent = names[layout];
     mode.title = names[layout] + " layout. Switch to " + names[next[layout]];
     mode.setAttribute("aria-label", mode.title);
     const previousScroll = list.scrollTop;

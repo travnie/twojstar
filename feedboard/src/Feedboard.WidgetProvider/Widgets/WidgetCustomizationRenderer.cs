@@ -95,13 +95,6 @@ public static class WidgetCustomizationRenderer
         }
     };
 
-    private static JsonObject Actions(params JsonObject[] actions)
-    {
-        var array = new JsonArray();
-        foreach (var action in actions) array.Add(action);
-        return ActionSet(array);
-    }
-
     private static JsonObject ActionSet(JsonArray actions) => new()
     {
         ["type"] = "ActionSet",
