@@ -56,7 +56,6 @@ internal sealed class WidgetProviderFactory<T> : Com.IClassFactory
     where T : IWidgetProvider, new()
 {
     private const int ClassENoAggregation = -2_147_221_232;
-    private const int ENoInterface = -2_147_467_262;
 
     public int CreateInstance(IntPtr pUnkOuter, ref Guid riid, out IntPtr ppvObject)
     {
@@ -66,16 +65,17 @@ internal sealed class WidgetProviderFactory<T> : Com.IClassFactory
             Marshal.ThrowExceptionForHR(ClassENoAggregation);
         }
 
-        if (riid == typeof(T).GUID || riid == Guid.Parse(Com.Guids.IUnknown))
+        var provider = MarshalInspectable<IWidgetProvider>.FromManaged(new T());
+        try
         {
-            ppvObject = MarshalInspectable<IWidgetProvider>.FromManaged(new T());
+            // Return the requested COM interface, not a base-interface pointer.
+            var iid = riid == typeof(T).GUID ? typeof(IWidgetProvider).GUID : riid;
+            return Marshal.QueryInterface(provider, ref iid, out ppvObject);
         }
-        else
+        finally
         {
-            Marshal.ThrowExceptionForHR(ENoInterface);
+            Marshal.Release(provider);
         }
-
-        return 0;
     }
 
     public int LockServer(bool fLock) => 0;

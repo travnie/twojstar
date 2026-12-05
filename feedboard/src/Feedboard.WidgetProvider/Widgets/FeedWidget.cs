@@ -257,6 +257,11 @@ public sealed class FeedWidget : IDisposable
 
     public void OnWebMessage(string message)
     {
+        lock (_publishGate) HandleWebMessage(message);
+    }
+
+    private void HandleWebMessage(string message)
+    {
         lock (_stateGate)
         {
             if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
@@ -327,6 +332,12 @@ public sealed class FeedWidget : IDisposable
                     if (!_isCustomizing) return;
                     _state = _state with { UseWebWidget = !_state.UseWebWidget };
                 }
+                PushCustomizationCard();
+                return;
+            }
+            if (verb == "customize:web-images")
+            {
+                lock (_stateGate) { _state = _state with { WebImages = !_state.WebImages }; }
                 PushCustomizationCard();
                 return;
             }
@@ -460,8 +471,8 @@ public sealed class FeedWidget : IDisposable
         lock (_stateGate)
         {
             if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
-            // Timestamp-based revision survives provider restarts; state lock orders captures.
-            _webRevision = Math.Max(_webRevision + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            // QPC is monotonic across provider processes on this boot.
+            _webRevision = Math.Max(_webRevision + 1, Stopwatch.GetTimestamp());
             payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, _state, _updatedAt, _webRevision);
         }
 

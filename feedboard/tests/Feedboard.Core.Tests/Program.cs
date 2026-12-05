@@ -27,7 +27,10 @@ var articles = new[]
     new FeedArticle("read", "Feed", "Read", "https://example.test/1", "Summary", now, "https://example.test/icon.png", null),
     new FeedArticle("unread", "Feed", "<script>title</script>", "https://example.test/2", "Details", now.AddMinutes(-1), "https://example.test/icon.png", "file:///unsafe.png")
 };
-state = state with { ReadArticleIds = new[] { "read" }, UseWebWidget = true };
+using var privateSnapshot = JsonDocument.Parse(WidgetWebRenderer.Render(articles, Array.Empty<string>(), 2, state with { UseWebWidget = true }, now));
+if (privateSnapshot.RootElement.GetProperty("articles")[0].GetProperty("image").ValueKind != JsonValueKind.Null)
+    throw new InvalidOperationException("Remote images must be opt-in.");
+state = state with { ReadArticleIds = new[] { "read" }, UseWebWidget = true, WebImages = true };
 using var snapshot = JsonDocument.Parse(WidgetWebRenderer.Render(articles, new[] { "Offline" }, 2, state, now));
 var rows = snapshot.RootElement.GetProperty("articles");
 if (rows[0].GetProperty("id").GetString() != "unread" ||

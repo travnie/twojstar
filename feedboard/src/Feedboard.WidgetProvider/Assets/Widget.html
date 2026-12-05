@@ -25,9 +25,10 @@ header button { min-width: 25px; height: 25px; padding: 2px 4px; font-size: 14px
 .read .title { font-weight: 400; opacity: .72; }
 .meta { display: block; opacity: .65; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .detail { padding: 6px; grid-column: 1 / -1; overflow-wrap: anywhere; }
-.detail p { margin: 5px 0; white-space: pre-wrap; }
+.detail p, .detail .summary { display: block; margin: 5px 0; white-space: pre-wrap; }
 .detail img { display: block; max-width: 100%; max-height: 100px; object-fit: contain; border-radius: 4px; margin: 4px 0; }
 .detail img:not(.thumbnail) { width: 16px; height: 16px; }
+.detail .open-detail { display: block; width: 100%; text-align: start; cursor: pointer; }
 .detail button { border-color: color-mix(in srgb, CanvasText 25%, transparent); padding: 5px; }
 #errors { flex: none; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
 @media (min-width: 420px) { #list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 2px 6px; } }
@@ -89,9 +90,9 @@ function render(data) {
     for (const article of data.articles) {
         if (article.id === data.expandedId) {
             const detail = el("section", "detail");
-            appendImage(detail, article);
-            detail.append(el("strong", "", article.title), el("p", "meta", article.feedTitle), el("p", "", article.summary || "No summary available."));
-            const open = el("button", "", "Open article ↗");
+            const open = el("button", "open-detail");
+            appendImage(open, article);
+            open.append(el("strong", "", article.title), el("span", "meta", article.feedTitle), el("span", "summary", article.summary || "No summary available."), el("span", "meta", "Open article ↗"));
             open.dataset.articleId = article.id;
             open.addEventListener("click", () => send("open:" + article.id));
             detail.append(open);
@@ -110,7 +111,7 @@ function render(data) {
     }
     list.replaceChildren(fragment);
     list.scrollTop = data.expandedId !== lastExpanded ? 0 : previousScroll;
-    const restoreId = focusBack ? lastExpanded : focusedArticle;
+    const restoreId = focusBack && !data.expandedId ? lastExpanded : focusedArticle;
     if (restoreId != null) {
         const target = Array.from(list.querySelectorAll("button[data-article-id]"))
             .find(button => button.dataset.articleId === restoreId);

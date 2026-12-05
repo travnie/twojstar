@@ -32,8 +32,8 @@ public static class WidgetWebRenderer
                     x.Id, x.Title, x.FeedTitle,
                     summary = x.Id == state.ExpandedArticleId ? x.Summary : null,
                     date = x.Published?.LocalDateTime.ToString("dd MMM HH:mm"),
-                    image = SafeImage(x.ThumbnailUrl) ?? SafeImage(x.FaviconUrl),
-                    thumbnail = SafeImage(x.ThumbnailUrl) is not null,
+                    image = state.WebImages ? SafeImage(x.ThumbnailUrl) ?? SafeImage(x.FaviconUrl) : null,
+                    thumbnail = state.WebImages && SafeImage(x.ThumbnailUrl) is not null,
                     read = read.Contains(x.Id)
                 })
         }, JsonOptions);
