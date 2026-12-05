@@ -117,7 +117,7 @@ function render(data) {
         const target = Array.from(list.querySelectorAll("button[data-article-id]"))
             .find(button => button.dataset.articleId === restoreId);
         (target || byId("refresh")).focus({ preventScroll: true });
-        target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (target && data.expandedId !== lastExpanded) target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     lastExpanded = data.expandedId;
 }
