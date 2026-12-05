@@ -36,7 +36,7 @@ public static class WidgetCardRenderer
             .ToList();
         var body = new JsonArray
         {
-            Header(updatedAt, state.ExpandedArticleId is not null)
+            Header(updatedAt, state.ExpandedArticleId is not null, state.UseWebWidget)
         };
 
         if (visibleArticles.Count == 0)
@@ -170,8 +170,11 @@ public static class WidgetCardRenderer
         };
     }
 
-    private static JsonObject Header(DateTimeOffset updatedAt, bool expanded)
+    private static JsonObject Header(DateTimeOffset updatedAt, bool expanded, bool useWebWidget)
     {
+        var layout = Execute("layout", useWebWidget ? "Classic" : "Web",
+            useWebWidget ? "Return to classic layout" : "Try web layout");
+        if (!useWebWidget) layout["$when"] = "${$host.isWebSupported}";
         var actions = new JsonObject
         {
             ["type"] = "ActionSet",
@@ -181,7 +184,8 @@ public static class WidgetCardRenderer
                 expanded
                     ? Execute("collapse", "\u2190", "Back to headlines")
                     : Execute("refresh", "\u21bb", $"Refresh feeds (last updated {updatedAt.LocalDateTime:HH:mm})"),
-                Execute("settings", "\u2699", "Open Feedboard Settings")
+                Execute("settings", "\u2699", "Open Feedboard Settings"),
+                layout
             }
         };
         return new JsonObject
