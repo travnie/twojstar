@@ -1,6 +1,7 @@
 import { apiOrigin } from "./api-origin.js";
 import { activePlaylistIndex, submitPlaybackForm } from "./playback-submission.js";
 import { relayForSource, type ProviderRelayMap } from "./provider-relay.ts";
+import { isNativeTvpiUrl } from "./tvpi-link.js";
 
 type RelayTargetOptions = {
   origin?: string;
@@ -24,6 +25,8 @@ export function relayTarget(
   }
 
   if (!["http:", "https:"].includes(source.protocol)) return null;
+  // TVPI playlists already support CORS; no redundant Worker relay.
+  if (isNativeTvpiUrl(source.href)) return null;
 
   const providerRelay = relayForSource(source, providerRelays);
   if (providerRelay) return providerRelay;

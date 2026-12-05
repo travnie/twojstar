@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { isRecoverableHlsError, shouldWaitForHlsRecovery } from "../public/playback-recovery-policy.js";
-import { tvpiLink } from "../public/tvpi-link.js";
+import { isNativeTvpiUrl, nativeTvpiUrl, tvpiLink } from "../public/tvpi-link.js";
 import { parseProviderRelays } from "../public/provider-relay.js";
 import { relayTarget } from "../public/stream-bridge.js";
 import { activePlaylistIndex, playbackSubmissionContext, setActivePlaylistIndex, submitPlaybackForm } from "../public/playback-submission.js";
@@ -14,6 +14,13 @@ assert.deepEqual(tvpiLink("#tvpi=tvp1"), {
 assert.equal(tvpiLink("#tvpi=../tvp1"), null);
 assert.equal(tvpiLink("#tvpi=https%3A%2F%2Fexample.com%2Ftvp1"), null);
 assert.equal(tvpiLink("#player"), null);
+const tvpi = tvpiLink("#tvpi=tvp1");
+assert.equal(nativeTvpiUrl(tvpi.hubAlias), tvpi.url);
+assert.equal(nativeTvpiUrl("https://bartek.lol/tv/tvp1.m3u8?x=1"), "https://bartek.lol/tv/tvp1.m3u8?x=1");
+assert.equal(isNativeTvpiUrl(tvpi.url), true);
+assert.equal(isNativeTvpiUrl("https://tvpi.travny.workers.dev.evil.test/tvp1.m3u8"), false);
+assert.equal(isNativeTvpiUrl("https://tvpi.travny.workers.dev/other/tvp1.m3u8"), false);
+assert.equal(relayTarget(tvpi.url, { bundledUrls: new Set([tvpi.url]) }), null);
 
 const origin = "https://streambench.example";
 const httpRadio = "http://radio.example/live.mp3?token=abc";
