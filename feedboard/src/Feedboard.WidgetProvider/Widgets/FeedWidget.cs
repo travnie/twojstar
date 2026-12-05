@@ -263,10 +263,10 @@ public sealed class FeedWidget : IDisposable
             {
                 // Activate the registered packaged WinUI app, not its raw executable.
                 var appId = $"{Windows.ApplicationModel.Package.Current.Id.FamilyName}!Settings";
-                using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
                 {
                     UseShellExecute = true
-                });
+                })?.Dispose();
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
             {
