@@ -257,6 +257,24 @@ public sealed class FeedWidget : IDisposable
         bool customizing;
         lock (_stateGate) { customizing = _isCustomizing; }
 
+        if (args.Verb == "settings")
+        {
+            try
+            {
+                // Activate the registered packaged WinUI app, not its raw executable.
+                var appId = $"{Windows.ApplicationModel.Package.Current.Id.FamilyName}!Settings";
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+            {
+                Trace.TraceError($"Feedboard failed to open settings: {ex}");
+            }
+            return;
+        }
+
         if (!customizing && args.Verb == "refresh")
         {
             _ = RefreshAsync();
