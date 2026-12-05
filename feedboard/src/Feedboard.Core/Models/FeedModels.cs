@@ -66,4 +66,33 @@ public sealed record WidgetState(
     IReadOnlyList<string>? ReadArticleIds = null,
     IReadOnlyList<string>? SelectedFeedIds = null,
     bool UseWebWidget = false,
-    bool WebImages = false);
+    bool WebImages = false,
+    string? WebLayout = null);
+
+public static class WebLayouts
+{
+    public const string Comfortable = "comfortable";
+    public const string Compact = "compact";
+    public const string Magazine = "magazine";
+
+    public static string Normalize(string? value) => value switch
+    {
+        Compact => Compact,
+        Magazine => Magazine,
+        _ => Comfortable
+    };
+
+    public static string Next(string? value) => Normalize(value) switch
+    {
+        Comfortable => Compact,
+        Compact => Magazine,
+        _ => Comfortable
+    };
+
+    public static string Label(string? value) => Normalize(value) switch
+    {
+        Compact => "Compact",
+        Magazine => "Magazine",
+        _ => "Comfortable"
+    };
+}
