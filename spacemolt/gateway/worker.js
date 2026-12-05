@@ -26,6 +26,8 @@ import {
   buyFillOverCap,
 } from "./contracts.js";
 
+import {SKILL_CAPABILITIES, SKILL_INSTRUCTIONS, SKILL_TOOL, cached, skillTool, skillRpc} from "./skills.js";
+
 const GAME = "https://game.spacemolt.com";
 const VERSION = "2026-10-11.1";
 const STATE_KEY = "session:v2";
@@ -273,6 +275,7 @@ async function runCommand(env, tool, action, payload, allowIrreversible) {
 }
 
 async function runTool(name, args, env) {
+  if (name === SKILL_TOOL.name) return skillTool(args);
   if (name === "spacemolt_health") {
     const clerk = Boolean(env.SPACEMOLT_CLERK_API_KEY);
     const player = Boolean(env.SPACEMOLT_PLAYER_ID);
@@ -294,8 +297,9 @@ async function runTool(name, args, env) {
   return {error:"unknown_tool"};
 }
 
-function mcpToolResult(id, out) {
+function mcpToolResult(id, out, modern) {
   return {reply:{jsonrpc:"2.0",id,result:{
+    ...(modern ? {resultType:"complete"} : {}),
     content:[{type:"text",text:JSON.stringify(out)}],
     structuredContent:out,
     isError:Boolean(out?.error)
@@ -304,6 +308,38 @@ function mcpToolResult(id, out) {
 
 // 2024-11-05 is left out: it uses the HTTP+SSE transport, which this Worker does not serve.
 const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26"];
+const MODERN_MCP_VERSION = "2026-07-28";
+const SERVER_INFO = {name:"gremlin-spacemolt-gateway",version:VERSION};
+const MCP_CAPABILITIES = {tools:{}, ...SKILL_CAPABILITIES};
+
+function headerValue(value) {
+  if (!value?.startsWith("=?base64?")) return value;
+  const match = /^=\?base64\?([A-Za-z0-9+/=]+)\?=$/.exec(value);
+  if (!match) return null;
+  try {
+    return new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(match[1]), c => c.charCodeAt(0)));
+  } catch { return null; }
+}
+
+function modernRequest(req, msg) {
+  const version = req.headers.get("mcp-protocol-version");
+  const meta = msg?.params?._meta;
+  const requested = meta?.["io.modelcontextprotocol/protocolVersion"];
+  const modern = requested !== undefined || (version !== null && !MCP_PROTOCOL_VERSIONS.includes(version) && version !== "2025-11-25") || msg?.method === "server/discover";
+  if (!modern) return {modern:false};
+  const fail = (code,message,data) => ({modern:true,error:{code,message,...(data ? {data} : {})}});
+  if (!version || version !== requested || req.headers.get("mcp-method") !== msg?.method) {
+    return fail(-32020,"Missing or mismatched MCP request headers");
+  }
+  if (version !== MODERN_MCP_VERSION) return fail(-32022,"Unsupported protocol version",{supported:[MODERN_MCP_VERSION],requested:version});
+  const name = msg.method === "tools/call" ? msg.params?.name : msg.method === "resources/read" || msg.method === "prompts/get" ? (msg.params?.uri ?? msg.params?.name) : undefined;
+  if (["tools/call","resources/read","prompts/get"].includes(msg.method) && (typeof name !== "string" || headerValue(req.headers.get("mcp-name")) !== name)) {
+    return fail(-32020,"Missing or mismatched Mcp-Name");
+  }
+  const capabilities = meta?.["io.modelcontextprotocol/clientCapabilities"];
+  if (!capabilities || typeof capabilities !== "object" || Array.isArray(capabilities)) return fail(-32602,"Missing client capabilities");
+  return {modern:true};
+}
 
 const NO_REPLY = {status:202};
 const PARSE_FAILED = Symbol("parse_failed");
@@ -314,9 +350,15 @@ async function handleMcp(req, env) {
   const body = await req.json().catch(() => PARSE_FAILED);
   if (body === PARSE_FAILED) return jsonResponse({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Parse error"}},400);
   if (!Array.isArray(body)) {
-    const out = await handleMcpMessage(body, env);
+    const mode = modernRequest(req, body);
+    if (mode.error) return jsonResponse({jsonrpc:"2.0",id:body?.id ?? null,error:mode.error},400);
+    const out = await handleMcpMessage(body, env, mode.modern);
     if (out === NO_REPLY) return new Response(null,{status:202,headers:{"access-control-allow-origin":"*"}});
     return jsonResponse(out.reply, out.status);
+  }
+  const batchVersion = req.headers.get("mcp-protocol-version");
+  if ((batchVersion !== null && !MCP_PROTOCOL_VERSIONS.includes(batchVersion) && batchVersion !== "2025-11-25") || body.some(msg => msg?.params?._meta?.["io.modelcontextprotocol/protocolVersion"] !== undefined || msg?.method === "server/discover")) {
+    return jsonResponse({jsonrpc:"2.0",id:null,error:{code:-32600,message:"Batch not supported in modern MCP"}},400);
   }
   // JSON-RPC batch (allowed by the 2025-03-26 revision we still advertise).
   if (!body.length) return jsonResponse({jsonrpc:"2.0",id:null,error:{code:-32600,message:"Invalid Request"}},400);
@@ -329,33 +371,43 @@ async function handleMcp(req, env) {
   return jsonResponse(replies);
 }
 
-async function handleMcpMessage(msg, env) {
+async function handleMcpMessage(msg, env, modern = false) {
   const id = msg?.id ?? null;
   if (msg?.jsonrpc !== "2.0" || typeof msg.method !== "string" || !msg.method) return {reply:{jsonrpc:"2.0",id,error:{code:-32600,message:"Invalid Request"}}, status:400};
   // Only id-less messages are notifications; a notifications/* method sent with an id gets Method not found.
   if (msg.id === undefined) return NO_REPLY;
-  if (msg.method === "ping") return {reply:{jsonrpc:"2.0",id,result:{}}};
-  if (msg.method === "initialize") {
+  if (msg.method === "ping") return {reply:{jsonrpc:"2.0",id,result:modern ? {resultType:"complete"} : {}}};
+  if (msg.method === "server/discover" && modern) {
+    return {reply:{jsonrpc:"2.0",id,result:{
+      ...cached, supportedVersions:[MODERN_MCP_VERSION], capabilities:MCP_CAPABILITIES,
+      _meta:{"io.modelcontextprotocol/serverInfo":SERVER_INFO}, instructions:SKILL_INSTRUCTIONS
+    }}};
+  }
+  if (msg.method === "initialize" && !modern) {
     return {reply:{jsonrpc:"2.0",id,result:{
       protocolVersion: MCP_PROTOCOL_VERSIONS.includes(msg.params?.protocolVersion) ? msg.params.protocolVersion : MCP_PROTOCOL_VERSIONS[0],
-      capabilities:{tools:{}},
-      serverInfo:{name:"gremlin-spacemolt-gateway",version:VERSION}
+      capabilities:MCP_CAPABILITIES,
+      serverInfo:SERVER_INFO,
+      instructions:SKILL_INSTRUCTIONS
     }}};
   }
   if (msg.method === "tools/list") {
-    return {reply:{jsonrpc:"2.0",id,result:{tools:mcpTools()}}};
+    return {reply:{jsonrpc:"2.0",id,result:{...(modern ? cached : {}), tools:[...mcpTools(), SKILL_TOOL]}}};
   }
+  const skill = skillRpc(msg.method, msg.params);
+  if (skill) return {reply:{jsonrpc:"2.0",id,...skill}};
   if (msg.method === "tools/call") {
     try {
-      const out = await runTool(msg.params?.name, msg.params?.arguments || {}, env);
-      return mcpToolResult(id, out);
+      const args = msg.params?.arguments;
+      const out = await runTool(msg.params?.name, msg.params?.name === SKILL_TOOL.name ? args : args || {}, env);
+      return mcpToolResult(id, out, modern);
     } catch (err) {
       console.error("SpaceMolt MCP call failed", err);
       const rejected = gameRejection(err);
-      return mcpToolResult(id, rejected ? {error:"game_rejected", code:rejected} : {error:"gateway_error"});
+      return mcpToolResult(id, rejected ? {error:"game_rejected", code:rejected} : {error:"gateway_error"}, modern);
     }
   }
-  return {reply:{jsonrpc:"2.0",id,error:{code:-32601,message:"Method not found"}}};
+  return {reply:{jsonrpc:"2.0",id,error:{code:-32601,message:"Method not found"}}, ...(modern ? {status:404} : {})};
 }
 
 // Defaults; DAILY_MAX_STEPS / DAILY_LOOP_BUDGET_SECONDS vars override. Free plan caps an
@@ -1305,7 +1357,7 @@ export default {
     const reqUrl = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null,{status:204,headers:{
       "access-control-allow-origin":"*",
-      "access-control-allow-headers":"authorization, content-type, mcp-protocol-version",
+      "access-control-allow-headers":"authorization, content-type, mcp-protocol-version, mcp-method, mcp-name",
       "access-control-allow-methods":"GET, POST, OPTIONS"
     }});
     if (reqUrl.pathname === "/health" && req.method === "GET") {
