@@ -21,6 +21,10 @@ assert.equal(isNativeTvpiUrl(tvpi.url), true);
 assert.equal(isNativeTvpiUrl("https://tvpi.travny.workers.dev.evil.test/tvp1.m3u8"), false);
 assert.equal(isNativeTvpiUrl("https://tvpi.travny.workers.dev/other/tvp1.m3u8"), false);
 assert.equal(relayTarget(tvpi.url, { bundledUrls: new Set([tvpi.url]) }), null);
+assert.equal(relayTarget(tvpi.url, {
+  bundledUrls: new Set([tvpi.url]), portable: true,
+})?.searchParams.get("url"), tvpi.url);
+assert.equal(relayTarget(tvpi.url, { portable: true }), null);
 
 const origin = "https://streambench.example";
 const httpRadio = "http://radio.example/live.mp3?token=abc";

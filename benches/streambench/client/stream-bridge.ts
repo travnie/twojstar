@@ -7,6 +7,7 @@ type RelayTargetOptions = {
   origin?: string;
   bundledUrls?: Set<string>;
   providerRelays?: ProviderRelayMap;
+  portable?: boolean;
 };
 
 export function relayTarget(
@@ -15,6 +16,7 @@ export function relayTarget(
     origin = "https://streambench.invalid",
     bundledUrls = new Set<string>(),
     providerRelays = new Map<string, string>(),
+    portable = false,
   }: RelayTargetOptions = {},
 ): URL | null {
   let source: URL;
@@ -25,8 +27,8 @@ export function relayTarget(
   }
 
   if (!["http:", "https:"].includes(source.protocol)) return null;
-  // TVPI playlists already support CORS; no redundant Worker relay.
-  if (isNativeTvpiUrl(source.href)) return null;
+  // Hosted playback can use TVPI directly. Portable WebViews need the restricted relay.
+  if (!portable && isNativeTvpiUrl(source.href)) return null;
 
   const providerRelay = relayForSource(source, providerRelays);
   if (providerRelay) return providerRelay;
@@ -56,6 +58,7 @@ if (typeof document !== "undefined") {
     origin: apiOrigin(),
     bundledUrls: window.streambenchBundledUrls,
     providerRelays: window.streambenchProviderRelays,
+    portable: Boolean(window.__STREAMBENCH_BACKEND__),
   });
 
   form?.addEventListener("submit", () => {

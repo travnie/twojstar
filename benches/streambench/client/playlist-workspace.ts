@@ -339,7 +339,7 @@ function openCreator() {
     ui.url.setCustomValidity("");
     return;
   }
-  if (sourceItems.some((entry) => effectiveItem(entry).url === item.url)) {
+  if (sourceItems.some((entry) => nativeTvpiUrl(effectiveItem(entry).url) === nativeTvpiUrl(item.url))) {
     setWorkspaceStatus("Ten adres już jest na aktualnej playliście", "error");
     return;
   }
@@ -422,7 +422,8 @@ function renderLibrary() {
 function exportedItems() {
   return sourceItems
     .map(effectiveItem)
-    .filter((item) => !library.isHidden(item));
+    .filter((item) => !library.isHidden(item))
+    .map((item) => ({ ...item, url: nativeTvpiUrl(item.url) }));
 }
 
 function exportText() {
@@ -483,7 +484,7 @@ function openTvpiLink() {
     providerId: "direct",
     url: location.protocol === "file:" ? link.url : link.hubAlias,
   });
-  playItem({ ...item, radio: false, external: false }, index, { mutedFallback: true });
+  playItem({ ...item, url: nativeTvpiUrl(item.url), radio: false, external: false }, index, { mutedFallback: true });
 }
 
 window.addEventListener("streambench:defaults-ready", () => {
@@ -564,7 +565,7 @@ ui.editForm.addEventListener("submit", (event) => {
     };
 
     if (creatingItem) {
-      if (sourceItems.some((entry) => effectiveItem(entry).url === url.href)) {
+      if (sourceItems.some((entry) => nativeTvpiUrl(effectiveItem(entry).url) === nativeTvpiUrl(url.href))) {
         throw new Error("duplicate url");
       }
       const added = classifyItem({
