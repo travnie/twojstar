@@ -74,7 +74,7 @@
       "name": "github",
       "source": "./plugins/github",
       "description": "GitHub operations and merge-gate workflows paired with GitHub's official remote MCP toolset.",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "displayName": "GitHub",
       "category": "Developer Tools"
     },

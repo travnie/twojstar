@@ -21,7 +21,7 @@ If an Actions workflow already covers the job (build, lint, tests, generators, d
 - MCP `github:*` tools stay fine for **other** repos you have not cloned (reading a file elsewhere, searching code across the org) and for things `gh` cannot do.
 - **Local Claude Code (full `gh`, the user's own auth):** nothing is proxied; GraphQL, search, secrets and branch deletion all work. Reach for what the sandbox can't do:
   - Gate: `gh pr view --json reviewDecision,mergeStateStatus,statusCheckRollup`, `gh pr checks --watch`, `gh ruleset check BRANCH` / `gh ruleset view` (explains a `BLOCKED` merge), threads via `gh api graphql` (`references/pr-merge-gate.md`).
-  - Merge: `gh pr merge --squash --delete-branch`, or `--auto` to merge once checks pass. Local branches: `git branch -d`.
+  - Merge: `gh pr merge --squash --delete-branch --match-head-commit SHA`; `--auto` only where rulesets enforce the whole gate (see Merging a PR). Local branches: `git branch -d`.
   - CI: `gh run watch ID --exit-status`, `gh run rerun ID --failed`, `gh run download ID` for artifacts, `gh workflow run NAME --ref BRANCH`.
   - Other: `gh release create TAG --generate-notes`, `gh secret set NAME`, `gh search code`, `gh search prs`, `gh search issues`, `gh pr checkout N`.
   - Token scopes bite: pushing `.github/workflows/*` needs the `workflow` scope on the credential git actually uses. Stored classic `gh` auth used by git (`gh auth setup-git`): `gh auth refresh -s workflow` (doesn't apply while `GH_TOKEN`/`GITHUB_TOKEN` is set, which overrides it). Fine-grained PAT or GitHub App: grant `Workflows: write`. Anything else: update that credential.
@@ -52,7 +52,7 @@ Hard rule learned the hard way: **never hit `api.github.com` unauthenticated** (
 | Push / branch | `git push -u origin BRANCH` | `push_files` with a new branch name |
 | Open / update a PR | `gh pr create` / `gh pr edit` | MCP `create_pull_request` / `update_pull_request` |
 | PR status, checks, reviews | `gh pr view --json …`, `gh pr checks` | MCP `pull_request_read` |
-| Merge a PR (after the gate) | `gh pr merge` | MCP `merge_pull_request` |
+| Merge a PR (after the gate) | `gh pr merge --match-head-commit SHA` | MCP `merge_pull_request` with `expectedHeadSha` |
 | Search code / repos / issues across GitHub | `gh search …` or MCP `search_*` | MCP `search_*` |
 | **Read Actions run logs** | `gh run view --log-failed` | MCP `get_job_logs` |
 | List / watch workflow runs | `gh run list`, `gh run watch` | MCP `actions_list` / `actions_get` |
@@ -68,7 +68,7 @@ The one rule that bites: **`create_or_update_file` requires the current blob SHA
 
 **Prefer `push_files` whenever more than one file changes together** — it lands them in a single atomic commit and needs no SHA. This is the right tool for lockstep edits (two files that must agree, e.g. a config mirrored across a worker and a generator): one commit, no half-applied state, no SHA juggling.
 
-Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments), `get_latest_release`/`list_releases`. `search_code` is repo-wide and fast; reach for it before cloning to grep.
+Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments; `resolve_thread`/`unresolve_thread` methods take the `PRRT_…` id from `pull_request_read(get_review_comments)`), `get_latest_release`/`list_releases`, `update_dependabot_alert`/`update_code_scanning_alert` (open/dismissed; dismissal needs a reason), `update_secret_scanning_alert` (open/resolved; resolution needs a reason), `list_code_quality_findings`. Toolsets vary by server version and connector URL: go by the live tool list. `search_code` is repo-wide and fast; reach for it before cloning to grep.
 
 ## gh path: auth and install
 
@@ -111,7 +111,7 @@ Both tools take the **whole file as a literal string** and commit whatever you h
 
 ## Merging a PR
 
-Don't just call `gh pr merge`/`merge_pull_request`. Run the gate first: threads resolved, `reviewDecision APPROVED`, `mergeStateStatus CLEAN`, every check green, no CI annotations, rulesets satisfied, commits signed if required. The trap that bites: `gh pr view` exits 0 regardless of what it reports, and `CLEAN` does **not** imply threads are resolved — so query the gate, *read* it, then merge as a separate command; never `gate && merge`. A `BLOCKED` with empty `reviewDecision` and all checks green is usually a repository **ruleset** (invisible to `gh pr view` and classic branch protection). In the chat sandbox the gate is REST-only (`references/pr-merge-gate.md` → REST gate); say which items you couldn't verify. In connector-only chat using `/mcp/x/all`, paginate `pull_request_read(method=get_review_comments)` and inspect each thread's resolution state; still say when rulesets or check-run annotations cannot be verified from the live MCP schema. Full recipes, signed-rebase ff-only merge, and `--force-with-lease` "stale info" recovery: `references/pr-merge-gate.md`.
+Don't just call `gh pr merge`/`merge_pull_request`. Run the gate first: threads resolved, `reviewDecision APPROVED`, `mergeStateStatus CLEAN`, every check green, no CI annotations, rulesets satisfied, commits signed if required. The trap that bites: `gh pr view` exits 0 regardless of what it reports, and `CLEAN` does **not** imply threads are resolved — so query the gate, *read* it, then merge as a separate command; never `gate && merge`. Pin the merge to the gated head (`--match-head-commit` / `expectedHeadSha`); that pins only the head, so re-read the gate after any edit, review or thread change. Auto-merge (`gh pr merge --auto`, MCP `enable_pull_request_auto_merge`) binds to no head and merges whatever later passes: use it only where rulesets enforce the whole gate. A `BLOCKED` with empty `reviewDecision` and all checks green is usually a repository **ruleset** (invisible to `gh pr view` and classic branch protection). In the chat sandbox the gate is REST-only (`references/pr-merge-gate.md` → REST gate); say which items you couldn't verify. In connector-only chat using `/mcp/x/all`, paginate `pull_request_read(method=get_review_comments)` and inspect each thread's resolution state; still say when rulesets or check-run annotations cannot be verified from the live MCP schema. Full recipes, signed-rebase ff-only merge, and `--force-with-lease` "stale info" recovery: `references/pr-merge-gate.md`.
 
 ## Dependabot
 
@@ -150,5 +150,6 @@ To vet a bump before merging, MCP `check_dependency_vulnerabilities` takes a dep
 - **Unauth `api.github.com` is rate-limited** from cloud IPs → use the connector or authed `gh`. (Web/`raw.githubusercontent.com` fetches are fine; it's the *API* host that bites.)
 - **`create_or_update_file` update without SHA fails** — fetch the SHA first, or use `push_files`.
 - **`push_files` is last-write-wins** — re-read if a concurrent change may have landed since you fetched.
+- **Connector error `-32020`** (`header mismatch: missing Mcp-Param-…`) on a call with correct arguments is transient on the host side: retry once, unchanged.
 - **`gh` exists ≠ `gh` is authed.** Run the auth check (`gh auth status`; `gh api user -q .login` in proxied sandboxes) before relying on it; a fresh install reaches the request and stops at auth.
 - **Don't paste tokens into the conversation.** Auth happens in the user's environment, not the transcript.
