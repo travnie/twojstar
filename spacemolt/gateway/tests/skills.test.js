@@ -69,3 +69,14 @@ test("auth and URI boundaries fail closed", async () => {
   assert.equal((await rpc("skills/list",{cursor:"bad"})).body.error.code,-32602);
   assert.equal((await rpc("resources/read",{uri:"skill://gremlin/SKILL.md"},{headers:{"mcp-name":"other"}})).body.error.code,-32020);
 });
+
+test("fallback rejects malformed arguments", async () => {
+  for (const args of [null, [], false, 0, "", {foo:"bar"}, {uri:7}, {uri:"skill://gremlin/SKILL.md",extra:true}]) {
+    const result = (await rpc("tools/call",{name:"gremlin_skill",arguments:args},{modern:false})).body.result;
+    assert.equal(result.isError,true);
+    assert.equal(result.structuredContent.error,"invalid_skill_arguments");
+  }
+  const result = (await rpc("tools/call",{name:"gremlin_skill"},{modern:false})).body.result;
+  assert.equal(result.isError,false);
+  assert.equal(result.structuredContent.skills.length,2);
+});

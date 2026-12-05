@@ -5,7 +5,7 @@ description: Operate the authenticated Gremlin-5 SpaceMolt gateway. Explore, min
 
 # Gremlin-5
 
-One captain, one authenticated bridge. No registration, login, password or local session needed. Use gateway tools only for Gremlin-5; never switch characters or bypass the bridge.
+One captain, one authenticated bridge. No registration, login, password or local session needed. For this authenticated Gremlin-5 connection, use gateway tools; never switch characters or bypass bridge restrictions. For separately authorized general agent play, prefer the official local client, or the official full gameplay MCP when the local path is unavailable.
 
 ## Workflow
 

@@ -397,7 +397,8 @@ async function handleMcpMessage(msg, env, modern = false) {
   if (skill) return {reply:{jsonrpc:"2.0",id,...skill}};
   if (msg.method === "tools/call") {
     try {
-      const out = await runTool(msg.params?.name, msg.params?.arguments || {}, env);
+      const args = msg.params?.arguments;
+      const out = await runTool(msg.params?.name, msg.params?.name === SKILL_TOOL.name ? args : args || {}, env);
       return mcpToolResult(id, out, modern);
     } catch (err) {
       console.error("SpaceMolt MCP call failed", err);

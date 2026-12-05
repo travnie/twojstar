@@ -15,8 +15,11 @@ export const SKILL_TOOL = {
   inputSchema:{type:"object",properties:{uri:{type:"string"}},additionalProperties:false},
 };
 
-export function skillTool(args) {
-  if (args?.uri === undefined) return {skills:entries};
+export function skillTool(args = {}) {
+  if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).some(key => key !== "uri") || (Object.hasOwn(args,"uri") && typeof args.uri !== "string")) {
+    return {error:"invalid_skill_arguments"};
+  }
+  if (args.uri === undefined) return {skills:entries};
   const file = byUri.get(args.uri);
   return file ?? {error:"unknown_skill_resource"};
 }
