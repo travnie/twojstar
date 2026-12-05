@@ -76,7 +76,7 @@ internal class ImportedKeyboardFont(context: Context) {
         }
     }
 
-    private fun build(source: File): Typeface? =
+    private fun build(source: File): Typeface? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val font = Font.Builder(source).build()
             Typeface.CustomFallbackBuilder(FontFamily.Builder(font).build())
@@ -86,6 +86,10 @@ internal class ImportedKeyboardFont(context: Context) {
         } else {
             Typeface.Builder(source).build()
         }
+    } catch (error: IndexOutOfBoundsException) {
+        // Android 10/11 style parser reads truncated or corrupt sfnt tables out of bounds.
+        throw IllegalArgumentException("Corrupt font tables", error)
+    }
 
     private companion object {
         val generation = AtomicLong()
