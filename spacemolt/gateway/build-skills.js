@@ -1,5 +1,5 @@
-import {createHash} from "node:crypto";
-import {mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from "node:fs";
+import {createHash, randomUUID} from "node:crypto";
+import {closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync} from "node:fs";
 import {basename, extname, join, relative, sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {load, JSON_SCHEMA} from "js-yaml";
@@ -34,8 +34,14 @@ for (const root of roots) {
   const resources = [];
   let size = 0;
   for (const path of walk(root)) {
-    if (resources.length >= 512 || size + statSync(path).size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${root}`);
-    const bytes = readFileSync(path);
+    if (resources.length >= 512) throw new Error(`Skill exceeds file count: ${root}`);
+    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    let bytes;
+    try {
+      const info = fstatSync(fd);
+      if (!info.isFile() || size + info.size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits or is non-regular: ${root}`);
+      bytes = readFileSync(fd);
+    } finally { closeSync(fd); }
     if (size + bytes.length > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${root}`);
     const fileUri = `skill://${name}/${relative(root, path).split(sep).map(encodeURIComponent).join("/")}`;
     const mimeType = mime[extname(path).toLowerCase()] ?? "application/octet-stream";
@@ -57,4 +63,8 @@ for (const root of roots) {
 
 const output = join(here, ".cache");
 mkdirSync(output, {recursive:true});
-writeFileSync(join(output, "skills.js"), `export const entries = ${JSON.stringify(entries)};\nexport const files = ${JSON.stringify(files)};\n`);
+const temp = join(output, `skills-${randomUUID()}.tmp`);
+try {
+  writeFileSync(temp, `export const entries = ${JSON.stringify(entries)};\nexport const files = ${JSON.stringify(files)};\n`, {flag:"wx"});
+  renameSync(temp, join(output, "skills.js"));
+} finally { rmSync(temp,{force:true}); }
