@@ -85,6 +85,15 @@ public static class WidgetCustomizationRenderer
             ["type"] = "ActionSet",
             ["actions"] = new JsonArray { Execute("customize:web", state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)") }
         });
+        if (state.UseWebWidget)
+        {
+            AddStatus(body, "Remote images may contact feed publishers or local network hosts.");
+            body.Add(new JsonObject
+            {
+                ["type"] = "ActionSet",
+                ["actions"] = new JsonArray { Execute("customize:web-images", state.WebImages ? "Disable web images" : "Enable web images (HTTPS)") }
+            });
+        }
         var footerActions = new JsonArray();
         if (!isLoading && !loadFailed && sources.Count > 0)
             footerActions.Add(Execute("customize:all", "Use all feeds"));

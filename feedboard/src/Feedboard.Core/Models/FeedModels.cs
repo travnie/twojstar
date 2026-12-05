@@ -65,4 +65,5 @@ public sealed record WidgetState(
     IReadOnlyList<string>? SelectedFeedUrls = null,
     IReadOnlyList<string>? ReadArticleIds = null,
     IReadOnlyList<string>? SelectedFeedIds = null,
-    bool UseWebWidget = false);
+    bool UseWebWidget = false,
+    bool WebImages = false);

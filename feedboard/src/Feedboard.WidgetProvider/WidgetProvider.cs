@@ -10,7 +10,7 @@ namespace Feedboard;
 [ComVisible(true)]
 [ComDefaultInterface(typeof(IWidgetProvider))]
 [Guid("6890AE95-9824-4DD2-BF3B-B0E3724639F2")]
-public sealed class WidgetProvider : IWidgetProvider, IWidgetResourceProvider, IWidgetProviderMessage
+public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
