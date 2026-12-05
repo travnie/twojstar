@@ -66,8 +66,10 @@ public sealed record WidgetState(
     IReadOnlyList<string>? ReadArticleIds = null,
     IReadOnlyList<string>? SelectedFeedIds = null,
     bool UseWebWidget = false,
-    bool WebImages = false,
-    string? WebLayout = null);
+    bool WebImages = false)
+{
+    public string? WebLayout { get; init; }
+}
 
 public static class WebLayouts
 {
