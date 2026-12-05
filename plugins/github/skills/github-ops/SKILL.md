@@ -52,7 +52,7 @@ Hard rule learned the hard way: **never hit `api.github.com` unauthenticated** (
 | Push / branch | `git push -u origin BRANCH` | `push_files` with a new branch name |
 | Open / update a PR | `gh pr create` / `gh pr edit` | MCP `create_pull_request` / `update_pull_request` |
 | PR status, checks, reviews | `gh pr view --json …`, `gh pr checks` | MCP `pull_request_read` |
-| Merge a PR (after the gate) | `gh pr merge` | MCP `merge_pull_request` |
+| Merge a PR (after the gate) | `gh pr merge` (`--auto` once checks pass) | MCP `merge_pull_request` (pass `expectedHeadSha`); `enable_pull_request_auto_merge` where the server exposes it |
 | Search code / repos / issues across GitHub | `gh search …` or MCP `search_*` | MCP `search_*` |
 | **Read Actions run logs** | `gh run view --log-failed` | MCP `get_job_logs` |
 | List / watch workflow runs | `gh run list`, `gh run watch` | MCP `actions_list` / `actions_get` |
@@ -68,7 +68,7 @@ The one rule that bites: **`create_or_update_file` requires the current blob SHA
 
 **Prefer `push_files` whenever more than one file changes together** — it lands them in a single atomic commit and needs no SHA. This is the right tool for lockstep edits (two files that must agree, e.g. a config mirrored across a worker and a generator): one commit, no half-applied state, no SHA juggling.
 
-Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments), `get_latest_release`/`list_releases`. `search_code` is repo-wide and fast; reach for it before cloning to grep.
+Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments; `resolve_thread`/`unresolve_thread` methods take the `PRRT_…` id from `pull_request_read(get_review_comments)`), `get_latest_release`/`list_releases`, `update_dependabot_alert`/`update_code_scanning_alert`/`update_secret_scanning_alert` (dismiss/reopen with a reason), `list_code_quality_findings`. Toolsets vary by server version and connector URL: go by the live tool list. `search_code` is repo-wide and fast; reach for it before cloning to grep.
 
 ## gh path: auth and install
 
@@ -150,5 +150,6 @@ To vet a bump before merging, MCP `check_dependency_vulnerabilities` takes a dep
 - **Unauth `api.github.com` is rate-limited** from cloud IPs → use the connector or authed `gh`. (Web/`raw.githubusercontent.com` fetches are fine; it's the *API* host that bites.)
 - **`create_or_update_file` update without SHA fails** — fetch the SHA first, or use `push_files`.
 - **`push_files` is last-write-wins** — re-read if a concurrent change may have landed since you fetched.
+- **Connector `-32020 header mismatch: missing Mcp-Param-…`** on a call with correct arguments is transient on the host side: retry once, unchanged.
 - **`gh` exists ≠ `gh` is authed.** Run the auth check (`gh auth status`; `gh api user -q .login` in proxied sandboxes) before relying on it; a fresh install reaches the request and stops at auth.
 - **Don't paste tokens into the conversation.** Auth happens in the user's environment, not the transcript.

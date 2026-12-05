@@ -69,6 +69,12 @@ gh pr merge NUMBER --merge
 
 Never `gh pr view ... && gh pr merge ...` and never both in one heredoc.
 
+### Traps between the gate read and the merge
+
+- **`gh` 2.106+ `hint:` block on stderr** after `gh pr create` and some `gh pr view` calls. A harness merging stderr into stdout (`2>&1`) captures it into the URL/SHA: a `startsWith` SHA check fails, a body or comment built from it publishes the hint. Capture with stderr apart and reject empty values: `err=$(mktemp); url=$(gh pr create --fill 2>"$err") || { cat "$err"; exit 1; }`. Refuse text with a line starting `hint:` before posting it.
+- **Body/title edits are events.** A workflow with `pull_request` `types: [..., edited]` reruns and reads as pending. Finish edits before the last gate read, or wait for those checks again.
+- **Merge queue drops** (`removed_from_merge_queue` `reason`): `checks_timed_out` is the queue's own timeout (often runner starvation), re-queue is fine. `invalid_merge_commit` means the queue can't build a merge commit; re-queuing the same branch won't help. Usually the branch still carries commits already on base via another PR: rebase onto base and drop exactly those (`git cherry -v origin/main` marks identical patches `-`; squashed/reshaped ones need `git log origin/main --fixed-strings --grep '<subject>'`).
+
 ## Rulesets — the gate `gh pr view` doesn't show
 
 `BLOCKED` with `reviewDecision: ""`, all checks green, all threads resolved → almost always a **repository ruleset**. Rulesets are evaluated for merge but invisible to both `gh pr view` and the classic `branches/{branch}/protection` API. Fetch the effective rules on the branch you merge *into*:
@@ -177,4 +183,4 @@ git push
 
 The upstream skill also ships a long-running merge-gate **watcher** (a `for i in seq 1 100; sleep 30` poll loop that drives a PR to merge across bot-review rounds). That's a Claude-Code / authed-sandbox artifact, not a chat move — chat doesn't sit and poll for 50 minutes. If you want it, run it there; it's not reproduced here.
 
-> Gate patterns adapted from netresearch/git-workflow-skill (CC-BY-SA-4.0), rewritten for the connector/`gh` split. Sharing-alike applies to this file's derived portions.
+> Gate patterns adapted from lufox-digital/git-workflow-skill (formerly netresearch/git-workflow-skill; CC-BY-SA-4.0; resynced 2026-12-04 at `d12296a`), rewritten for the connector/`gh` split. Sharing-alike applies to this file's derived portions.
