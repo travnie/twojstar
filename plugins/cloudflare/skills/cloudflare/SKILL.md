@@ -72,7 +72,7 @@ When products could overlap, decide on the deciding requirement: data shape, con
 
 ## Cloudflare product feedback
 
-On a concrete Cloudflare bug, blocker or workaround, offer to draft a report per [Agent feedback](https://developers.cloudflare.com/cf/agent-feedback/index.md). Redact tokens and secrets, account/zone IDs, internal hostnames and URLs, emails and request/response bodies; show the redacted report and submit only with the user's explicit approval.
+On a concrete Cloudflare bug, blocker or workaround, offer to draft a report per [Agent feedback](https://developers.cloudflare.com/cf/agent-feedback/index.md). Redact credentials, tokens, secrets; account, zone and other resource IDs; personal data (names, emails, IPs); private hostnames and URLs; proprietary code, config, logs, conversations and request/response bodies; show the redacted report and submit only with the user's explicit approval.
 
 ## Skill feedback
 
