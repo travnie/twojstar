@@ -1,6 +1,6 @@
 # Workers development and debugging
 
-Upstream: `github.com/cloudflare/skills` `skills/workers-development` at `cbf893b` (2026-11-10), folded as a reference.
+Upstream: `github.com/cloudflare/skills` `skills/workers-development` at `47dfc2c` (2026-12-02), folded as a reference.
 
 Use the project's existing tooling, scripts, and configuration. Installed help, the Local Explorer API schema, and current docs describe the supported operations; read them rather than guessing endpoints or flags.
 

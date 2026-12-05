@@ -1,6 +1,6 @@
 # Build with frameworks on Cloudflare
 
-Upstream: `github.com/cloudflare/skills` `skills/frameworks-on-cloudflare` at `cbf893b` (2026-11-10), folded as a reference.
+Upstream: `github.com/cloudflare/skills` `skills/frameworks-on-cloudflare` at `47dfc2c` (2026-12-02), folded as a reference.
 
 Use the framework as the primary development interface and Cloudflare Workers as the deployment target. Serve static sites and SPA output with [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/index.md). Do not select Pages templates, Pages deployment commands, or Pages-specific presets for new applications. Preserve existing Pages deployments during unrelated maintenance.
 

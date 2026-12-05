@@ -5,7 +5,7 @@ description: "Cloudflare platform: Workers, Pages, KV/D1/R2, cron, Durable Objec
 
 # Cloudflare Platform Skill
 
-Synced with `github.com/cloudflare/skills` at `cbf893b` (2026-11-10): the `cloudflare` router's references for the products below, plus the upstream `cf-cli`, `wrangler`, `workers-best-practices`, `workers-profiling`, `workers-development`, `agents-sdk`, `durable-objects`, `nextjs-on-cloudflare`, `frameworks-on-cloudflare` and `cloudflare-app-bootstrap` skills folded in as references. Start from the user's goal, pick the product, then read that reference's README and follow its links.
+Synced with `github.com/cloudflare/skills` at `47dfc2c` (2026-12-02): the `cloudflare` router's references for the products below, plus the upstream `cf-cli`, `wrangler`, `workers-best-practices`, `workers-profiling`, `workers-development`, `agents-sdk`, `durable-objects`, `nextjs-on-cloudflare`, `frameworks-on-cloudflare` and `cloudflare-app-bootstrap` skills folded in as references. Start from the user's goal, pick the product, then read that reference's README and follow its links.
 
 Your knowledge of Cloudflare APIs, types, limits and pricing may be outdated. **Prefer retrieval over pre-training.** The references are task routes into the docs, not copies of them: they deliberately avoid restating commands, signatures and numeric limits. When a reference and the docs disagree, **trust the docs**.
 
@@ -24,6 +24,8 @@ Upstream default is now the `cf` CLI (beta) unless the project already uses Wran
 - `wrangler.jsonc` / `wrangler.json` / `wrangler.toml` and no `cloudflare.config.ts` → Wrangler for dev, build, deploy (`references/wrangler/`). `cf` resource commands (DNS, zones, storage) are fine alongside. `cf migrate` only when asked.
 - `cloudflare.config.ts`, a new project, or no Cloudflare config → `cf` (`references/cf-cli/`). Don't install Wrangler or create a Wrangler config.
 - Exceptions, checked first: the user explicitly asks for Wrangler → Wrangler. A new **framework** project is created with C3 per `references/frameworks/` and then has Wrangler config, so the first bullet applies.
+
+New Workers and supported Vite-based apps default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/); keep an existing toolchain during unrelated changes.
 
 Many docs pages show only Wrangler commands and config; in a `cf` project don't run them or add a Wrangler config. One CLI per project, apart from the `npx wrangler` commands `references/cf-cli/` lists as not yet supported by `cf`. Where a reference or doc names a Wrangler command, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) — never translate from memory.
 
@@ -56,7 +58,7 @@ New sites and apps — static, SPA or full-stack — go on **Workers + Workers S
 | Run, configure, deploy, Previews, secrets, environments | `cf` CLI / Wrangler | `references/cf-cli/` (new projects), `references/wrangler/` (Wrangler projects) |
 | Profile CPU or memory of a deployed Worker / DO | Workers profiling | `references/workers-profiling/` |
 
-Not bundled — go straight to docs (Cloudflare MCP `docs` tool or the [directory](https://developers.cloudflare.com/directory/index.md)): Workflows, Queues, Containers, Sandbox, Dynamic Workers, Workers for Platforms, Hyperdrive, Vectorize, AI Search, Browser Rendering, Secrets Store, Artifacts, Basin/K2, Tunnel, WAF/DDoS/Bot Management/API Shield/Turnstile, Images, Stream, Realtime, Email, Zaraz, Observability/Tail Workers/Analytics Engine, Terraform/Pulumi, Flagship, GraphQL Analytics API, Gateway Forward Workers, Workers Builds/Previews internals. Upstream has dedicated skills for some of these (`sandbox-*`, `gateway-workers`, `turnstile-spin`, `web-perf`, `cloudflare-email-service`, `cloudflare-one*`) — deliberately not installed; use their docs.
+Not bundled — go straight to docs (Cloudflare MCP `docs` tool or the [directory](https://developers.cloudflare.com/directory/index.md)): Workflows, Queues, Containers, Sandbox, Dynamic Workers, Workers for Platforms, Hyperdrive, Vectorize, AI Search, Browser Rendering, Secrets Store, Artifacts, Basin/K2, Tunnel, WAF/DDoS/Bot Management/API Shield/Turnstile, Images, Stream, Realtime, Email, Zaraz, Observability/Tail Workers/Analytics Engine, Terraform/Pulumi, Flagship, GraphQL Analytics API, Gateway Forward Workers, Workers Builds/Previews internals. Artifacts is in open beta (no longer access-gated). Upstream has dedicated skills for some of these (`artifacts`, `flagship`, `basin`, `k2`, `sandbox-*`, `gateway-workers`, `turnstile-spin`, `web-perf`, `cloudflare-email-service`, `cloudflare-one*`) — deliberately not installed; use their docs.
 
 When products could overlap, decide on the deciding requirement: data shape, consistency (KV eventual vs D1/DO strong), coordination (Durable Objects), execution lifecycle (cron vs Workflows vs Queues), and how much infra the user wants to run. Check current limits and pricing before promising a fit — especially on the free tier.
 
@@ -67,6 +69,10 @@ When products could overlap, decide on the deciding requirement: data shape, con
 - After touching config or bindings in TypeScript, regenerate types (`wrangler types` in Wrangler projects, `cf workers types` in `cf` projects) — never hand-edit generated declarations.
 - Treat `wrangler secret put/delete` as a deploy. Rollbacks don't roll back data in bound resources.
 - Report what changed, the target environment, checks actually run, and remaining gaps; link the docs the answer depended on.
+
+## Cloudflare product feedback
+
+On a concrete Cloudflare bug, blocker or workaround, offer to draft a report per [Agent feedback](https://developers.cloudflare.com/cf/agent-feedback/index.md). Show the redacted report; submit only with the user's explicit approval.
 
 ## Skill feedback
 

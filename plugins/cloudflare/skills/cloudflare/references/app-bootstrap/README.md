@@ -1,6 +1,6 @@
 # Cloudflare App Bootstrap
 
-Upstream: `github.com/cloudflare/skills` `skills/cloudflare-app-bootstrap` at `cbf893b` (2026-11-10), folded as a reference.
+Upstream: `github.com/cloudflare/skills` `skills/cloudflare-app-bootstrap` at `47dfc2c` (2026-12-02), folded as a reference.
 
 Take the project from its current state to a working local request that exercises the requested application behavior. Preserve the user's framework, package manager, CLI, and existing services. Read the relevant current documentation before choosing configuration or commands, and check support against installed versions with local CLI help and schemas.
 
