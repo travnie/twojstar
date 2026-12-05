@@ -18,7 +18,7 @@ function walk(dir) {
     .flatMap(entry => {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) return walk(path);
-      if (!entry.isFile()) throw new Error("Non-regular skill entry: " + path);
+      if (!entry.isFile()) throw new Error(`Non-regular skill entry: ${path}`);
       return [path];
     });
 }
@@ -26,30 +26,30 @@ function walk(dir) {
 const entries = [], files = [];
 for (const root of roots) {
   const name = basename(root);
-  const uri = "skill://" + name + "/SKILL.md";
+  const uri = `skill://${name}/SKILL.md`;
   const skill = readFileSync(join(root, "SKILL.md"), "utf8");
   const yaml = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(skill)?.[1];
-  if (!yaml) throw new Error("Missing skill frontmatter: " + root);
+  if (!yaml) throw new Error(`Missing skill frontmatter: ${root}`);
   const frontmatter = load(yaml, {schema:JSON_SCHEMA});
   if (frontmatter?.name !== name || typeof frontmatter.description !== "string" || !frontmatter.description.trim()) {
-    throw new Error("Invalid skill identity: " + root);
+    throw new Error(`Invalid skill identity: ${root}`);
   }
   const resources = [];
   let size = 0;
   for (const path of walk(root)) {
     const bytes = readFileSync(path);
-    const fileUri = "skill://" + name + "/" + relative(root, path).split(sep).map(encodeURIComponent).join("/");
+    const fileUri = `skill://${name}/${relative(root, path).split(sep).map(encodeURIComponent).join("/")}`;
     const mimeType = mime[extname(path).toLowerCase()] ?? "application/octet-stream";
     const text = bytes.toString("utf8");
     const isText = mimeType !== "application/octet-stream" && Buffer.from(text, "utf8").equals(bytes);
-    resources.push({uri:fileUri, digest:"sha256:" + createHash("sha256").update(bytes).digest("hex"), size:bytes.length});
+    resources.push({uri:fileUri, digest:`sha256:${createHash("sha256").update(bytes).digest("hex")}`, size:bytes.length});
     files.push({uri:fileUri, mimeType, ...(isText ? {text} : {blob:bytes.toString("base64")})});
     size += bytes.length;
   }
-  if (resources.length > 512 || size > 16 * 1024 * 1024) throw new Error("Skill exceeds size limits: " + root);
+  if (resources.length > 512 || size > 16 * 1024 * 1024) throw new Error(`Skill exceeds size limits: ${root}`);
   entries.push({uri, frontmatter, resources});
 }
 
 const output = join(here, ".cache");
 mkdirSync(output, {recursive:true});
-writeFileSync(join(output, "skills.js"), "export const entries = " + JSON.stringify(entries) + ";\nexport const files = " + JSON.stringify(files) + ";\n");
+writeFileSync(join(output, "skills.js"), `export const entries = ${JSON.stringify(entries)};\nexport const files = ${JSON.stringify(files)};\n`);

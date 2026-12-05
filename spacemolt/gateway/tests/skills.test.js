@@ -13,7 +13,7 @@ async function rpc(method, params = {}, {modern = true, token = "test-token", he
   };
   const request = new Request("https://example.test/mcp", {
     method:"POST", headers:{
-      authorization:"Bearer " + token, "content-type":"application/json",
+      authorization:`Bearer ${token}`, "content-type":"application/json",
       ...(modern ? {"mcp-protocol-version":version, "mcp-method":method} : {}),
       ...(modern && method === "resources/read" ? {"mcp-name":params.uri} : {}),
       ...(modern && method === "tools/call" ? {"mcp-name":params.name} : {}),
@@ -44,7 +44,7 @@ test("each manifest matches every served byte and direct lookup", async () => {
       const content = (await rpc("resources/read",{uri:entry.uri})).body.result.contents[0];
       const bytes = content.text !== undefined ? Buffer.from(content.text,"utf8") : Buffer.from(content.blob,"base64");
       assert.equal(bytes.length,entry.size);
-      assert.equal("sha256:" + createHash("sha256").update(bytes).digest("hex"),entry.digest);
+      assert.equal(`sha256:${createHash("sha256").update(bytes).digest("hex")}`,entry.digest);
       assert.equal(content.uri,entry.uri);
     }
   }
