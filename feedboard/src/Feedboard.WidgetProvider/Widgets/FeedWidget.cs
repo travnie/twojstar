@@ -275,6 +275,13 @@ public sealed class FeedWidget : IDisposable
             return;
         }
 
+        if (!customizing && args.Verb == "collapse")
+        {
+            lock (_stateGate) { _state = _state with { ExpandedArticleId = null }; }
+            PushCurrentCard();
+            return;
+        }
+
         if (!customizing && args.Verb == "refresh")
         {
             _ = RefreshAsync();
@@ -351,7 +358,12 @@ public sealed class FeedWidget : IDisposable
                 try
                 {
                     Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
-                    lock (_stateGate) { MarkArticleReadLocked(articleId); }
+                    lock (_stateGate)
+                    {
+                        MarkArticleReadLocked(articleId);
+                        if (_state.ExpandedArticleId == articleId)
+                            _state = _state with { ExpandedArticleId = null };
+                    }
                     PushCurrentCard();
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
