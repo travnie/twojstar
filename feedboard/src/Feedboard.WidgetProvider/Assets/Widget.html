@@ -9,7 +9,8 @@
 :root { color-scheme: light dark; font: 12px/1.35 "Segoe UI", sans-serif; color: CanvasText; background: transparent; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { display: flex; flex-direction: column; padding: 3px 4px; gap: 4px; }
+/* The Windows Widgets Board overlays its native title and ellipsis on web content. */
+body { display: flex; flex-direction: column; padding: 36px 4px 4px; gap: 4px; }
 header { display: flex; gap: 4px; align-items: center; flex: none; }
 #status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .78; font-size: 11px; }
 button { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 5px; cursor: pointer; }
