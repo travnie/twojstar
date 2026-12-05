@@ -8,8 +8,8 @@ import { activePlaylistIndex, playbackSubmissionContext, setActivePlaylistIndex,
 
 assert.deepEqual(tvpiLink("#tvpi=tvp1"), {
   slug: "tvp1",
-  url: "https://bartek.lol/tv/tvp1.m3u8",
-  legacyUrl: "https://tvpi.travny.workers.dev/tvp1.m3u8",
+  url: "https://tvpi.travny.workers.dev/tvp1.m3u8",
+  hubAlias: "https://bartek.lol/tv/tvp1.m3u8",
 });
 assert.equal(tvpiLink("#tvpi=../tvp1"), null);
 assert.equal(tvpiLink("#tvpi=https%3A%2F%2Fexample.com%2Ftvp1"), null);
