@@ -310,6 +310,13 @@ public sealed class FeedWidget : IDisposable
             return;
         }
 
+        if (!customizing && verb == "layout")
+        {
+            lock (_stateGate) { _state = _state with { UseWebWidget = !_state.UseWebWidget }; }
+            PushCurrentCard();
+            return;
+        }
+
         if (!customizing && verb == "collapse")
         {
             lock (_stateGate) { _state = _state with { ExpandedArticleId = null }; }
