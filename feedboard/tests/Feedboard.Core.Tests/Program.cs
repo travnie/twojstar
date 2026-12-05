@@ -51,11 +51,15 @@ var overviewBody = overview.RootElement.GetProperty("body");
 if (overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
     overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
     throw new InvalidOperationException("Layout controls must precede feeds.");
-foreach (var pageSize in new[] { 1, 4, 7 })
+foreach (var pageSize in new[] { 1, 3, 5 })
 {
     using var feedPage = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 1, false, false, pageSize, true));
     var feedBody = feedPage.RootElement.GetProperty("body");
     if (feedBody[0].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:overview" ||
-        feedBody.EnumerateArray().Count(x => x.TryGetProperty("selectAction", out _)) != pageSize)
+        feedBody.EnumerateArray().Count(x => x.TryGetProperty("selectAction", out _)) != pageSize ||
+        !feedBody.EnumerateArray().Any(x => x.TryGetProperty("text", out var text) &&
+            text.GetString() == $"Feeds {pageSize + 1}-{pageSize * 2} of {sources.Length}") ||
+        feedBody.EnumerateArray().First(x => x.TryGetProperty("selectAction", out _))
+            .GetProperty("selectAction").GetProperty("verb").GetString() != $"customize:toggle:{sources[pageSize].StableId}")
         throw new InvalidOperationException("Feed selector paging failed.");
 }

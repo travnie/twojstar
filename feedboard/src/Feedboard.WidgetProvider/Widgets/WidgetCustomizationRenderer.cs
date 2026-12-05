@@ -57,7 +57,7 @@ public static class WidgetCustomizationRenderer
                 for (var index = first; index < last; index++)
                 {
                     var source = sources[index];
-                    body.Add(FeedRow(source, selected is null || selected.Contains(source.StableId)));
+                    body.Add(FeedRow(source, selected is null || selected.Contains(source.StableId), pageSize > 1 ? 2 : 1));
                 }
             }
         }
@@ -71,12 +71,12 @@ public static class WidgetCustomizationRenderer
         }.ToJsonString(JsonOptions);
     }
 
-    private static JsonObject FeedRow(FeedSource source, bool isSelected) => new()
+    private static JsonObject FeedRow(FeedSource source, bool isSelected, int maxLines) => new()
     {
         ["type"] = "Container",
         ["spacing"] = "Small",
         ["selectAction"] = Execute($"customize:toggle:{source.StableId}",
-            $"{(isSelected ? "Disable" : "Enable")} {source.Title ?? source.Url}"),
+            $"{(isSelected ? "Disable" : "Enable")} {source.Title ?? source.Url}", source.Title ?? source.Url),
         ["items"] = new JsonArray
         {
             new JsonObject
@@ -84,7 +84,7 @@ public static class WidgetCustomizationRenderer
                 ["type"] = "TextBlock",
                 ["text"] = $"{(isSelected ? "✓" : "○")} {source.Title ?? source.Url}",
                 ["wrap"] = true,
-                ["maxLines"] = 1
+                ["maxLines"] = maxLines
             }
         }
     };

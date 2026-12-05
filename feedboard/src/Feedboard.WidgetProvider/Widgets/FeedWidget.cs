@@ -609,8 +609,8 @@ public sealed class FeedWidget : IDisposable
     private static int CustomizationPageSize(WidgetSize size) => size switch
     {
         WidgetSize.Small => 1,
-        WidgetSize.Large => 7,
-        _ => 4
+        WidgetSize.Large => 5,
+        _ => 3
     };
 
     private void ClampCustomizationPageLocked()
