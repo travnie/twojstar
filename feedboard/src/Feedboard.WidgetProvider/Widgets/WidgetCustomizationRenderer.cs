@@ -15,10 +15,16 @@ public static class WidgetCustomizationRenderer
         var body = new JsonArray();
         if (!choosingFeeds)
         {
-            body.Add(Actions(
+            var layoutActions = new JsonArray
+            {
                 Execute("customize:web", state.UseWebWidget ? "Classic" : "Web (EEA)",
                     state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)"),
-                Execute("customize:done", "Done")));
+                Execute("customize:done", "Done")
+            };
+            if (state.UseWebWidget)
+                layoutActions.Add(Execute("customize:mode", WebLayouts.Label(state.WebLayout),
+                    $"Current layout: {WebLayouts.Label(state.WebLayout)}. Switch to {WebLayouts.Label(WebLayouts.Next(state.WebLayout))}."));
+            body.Add(ActionSet(layoutActions));
             var controls = new JsonArray
             {
                 Execute("customize:feeds", "Feeds"),
@@ -88,13 +94,6 @@ public static class WidgetCustomizationRenderer
             }
         }
     };
-
-    private static JsonObject Actions(params JsonObject[] actions)
-    {
-        var array = new JsonArray();
-        foreach (var action in actions) array.Add(action);
-        return ActionSet(array);
-    }
 
     private static JsonObject ActionSet(JsonArray actions) => new()
     {

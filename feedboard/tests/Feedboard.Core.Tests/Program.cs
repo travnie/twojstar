@@ -21,6 +21,12 @@ finally
 
 var state = JsonSerializer.Deserialize<WidgetState>("{}")!;
 if (state.UseWebWidget) throw new InvalidOperationException("Existing widgets must stay classic.");
+if (WebLayouts.Normalize(state.WebLayout) != WebLayouts.Comfortable ||
+    WebLayouts.Normalize("unknown") != WebLayouts.Comfortable ||
+    WebLayouts.Next(null) != WebLayouts.Compact ||
+    WebLayouts.Next(WebLayouts.Compact) != WebLayouts.Magazine ||
+    WebLayouts.Next(WebLayouts.Magazine) != WebLayouts.Comfortable)
+    throw new InvalidOperationException("Web layout defaults or cycle failed.");
 var now = DateTimeOffset.UtcNow;
 var articles = new[]
 {
@@ -33,6 +39,13 @@ if (privateSnapshot.RootElement.GetProperty("articles")[0].GetProperty("image").
 state = state with { ReadArticleIds = new[] { "read" }, UseWebWidget = true, WebImages = true };
 using var snapshot = JsonDocument.Parse(WidgetWebRenderer.Render(articles, new[] { "Offline" }, 2, state, now));
 var rows = snapshot.RootElement.GetProperty("articles");
+foreach (var layout in new[] { WebLayouts.Compact, WebLayouts.Comfortable, WebLayouts.Magazine })
+{
+    var saved = JsonSerializer.Deserialize<WidgetState>(JsonSerializer.Serialize(state with { WebLayout = layout }))!;
+    using var modeSnapshot = JsonDocument.Parse(WidgetWebRenderer.Render(articles, Array.Empty<string>(), 2, saved, now));
+    if (modeSnapshot.RootElement.GetProperty("layout").GetString() != layout)
+        throw new InvalidOperationException("Web layout did not persist.");
+}
 if (rows[0].GetProperty("id").GetString() != "unread" ||
     rows[0].GetProperty("title").GetString() != "<script>title</script>" ||
     rows[0].GetProperty("image").GetString() != "https://example.test/icon.png" ||
@@ -49,6 +62,7 @@ var sources = Enumerable.Range(1, 654).Select(i => new FeedSource($"https://exam
 using var overview = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 0, false, false, 4, false));
 var overviewBody = overview.RootElement.GetProperty("body");
 if (overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
+    overviewBody[0].GetProperty("actions")[2].GetProperty("verb").GetString() != "customize:mode" ||
     overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
     throw new InvalidOperationException("Layout controls must precede feeds.");
 foreach (var pageSize in new[] { 1, 3, 5 })

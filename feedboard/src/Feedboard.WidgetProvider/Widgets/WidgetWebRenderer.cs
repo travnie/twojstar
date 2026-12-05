@@ -16,6 +16,7 @@ public static class WidgetWebRenderer
         return JsonSerializer.Serialize(new
         {
             revision,
+            layout = WebLayouts.Normalize(state.WebLayout),
             unreadCount = articles.Count(x => !read.Contains(x.Id)),
             updated = updatedAt.LocalDateTime.ToString("HH:mm"),
             visibleFeedCount,
