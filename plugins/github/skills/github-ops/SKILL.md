@@ -21,7 +21,7 @@ If an Actions workflow already covers the job (build, lint, tests, generators, d
 - MCP `github:*` tools stay fine for **other** repos you have not cloned (reading a file elsewhere, searching code across the org) and for things `gh` cannot do.
 - **Local Claude Code (full `gh`, the user's own auth):** nothing is proxied; GraphQL, search, secrets and branch deletion all work. Reach for what the sandbox can't do:
   - Gate: `gh pr view --json reviewDecision,mergeStateStatus,statusCheckRollup`, `gh pr checks --watch`, `gh ruleset check BRANCH` / `gh ruleset view` (explains a `BLOCKED` merge), threads via `gh api graphql` (`references/pr-merge-gate.md`).
-  - Merge: `gh pr merge --squash --delete-branch`, or `--auto` to merge once checks pass. Local branches: `git branch -d`.
+  - Merge: `gh pr merge --squash --delete-branch --match-head-commit SHA`; `--auto` only where rulesets enforce the whole gate (see Merging a PR). Local branches: `git branch -d`.
   - CI: `gh run watch ID --exit-status`, `gh run rerun ID --failed`, `gh run download ID` for artifacts, `gh workflow run NAME --ref BRANCH`.
   - Other: `gh release create TAG --generate-notes`, `gh secret set NAME`, `gh search code`, `gh search prs`, `gh search issues`, `gh pr checkout N`.
   - Token scopes bite: pushing `.github/workflows/*` needs the `workflow` scope on the credential git actually uses. Stored classic `gh` auth used by git (`gh auth setup-git`): `gh auth refresh -s workflow` (doesn't apply while `GH_TOKEN`/`GITHUB_TOKEN` is set, which overrides it). Fine-grained PAT or GitHub App: grant `Workflows: write`. Anything else: update that credential.
@@ -68,7 +68,7 @@ The one rule that bites: **`create_or_update_file` requires the current blob SHA
 
 **Prefer `push_files` whenever more than one file changes together** — it lands them in a single atomic commit and needs no SHA. This is the right tool for lockstep edits (two files that must agree, e.g. a config mirrored across a worker and a generator): one commit, no half-applied state, no SHA juggling.
 
-Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments; `resolve_thread`/`unresolve_thread` methods take the `PRRT_…` id from `pull_request_read(get_review_comments)`), `get_latest_release`/`list_releases`, `update_dependabot_alert`/`update_code_scanning_alert`/`update_secret_scanning_alert` (dismiss/reopen with a reason), `list_code_quality_findings`. Toolsets vary by server version and connector URL: go by the live tool list. `search_code` is repo-wide and fast; reach for it before cloning to grep.
+Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments; `resolve_thread`/`unresolve_thread` methods take the `PRRT_…` id from `pull_request_read(get_review_comments)`), `get_latest_release`/`list_releases`, `update_dependabot_alert`/`update_code_scanning_alert` (open/dismissed; dismissal needs a reason), `update_secret_scanning_alert` (open/resolved; resolution needs a reason), `list_code_quality_findings`. Toolsets vary by server version and connector URL: go by the live tool list. `search_code` is repo-wide and fast; reach for it before cloning to grep.
 
 ## gh path: auth and install
 
@@ -150,6 +150,6 @@ To vet a bump before merging, MCP `check_dependency_vulnerabilities` takes a dep
 - **Unauth `api.github.com` is rate-limited** from cloud IPs → use the connector or authed `gh`. (Web/`raw.githubusercontent.com` fetches are fine; it's the *API* host that bites.)
 - **`create_or_update_file` update without SHA fails** — fetch the SHA first, or use `push_files`.
 - **`push_files` is last-write-wins** — re-read if a concurrent change may have landed since you fetched.
-- **Connector `-32020 header mismatch: missing Mcp-Param-…`** on a call with correct arguments is transient on the host side: retry once, unchanged.
+- **Connector error `-32020`** (`header mismatch: missing Mcp-Param-…`) on a call with correct arguments is transient on the host side: retry once, unchanged.
 - **`gh` exists ≠ `gh` is authed.** Run the auth check (`gh auth status`; `gh api user -q .login` in proxied sandboxes) before relying on it; a fresh install reaches the request and stops at auth.
 - **Don't paste tokens into the conversation.** Auth happens in the user's environment, not the transcript.
