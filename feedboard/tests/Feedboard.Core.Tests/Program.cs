@@ -35,7 +35,8 @@ if (rows[0].GetProperty("id").GetString() != "unread" ||
     rows[0].GetProperty("image").GetString() != "https://example.test/icon.png" ||
     rows[0].GetProperty("thumbnail").GetBoolean() ||
     !rows[1].GetProperty("read").GetBoolean() ||
-    snapshot.RootElement.GetProperty("errorCount").GetInt32() != 1)
+    snapshot.RootElement.GetProperty("errorCount").GetInt32() != 1 ||
+    snapshot.RootElement.GetProperty("unreadCount").GetInt32() != 1)
     throw new InvalidOperationException("Web snapshot ordering or sanitization failed.");
 using var expanded = JsonDocument.Parse(WidgetWebRenderer.Render(articles, Array.Empty<string>(), 2, state with { ExpandedArticleId = "read" }, now));
 if (expanded.RootElement.GetProperty("articles")[0].GetProperty("summary").GetString() != "Summary")

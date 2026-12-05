@@ -26,6 +26,8 @@ header button { min-width: 25px; height: 25px; padding: 2px 4px; font-size: 14px
 .meta { display: block; opacity: .65; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .detail { padding: 6px; grid-column: 1 / -1; overflow-wrap: anywhere; }
 .detail p { margin: 5px 0; white-space: pre-wrap; }
+.detail img { display: block; max-width: 100%; max-height: 100px; object-fit: contain; border-radius: 4px; margin: 4px 0; }
+.detail img:not(.thumbnail) { width: 16px; height: 16px; }
 .detail button { border-color: color-mix(in srgb, CanvasText 25%, transparent); padding: 5px; }
 #errors { flex: none; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
 @media (min-width: 420px) { #list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 2px 6px; } }
@@ -50,17 +52,31 @@ const send = verb => bridge?.postMessage(verb);
 const list = byId("list");
 let connected = false;
 let lastExpanded = null;
+let lastRevision = -1;
 const el = (tag, cls, value) => {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (value != null) node.textContent = value;
     return node;
 };
+function appendImage(parent, article) {
+    if (!article.image) return;
+    const img = el("img", article.thumbnail ? "thumbnail" : "");
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => img.remove(), { once: true });
+    img.src = article.image;
+    parent.append(img);
+}
 function render(data) {
+    if (!Number.isSafeInteger(data.revision) || data.revision < lastRevision) return;
+    lastRevision = data.revision;
     connected = true;
     const previousScroll = list.scrollTop;
-    const unread = data.articles.filter(a => !a.read).length;
-    byId("status").textContent = data.updated + " · " + unread + " unread";
+    const focusedArticle = list.contains(document.activeElement) ? document.activeElement.dataset.articleId : null;
+    const focusBack = document.activeElement === byId("back");
+    byId("status").textContent = data.updated + " · " + data.unreadCount + " unread";
     byId("back").hidden = !data.expandedId;
     const errors = byId("errors");
     errors.hidden = !data.errorCount;
@@ -73,8 +89,10 @@ function render(data) {
     for (const article of data.articles) {
         if (article.id === data.expandedId) {
             const detail = el("section", "detail");
+            appendImage(detail, article);
             detail.append(el("strong", "", article.title), el("p", "meta", article.feedTitle), el("p", "", article.summary || "No summary available."));
             const open = el("button", "", "Open article ↗");
+            open.dataset.articleId = article.id;
             open.addEventListener("click", () => send("open:" + article.id));
             detail.append(open);
             fragment.append(detail);
@@ -82,15 +100,8 @@ function render(data) {
         }
         const row = el("button", "row" + (article.read ? " read" : ""));
         row.title = article.title;
-        if (article.image) {
-            const img = el("img", article.thumbnail ? "thumbnail" : "");
-            img.alt = "";
-            img.loading = "lazy";
-            img.referrerPolicy = "no-referrer";
-            img.addEventListener("error", () => img.remove(), { once: true });
-            img.src = article.image;
-            row.append(img);
-        }
+        row.dataset.articleId = article.id;
+        appendImage(row, article);
         const copy = el("span", "copy");
         copy.append(el("span", "title", article.title), el("span", "meta", article.feedTitle + (article.date ? " · " + article.date : "")));
         row.append(copy);
@@ -99,6 +110,12 @@ function render(data) {
     }
     list.replaceChildren(fragment);
     list.scrollTop = data.expandedId !== lastExpanded ? 0 : previousScroll;
+    const restoreId = focusBack ? lastExpanded : focusedArticle;
+    if (restoreId != null) {
+        const target = Array.from(list.querySelectorAll("button[data-article-id]"))
+            .find(button => button.dataset.articleId === restoreId);
+        (target || byId("refresh")).focus({ preventScroll: true });
+    }
     lastExpanded = data.expandedId;
 }
 byId("back").addEventListener("click", () => send("collapse"));
