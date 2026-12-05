@@ -74,7 +74,6 @@ function appendImage(parent, article) {
 function render(data) {
     if (!Number.isSafeInteger(data.revision) || data.revision < lastRevision) return;
     lastRevision = data.revision;
-    connected = true;
     const previousScroll = list.scrollTop;
     const focusedArticle = list.contains(document.activeElement) ? document.activeElement.dataset.articleId : null;
     const focusBack = document.activeElement === byId("back");
@@ -120,6 +119,8 @@ function render(data) {
         if (target && data.expandedId !== lastExpanded) target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     lastExpanded = data.expandedId;
+    connected = true;
+    send("web:ack:" + data.revision);
 }
 byId("back").addEventListener("click", () => send("collapse"));
 byId("refresh").addEventListener("click", () => send(connected ? "refresh" : "ready"));

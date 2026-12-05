@@ -48,7 +48,8 @@ if (expanded.RootElement.GetProperty("articles")[0].GetProperty("summary").GetSt
 var sources = Enumerable.Range(1, 654).Select(i => new FeedSource($"https://example.test/{i}", $"Feed {i}")).ToArray();
 using var overview = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 0, false, false, 4, false));
 var overviewBody = overview.RootElement.GetProperty("body");
-if (overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
+if (overviewBody[0].GetProperty("actions")[0].GetProperty("verb").GetString() != "settings" ||
+    overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
     overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
     throw new InvalidOperationException("Layout controls must precede feeds.");
 foreach (var pageSize in new[] { 1, 3, 5 })
@@ -63,3 +64,11 @@ foreach (var pageSize in new[] { 1, 3, 5 })
             .GetProperty("selectAction").GetProperty("verb").GetString() != $"customize:toggle:{sources[pageSize].StableId}")
         throw new InvalidOperationException("Feed selector paging failed.");
 }
+
+if (!WidgetHostEvents.IsCustomizationExit("""{"eventKind":"interaction","interactionKind":"exitCustomization"}""") ||
+    WidgetHostEvents.IsCustomizationExit("""{"eventKind":"interaction","interactionKind":"contextMenu"}""") ||
+    WidgetHostEvents.IsCustomizationExit("""{"eventKind":"visibility","interactionKind":"exitCustomization"}""") ||
+    WidgetHostEvents.IsCustomizationExit("""{"interactionKind":42}""") ||
+    WidgetHostEvents.IsCustomizationExit("[]") ||
+    WidgetHostEvents.IsCustomizationExit("{"))
+    throw new InvalidOperationException("Widget customization exit detection failed.");

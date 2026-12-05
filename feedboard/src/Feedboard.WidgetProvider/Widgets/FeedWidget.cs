@@ -38,6 +38,9 @@ public sealed class FeedWidget : IDisposable
     private bool _isCustomizing;
     private bool _choosingFeeds;
     private long _webRevision;
+    // Access under _publishGate.
+    private bool _active;
+    private CancellationTokenSource? _webHandshake;
     private volatile bool _disposed;
 
     public FeedWidget(string id, string customState, WidgetSize size)
@@ -49,7 +52,12 @@ public sealed class FeedWidget : IDisposable
 
     public void Activate()
     {
-        PushCurrentCard();
+        lock (_publishGate)
+        {
+            if (_disposed) return;
+            _active = true;
+            PushCurrentCard();
+        }
         lock (_lifecycleGate)
         {
             if (_disposed) return;
@@ -60,11 +68,20 @@ public sealed class FeedWidget : IDisposable
 
     public void Deactivate()
     {
+        bool wasCustomizing;
+        lock (_publishGate)
+        {
+            _active = false;
+            CancelWebHandshake();
+            wasCustomizing = ResetCustomization();
+        }
+
         Timer? timer;
         lock (_lifecycleGate)
         {
             timer = _timer;
             _timer = null;
+            if (wasCustomizing) _lastRefreshCompletedAt = DateTimeOffset.MinValue;
         }
 
         timer?.Dispose();
@@ -203,6 +220,27 @@ public sealed class FeedWidget : IDisposable
         _ = ReloadCustomizationSourcesSafelyAsync();
     }
 
+    public void EndCustomization()
+    {
+        lock (_publishGate)
+        {
+            if (!ResetCustomization()) return;
+            PushCurrentCard();
+            _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
+        }
+    }
+
+    private bool ResetCustomization()
+    {
+        lock (_stateGate)
+        {
+            if (_disposed || !_isCustomizing) return false;
+            _isCustomizing = false;
+            _choosingFeeds = false;
+            return true;
+        }
+    }
+
     private async Task ReloadCustomizationSourcesSafelyAsync()
     {
         try
@@ -272,7 +310,14 @@ public sealed class FeedWidget : IDisposable
 
         if (message == "ready")
         {
+            EnsureWebHandshake();
             SendWebSnapshot();
+            return;
+        }
+        if (message.StartsWith("web:ack:", StringComparison.Ordinal))
+        {
+            if (long.TryParse(message.AsSpan("web:ack:".Length), out var revision) && revision == _webRevision)
+                CancelWebHandshake();
             return;
         }
         if (message == "classic")
@@ -297,19 +342,8 @@ public sealed class FeedWidget : IDisposable
 
         if (verb == "settings")
         {
-            try
-            {
-                // Activate the registered packaged WinUI app, not its raw executable.
-                var appId = $"{Windows.ApplicationModel.Package.Current.Id.FamilyName}!Settings";
-                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
-                {
-                    UseShellExecute = true
-                })?.Dispose();
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
-            {
-                Trace.TraceError($"Feedboard failed to open settings: {ex}");
-            }
+            _ = OpenSettingsAsync();
+            if (customizing) EndCustomization();
             return;
         }
 
@@ -359,9 +393,7 @@ public sealed class FeedWidget : IDisposable
             }
             if (verb == "customize:done")
             {
-                lock (_stateGate) { _isCustomizing = false; }
-                PushCurrentCard();
-                _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
+                EndCustomization();
                 return;
             }
             if (verb == "customize:all")
@@ -441,6 +473,36 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
+    private static async Task OpenSettingsAsync()
+    {
+        string appId;
+        try
+        {
+            var package = Windows.ApplicationModel.Package.Current;
+            appId = $"{package.Id.FamilyName}!Settings";
+            try
+            {
+                var entries = await package.GetAppListEntriesAsync();
+                var entry = entries.FirstOrDefault(x => string.Equals(x.AppUserModelId, appId, StringComparison.Ordinal));
+                if (entry is not null && await entry.LaunchAsync()) return;
+                Trace.TraceWarning("Feedboard Settings activation was not accepted; trying shell.");
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Feedboard Settings app-list activation failed: {ex.Message}");
+            }
+
+            Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{appId}")
+            {
+                UseShellExecute = true
+            })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"Feedboard failed to open settings: {ex}");
+        }
+    }
+
     public void PushCurrentCard()
     {
         lock (_publishGate)
@@ -478,8 +540,56 @@ public sealed class FeedWidget : IDisposable
                 ? WidgetCustomizationRenderer.Render(
                     customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed, CustomizationPageSize(size), choosingFeeds)
                 : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, state, updatedAt, size);
+            if (customizing || !state.UseWebWidget) CancelWebHandshake();
+            else EnsureWebHandshake();
+
             UpdateWidget(template, state);
             if (!customizing && state.UseWebWidget) SendWebSnapshot();
+        }
+    }
+
+    private void EnsureWebHandshake()
+    {
+        if (!_active || _disposed || _webHandshake is not null) return;
+        _webHandshake = new CancellationTokenSource();
+        _ = AwaitWebHandshakeAsync(_webHandshake);
+    }
+
+    private void CancelWebHandshake()
+    {
+        var pending = _webHandshake;
+        _webHandshake = null;
+        if (pending is null) return;
+        pending.Cancel();
+        pending.Dispose();
+    }
+
+    private async Task AwaitWebHandshakeAsync(CancellationTokenSource pending)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), pending.Token);
+            lock (_publishGate)
+            {
+                if (!ReferenceEquals(_webHandshake, pending)) return;
+                CancelWebHandshake();
+                lock (_stateGate)
+                {
+                    if (_disposed || !_active || _isCustomizing || !_state.UseWebWidget) return;
+                    _state = _state with { UseWebWidget = false };
+                }
+
+                // Web host failed to acknowledge. Keep the pin and its feed/read state.
+                Trace.TraceWarning("Feedboard web handshake timed out; restoring classic layout.");
+                PushCurrentCard();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"Feedboard web recovery failed: {ex}");
         }
     }
 
@@ -519,6 +629,7 @@ public sealed class FeedWidget : IDisposable
         }
 
         timer?.Dispose();
+        lock (_publishGate) CancelWebHandshake();
     }
 
     private void MarkArticleReadLocked(string articleId)
@@ -589,6 +700,7 @@ public sealed class FeedWidget : IDisposable
                 choosingFeeds = _choosingFeeds;
                 pageSize = CustomizationPageSize(_size);
             }
+            CancelWebHandshake();
             UpdateWidget(
                 WidgetCustomizationRenderer.Render(sources, state, page, isLoading, loadFailed, pageSize, choosingFeeds),
                 state);

@@ -16,13 +16,13 @@ public static class WidgetCustomizationRenderer
         if (!choosingFeeds)
         {
             body.Add(Actions(
-                Execute("customize:web", state.UseWebWidget ? "Classic" : "Web (EEA)",
-                    state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)"),
+                Execute("settings", "Settings", "Open Feedboard Settings"),
                 Execute("customize:done", "Done")));
             var controls = new JsonArray
             {
                 Execute("customize:feeds", "Feeds"),
-                Execute("settings", "Settings")
+                Execute("customize:web", state.UseWebWidget ? "Classic" : "Web (EEA)",
+                    state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)")
             };
             if (state.UseWebWidget)
                 controls.Add(Execute("customize:web-images", state.WebImages ? "− Images" : "+ Images",

@@ -10,7 +10,7 @@ namespace Feedboard;
 [ComVisible(true)]
 [ComDefaultInterface(typeof(IWidgetProvider))]
 [Guid("6890AE95-9824-4DD2-BF3B-B0E3724639F2")]
-public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage
+public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage, IWidgetProviderAnalytics
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
@@ -29,8 +29,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget widget;
         lock (LifecycleGate)
         {
-            widget = new FeedWidget(widgetContext.Id, string.Empty, widgetContext.Size);
-            Widgets[widgetContext.Id] = widget;
+            widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, string.Empty, widgetContext.Size));
         }
 
         widget.PushCurrentCard();
@@ -74,6 +73,13 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         }
     }
 
+    public void OnAnalyticsInfoReported(WidgetAnalyticsInfoReportedArgs args)
+    {
+        if (WidgetHostEvents.IsCustomizationExit(args.AnalyticsJson) &&
+            Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
+            widget.EndCustomization();
+    }
+
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
     {
         RecoverRunningWidgets();
@@ -102,33 +108,24 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     private static void RecoverRunningWidgets()
     {
-        if (Interlocked.Exchange(ref _recovered, 1) != 0)
+        lock (LifecycleGate)
         {
-            return;
-        }
-
-        try
-        {
-            var manager = WidgetManager.GetDefault();
-            lock (LifecycleGate)
+            if (_recovered != 0) return;
+            _recovered = 1;
+            try
             {
-                foreach (var info in manager.GetWidgetInfos())
+                foreach (var info in WidgetManager.GetDefault().GetWidgetInfos())
                 {
                     var context = info.WidgetContext;
-                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal))
-                    {
-                        manager.DeleteWidget(context.Id);
-                        continue;
-                    }
-
-                    Widgets.TryAdd(context.Id, new FeedWidget(context.Id, info.CustomState, context.Size));
+                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal)) continue;
+                    Widgets.GetOrAdd(context.Id, id => new FeedWidget(id, info.CustomState, context.Size));
                 }
             }
-        }
-        catch
-        {
-            // The Widgets host can be unavailable during ordinary app launch.
-            Interlocked.Exchange(ref _recovered, 0);
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Feedboard widget recovery failed: {ex.Message}");
+                _recovered = 0;
+            }
         }
     }
 
