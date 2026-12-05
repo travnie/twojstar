@@ -17,6 +17,9 @@ function walk(dir) {
   return readdirSync(dir, {withFileTypes:true}).sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
     .flatMap(entry => {
       const path = join(dir, entry.name);
+      if (entry.name.startsWith(".env") || /^(?:credentials?|secrets?|id_rsa|id_ed25519)(?:\.|$)/i.test(entry.name) || /\.(?:pyc|pem|key|p12|pfx|crt|cer)$/i.test(entry.name)) {
+        throw new Error(`Secret/transient-shaped skill entry: ${path}`);
+      }
       if (entry.isDirectory()) return walk(path);
       if (!entry.isFile()) throw new Error(`Non-regular skill entry: ${path}`);
       return [path];

@@ -37,7 +37,7 @@ test("each manifest matches every served byte and direct lookup", async () => {
   assert.equal(listed.cacheScope,"private");
   assert.deepEqual(listed.skills.map(x => x.frontmatter.name),["gremlin","spacemolt"]);
   const resources = (await rpc("resources/list")).body.result.resources;
-  assert.equal(resources.length, listed.skills.flatMap(x => x.resources).length);
+  assert.deepEqual(resources.map(x => x.uri).sort(), listed.skills.flatMap(x => x.resources).map(x => x.uri).sort());
   for (const skill of listed.skills) {
     assert.deepEqual((await rpc("skills/get",{uri:skill.uri})).body.result.skill,skill);
     for (const entry of skill.resources) {
@@ -79,4 +79,18 @@ test("fallback rejects malformed arguments", async () => {
   const result = (await rpc("tools/call",{name:"gremlin_skill"},{modern:false})).body.result;
   assert.equal(result.isError,false);
   assert.equal(result.structuredContent.skills.length,2);
+});
+
+test("legacy skill lists reject malformed parameters", async () => {
+  for (const params of [null, [], 42, "bad"]) {
+    const req = new Request("https://example.test/mcp", {method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"skills/list",params})});
+    const response = await worker.fetch(req,env);
+    assert.equal((await response.json()).error.code,-32602);
+  }
+});
+test("modern or unknown protocol batches fail closed", async () => {
+  for (const protocol of [version,"2099-01-01"]) {
+    const req = new Request("https://example.test/mcp",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json","mcp-protocol-version":protocol},body:JSON.stringify([{jsonrpc:"2.0",id:1,method:"ping"}])});
+    assert.equal((await worker.fetch(req,env)).status,400);
+  }
 });

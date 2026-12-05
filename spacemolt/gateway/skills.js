@@ -19,13 +19,15 @@ export function skillTool(args = {}) {
   if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).some(key => key !== "uri") || (Object.hasOwn(args,"uri") && typeof args.uri !== "string")) {
     return {error:"invalid_skill_arguments"};
   }
-  if (args.uri === undefined) return {skills:entries};
+  if (args.uri === undefined) return {skills:entries.map(({uri,frontmatter}) => ({uri,name:frontmatter.name,description:frontmatter.description}))};
   const file = byUri.get(args.uri);
   return file ?? {error:"unknown_skill_resource"};
 }
 
 export function skillRpc(method, params = {}) {
-  const invalid = {error:{code:-32602, message:"Unknown skill, resource or cursor"}};
+  const invalid = {error:{code:-32602, message:"Invalid skill or resource parameters"}};
+  if (!["skills/list","skills/get","resources/list","resources/read","resources/templates/list"].includes(method)) return null;
+  if (!params || typeof params !== "object" || Array.isArray(params)) return invalid;
   if (method === "skills/list" || method === "resources/list" || method === "resources/templates/list") {
     if (params?.cursor !== undefined) return invalid;
     if (method === "skills/list") return {result:{...cached, skills:entries}};

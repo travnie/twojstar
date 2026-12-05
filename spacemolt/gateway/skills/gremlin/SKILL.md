@@ -13,7 +13,7 @@ One captain, one authenticated bridge. No registration, login, password or local
 2. Use spacemolt_command with tool, action and payload (object). Example: tool=spacemolt, action=get_system, payload={}. Gateway injects its own session. No session_id in payload.
 3. For unfamiliar actions, ask the live game for help or consult official SpaceMolt v2 docs. General game skill: skill://spacemolt/SKILL.md (load separately if needed; its login/SMX instructions are for other connections, not this gateway).
 4. Read notifications with clear=false. Avoid duplicate mutations after timeouts; read status first. One pending mutation per player per tick (~10 s).
-5. Before leaving: dock via spacemolt_ensure_docked (same system only), verify result, refuel/repair if needed, add one consolidated captain's log entry with progress and next step. If docking fails, report location and risk.
+5. Before leaving: dock via spacemolt_ensure_docked (same system only), verify result, refuel/repair if needed. Read log capacity; add one consolidated progress/next-step entry only with explicit human authorization for the irreversible override. Otherwise report progress without mutating the log. If docking fails, report location and risk.
 
 ## Safety and autopilot
 

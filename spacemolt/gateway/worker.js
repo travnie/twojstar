@@ -331,7 +331,7 @@ function modernRequest(req, msg) {
   if (!version || version !== requested || req.headers.get("mcp-method") !== msg?.method) {
     return fail(-32020,"Missing or mismatched MCP request headers");
   }
-  if (version !== MODERN_MCP_VERSION) return fail(-32022,"Unsupported protocol version",{supported:[MODERN_MCP_VERSION]});
+  if (version !== MODERN_MCP_VERSION) return fail(-32022,"Unsupported protocol version",{supported:[MODERN_MCP_VERSION],requested:version});
   const name = msg.method === "tools/call" ? msg.params?.name : msg.method === "resources/read" || msg.method === "prompts/get" ? (msg.params?.uri ?? msg.params?.name) : undefined;
   if (["tools/call","resources/read","prompts/get"].includes(msg.method) && (typeof name !== "string" || headerValue(req.headers.get("mcp-name")) !== name)) {
     return fail(-32020,"Missing or mismatched Mcp-Name");
@@ -356,7 +356,8 @@ async function handleMcp(req, env) {
     if (out === NO_REPLY) return new Response(null,{status:202,headers:{"access-control-allow-origin":"*"}});
     return jsonResponse(out.reply, out.status);
   }
-  if (req.headers.get("mcp-protocol-version") === MODERN_MCP_VERSION || body.some(msg => msg?.params?._meta?.["io.modelcontextprotocol/protocolVersion"] !== undefined || msg?.method === "server/discover")) {
+  const batchVersion = req.headers.get("mcp-protocol-version");
+  if ((batchVersion !== null && !MCP_PROTOCOL_VERSIONS.includes(batchVersion) && batchVersion !== "2025-11-25") || body.some(msg => msg?.params?._meta?.["io.modelcontextprotocol/protocolVersion"] !== undefined || msg?.method === "server/discover")) {
     return jsonResponse({jsonrpc:"2.0",id:null,error:{code:-32600,message:"Batch not supported in modern MCP"}},400);
   }
   // JSON-RPC batch (allowed by the 2025-03-26 revision we still advertise).

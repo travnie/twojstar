@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "spacemolt/gateway/**"
+      - "!spacemolt/gateway/**/*.md"
+      - "spacemolt/gateway/skills/**"
       - "plugins/spacemolt/skills/spacemolt/**"
       - ".github/workflows/spacemolt-gateway-ci.yml"
   pull_request:
     branches: [main]
     paths:
       - "spacemolt/gateway/**"
+      - "!spacemolt/gateway/**/*.md"
+      - "spacemolt/gateway/skills/**"
       - "plugins/spacemolt/skills/spacemolt/**"
       - ".github/workflows/spacemolt-gateway-ci.yml"
   workflow_dispatch:
