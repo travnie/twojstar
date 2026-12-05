@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "spacemolt-gateway",
   "main": "worker.js",
+  "build": {"command": "node build-skills.js"},
   "compatibility_date": "2026-09-22",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
