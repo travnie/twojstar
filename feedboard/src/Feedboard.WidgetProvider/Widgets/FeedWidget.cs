@@ -36,6 +36,7 @@ public sealed class FeedWidget : IDisposable
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
     private bool _isCustomizing;
+    private bool _choosingFeeds;
     private long _webRevision;
     private volatile bool _disposed;
 
@@ -190,6 +191,7 @@ public sealed class FeedWidget : IDisposable
             if (_disposed) return;
             MigrateLegacyFeedSelectionLocked();
             _customizationPage = 0;
+            _choosingFeeds = false;
             _customizationLoadFailed = false;
             if (_customizationSources.Count == 0) _customizationSourcesLoaded = false;
             _isCustomizing = true;
@@ -242,6 +244,7 @@ public sealed class FeedWidget : IDisposable
         {
             var previousSize = _size;
             _size = size;
+            ClampCustomizationPageLocked();
             if ((int)size < (int)previousSize && _state.ExpandedArticleId is not null)
             {
                 _state = _state with { ExpandedArticleId = null };
@@ -332,6 +335,12 @@ public sealed class FeedWidget : IDisposable
 
         if (customizing)
         {
+            if (verb is "customize:feeds" or "customize:overview")
+            {
+                lock (_stateGate) { _choosingFeeds = verb == "customize:feeds"; }
+                PushCustomizationCard();
+                return;
+            }
             if (verb == "customize:web")
             {
                 lock (_stateGate)
@@ -447,6 +456,7 @@ public sealed class FeedWidget : IDisposable
             bool customizing;
             bool customizationLoading;
             bool customizationLoadFailed;
+            bool choosingFeeds;
             lock (_stateGate)
             {
                 if (_disposed) return;
@@ -461,11 +471,12 @@ public sealed class FeedWidget : IDisposable
                 size = _size;
                 customizationLoading = !_customizationSourcesLoaded;
                 customizationLoadFailed = _customizationLoadFailed;
+                choosingFeeds = _choosingFeeds;
             }
 
             var template = customizing
                 ? WidgetCustomizationRenderer.Render(
-                    customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed)
+                    customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed, CustomizationPageSize(size), choosingFeeds)
                 : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, state, updatedAt, size);
             UpdateWidget(template, state);
             if (!customizing && state.UseWebWidget) SendWebSnapshot();
@@ -565,6 +576,8 @@ public sealed class FeedWidget : IDisposable
             int page;
             bool isLoading;
             bool loadFailed;
+            bool choosingFeeds;
+            int pageSize;
             lock (_stateGate)
             {
                 if (_disposed || !_isCustomizing) return;
@@ -573,9 +586,11 @@ public sealed class FeedWidget : IDisposable
                 page = _customizationPage;
                 isLoading = !_customizationSourcesLoaded;
                 loadFailed = _customizationLoadFailed;
+                choosingFeeds = _choosingFeeds;
+                pageSize = CustomizationPageSize(_size);
             }
             UpdateWidget(
-                WidgetCustomizationRenderer.Render(sources, state, page, isLoading, loadFailed),
+                WidgetCustomizationRenderer.Render(sources, state, page, isLoading, loadFailed, pageSize, choosingFeeds),
                 state);
         }
     }
@@ -591,9 +606,17 @@ public sealed class FeedWidget : IDisposable
         WidgetManager.GetDefault().UpdateWidget(options);
     }
 
+    private static int CustomizationPageSize(WidgetSize size) => size switch
+    {
+        WidgetSize.Small => 1,
+        WidgetSize.Large => 7,
+        _ => 4
+    };
+
     private void ClampCustomizationPageLocked()
     {
-        var totalPages = Math.Max(1, (_customizationSources.Count + WidgetCustomizationRenderer.PageSize - 1) / WidgetCustomizationRenderer.PageSize);
+        var pageSize = CustomizationPageSize(_size);
+        var totalPages = Math.Max(1, (_customizationSources.Count + pageSize - 1) / pageSize);
         _customizationPage = Math.Clamp(_customizationPage, 0, totalPages - 1);
     }
 

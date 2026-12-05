@@ -6,100 +6,61 @@ namespace Feedboard.Widgets;
 
 public static class WidgetCustomizationRenderer
 {
-    internal const int PageSize = 6;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static string Render(
-        IReadOnlyList<FeedSource> sources,
-        WidgetState state,
-        int requestedPage,
-        bool isLoading,
-        bool loadFailed)
+        IReadOnlyList<FeedSource> sources, WidgetState state, int requestedPage,
+        bool isLoading, bool loadFailed, int pageSize, bool choosingFeeds)
     {
-        var selectedValues = state.SelectedFeedIds ?? state.SelectedFeedUrls?.Select(FeedIdentity.FromUrl).ToList();
-        var selected = selectedValues is null
-            ? null
-            : new HashSet<string>(selectedValues, StringComparer.Ordinal);
-        var totalPages = Math.Max(1, (sources.Count + PageSize - 1) / PageSize);
-        var page = Math.Clamp(requestedPage, 0, totalPages - 1);
-        var body = new JsonArray
+        var body = new JsonArray();
+        if (!choosingFeeds)
         {
-            new JsonObject
+            body.Add(Actions(
+                Execute("customize:web", state.UseWebWidget ? "Classic" : "Web (EEA)",
+                    state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)"),
+                Execute("customize:done", "Done")));
+            var controls = new JsonArray
             {
-                ["type"] = "TextBlock",
-                ["text"] = "Choose feeds",
-                ["weight"] = "Bolder",
-                ["size"] = "Medium"
-            },
-            new JsonObject
-            {
-                ["type"] = "TextBlock",
-                ["text"] = "Pick which enabled feeds this widget should show.",
-                ["wrap"] = true,
-                ["isSubtle"] = true
-            }
-        };
-
-        if (isLoading)
-        {
-            AddStatus(body, "Loading feeds...");
-        }
-        else if (loadFailed)
-        {
-            AddStatus(body, "Could not load feeds. Close customization and try again.");
-        }
-        else if (sources.Count == 0)
-        {
-            AddStatus(body, "No enabled feeds. Enable a feed in Feedboard Settings first.");
+                Execute("customize:feeds", "Feeds"),
+                Execute("settings", "Settings")
+            };
+            if (state.UseWebWidget)
+                controls.Add(Execute("customize:web-images", state.WebImages ? "− Images" : "+ Images",
+                    state.WebImages ? "Disable remote web images" : "Enable HTTPS images; may contact publishers or local network hosts"));
+            body.Add(ActionSet(controls));
+            if (state.UseWebWidget) AddStatus(body, "Remote images may contact external or local network hosts.");
         }
         else
         {
-            var first = page * PageSize;
-            var last = Math.Min(first + PageSize, sources.Count);
-            body.Add(new JsonObject
-            {
-                ["type"] = "TextBlock",
-                ["text"] = $"Feeds {first + 1}-{last} of {sources.Count}",
-                ["isSubtle"] = true,
-                ["size"] = "Small"
-            });
+            var controls = new JsonArray { Execute("customize:overview", "Back") };
+            if (!isLoading && !loadFailed && sources.Count > 0)
+                controls.Add(Execute("customize:all", "All feeds"));
+            body.Add(ActionSet(controls));
 
-            for (var index = first; index < last; index++)
+            if (isLoading) AddStatus(body, "Loading feeds...");
+            else if (loadFailed) AddStatus(body, "Could not load feeds. Reopen customization.");
+            else if (sources.Count == 0) AddStatus(body, "No enabled feeds. Use Settings.");
+            else
             {
-                var source = sources[index];
-                var isSelected = selected is null || selected.Contains(source.StableId);
-                body.Add(FeedRow(source, isSelected));
-            }
-
-            if (totalPages > 1)
-            {
-                var actions = new JsonArray();
-                if (page > 0) actions.Add(Execute("customize:page:prev", "Previous"));
-                if (page + 1 < totalPages) actions.Add(Execute("customize:page:next", "Next"));
-                body.Add(new JsonObject { ["type"] = "ActionSet", ["actions"] = actions });
+                var selectedValues = state.SelectedFeedIds ?? state.SelectedFeedUrls?.Select(FeedIdentity.FromUrl).ToList();
+                var selected = selectedValues is null ? null : new HashSet<string>(selectedValues, StringComparer.Ordinal);
+                pageSize = Math.Max(1, pageSize);
+                var totalPages = Math.Max(1, (sources.Count + pageSize - 1) / pageSize);
+                var page = Math.Clamp(requestedPage, 0, totalPages - 1);
+                var first = page * pageSize;
+                var last = Math.Min(first + pageSize, sources.Count);
+                var navigation = new JsonArray();
+                if (page > 0) navigation.Add(Execute("customize:page:prev", "←", "Previous feeds"));
+                if (page + 1 < totalPages) navigation.Add(Execute("customize:page:next", "→", "Next feeds"));
+                if (navigation.Count > 0) body.Add(ActionSet(navigation));
+                AddStatus(body, $"Feeds {first + 1}-{last} of {sources.Count}");
+                for (var index = first; index < last; index++)
+                {
+                    var source = sources[index];
+                    body.Add(FeedRow(source, selected is null || selected.Contains(source.StableId)));
+                }
             }
         }
-
-        body.Add(new JsonObject
-        {
-            ["type"] = "ActionSet",
-            ["actions"] = new JsonArray { Execute("customize:web", state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)") }
-        });
-        if (state.UseWebWidget)
-        {
-            AddStatus(body, "Remote images may contact feed publishers or local network hosts.");
-            body.Add(new JsonObject
-            {
-                ["type"] = "ActionSet",
-                ["actions"] = new JsonArray { Execute("customize:web-images", state.WebImages ? "Disable web images" : "Enable web images (HTTPS)") }
-            });
-        }
-        var footerActions = new JsonArray();
-        if (!isLoading && !loadFailed && sources.Count > 0)
-            footerActions.Add(Execute("customize:all", "Use all feeds"));
-        footerActions.Add(Execute("settings", "Settings"));
-        footerActions.Add(Execute("customize:done", "Done"));
-        body.Add(new JsonObject { ["type"] = "ActionSet", ["actions"] = footerActions });
 
         return new JsonObject
         {
@@ -112,53 +73,55 @@ public static class WidgetCustomizationRenderer
 
     private static JsonObject FeedRow(FeedSource source, bool isSelected) => new()
     {
-        ["type"] = "ColumnSet",
-        ["separator"] = true,
-        ["columns"] = new JsonArray
+        ["type"] = "Container",
+        ["spacing"] = "Small",
+        ["selectAction"] = Execute($"customize:toggle:{source.StableId}",
+            $"{(isSelected ? "Disable" : "Enable")} {source.Title ?? source.Url}"),
+        ["items"] = new JsonArray
         {
             new JsonObject
             {
-                ["type"] = "Column",
-                ["width"] = "stretch",
-                ["items"] = new JsonArray
-                {
-                    new JsonObject
-                    {
-                        ["type"] = "TextBlock",
-                        ["text"] = source.Title ?? source.Url,
-                        ["wrap"] = true,
-                        ["maxLines"] = 2
-                    }
-                }
-            },
-            new JsonObject
-            {
-                ["type"] = "Column",
-                ["width"] = "auto",
-                ["items"] = new JsonArray
-                {
-                    new JsonObject
-                    {
-                        ["type"] = "ActionSet",
-                        ["actions"] = new JsonArray { Execute($"customize:toggle:{source.StableId}", isSelected ? "On" : "Off") }
-                    }
-                }
+                ["type"] = "TextBlock",
+                ["text"] = $"{(isSelected ? "✓" : "○")} {source.Title ?? source.Url}",
+                ["wrap"] = true,
+                ["maxLines"] = 1
             }
         }
     };
 
-    private static JsonObject Execute(string verb, string title) => new()
+    private static JsonObject Actions(params JsonObject[] actions)
     {
-        ["type"] = "Action.Execute",
-        ["verb"] = verb,
-        ["title"] = title
+        var array = new JsonArray();
+        foreach (var action in actions) array.Add(action);
+        return ActionSet(array);
+    }
+
+    private static JsonObject ActionSet(JsonArray actions) => new()
+    {
+        ["type"] = "ActionSet",
+        ["spacing"] = "Small",
+        ["actions"] = actions
     };
+
+    private static JsonObject Execute(string verb, string title, string? tooltip = null)
+    {
+        var action = new JsonObject
+        {
+            ["type"] = "Action.Execute",
+            ["verb"] = verb,
+            ["title"] = title
+        };
+        if (tooltip is not null) action["tooltip"] = tooltip;
+        return action;
+    }
 
     private static void AddStatus(JsonArray body, string text) => body.Add(new JsonObject
     {
         ["type"] = "TextBlock",
         ["text"] = text,
         ["wrap"] = true,
-        ["isSubtle"] = true
+        ["isSubtle"] = true,
+        ["spacing"] = "Small",
+        ["size"] = "Small"
     });
 }

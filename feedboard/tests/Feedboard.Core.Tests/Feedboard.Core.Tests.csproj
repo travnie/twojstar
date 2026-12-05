@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Feedboard.Core/Feedboard.Core.csproj" />
     <Compile Include="../../src/Feedboard.WidgetProvider/Widgets/WidgetWebRenderer.cs" Link="WidgetWebRenderer.cs" />
+    <Compile Include="../../src/Feedboard.WidgetProvider/Widgets/WidgetCustomizationRenderer.cs" Link="WidgetCustomizationRenderer.cs" />
   </ItemGroup>
 </Project>
