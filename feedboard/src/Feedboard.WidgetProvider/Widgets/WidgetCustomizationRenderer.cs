@@ -83,6 +83,7 @@ public static class WidgetCustomizationRenderer
         var footerActions = new JsonArray();
         if (!isLoading && !loadFailed && sources.Count > 0)
             footerActions.Add(Execute("customize:all", "Use all feeds"));
+        footerActions.Add(Execute("settings", "Settings"));
         footerActions.Add(Execute("customize:done", "Done"));
         body.Add(new JsonObject { ["type"] = "ActionSet", ["actions"] = footerActions });
 

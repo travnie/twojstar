@@ -49,7 +49,7 @@ The Windows 11 board is the Windows Widgets host. Third-party widgets are suppli
 
 ## Managing feeds
 
-The packaged WinUI settings app is the normal way to add, rename, edit the URL of, remove, enable or disable feeds, choose the refresh interval, and import/export OPML. Adding accepts either a direct feed URL or a normal website URL and discovers advertised feeds when available.
+Open the packaged WinUI settings app via the gear in the widget header or Settings in the widget customization card. It is the normal way to add, rename, edit the URL of, remove, enable or disable feeds, choose the refresh interval, and import/export OPML. Adding accepts either a direct feed URL or a normal website URL and discovers advertised feeds when available.
 
 The provider executable also keeps command-line feed management for development and recovery:
 

@@ -24,15 +24,10 @@ public static class WidgetCardRenderer
         var readIds = state.ReadArticleIds is null
             ? null
             : new HashSet<string>(state.ReadArticleIds, StringComparer.Ordinal);
-        var articleLimit = profile.ArticleLimit;
-        if (size == WidgetSize.Large && state.ExpandedArticleId is null)
-        {
-            articleLimit = 6;
-            if (feedErrorLabels.Count == 0)
-            {
-                articleLimit = 7;
-            }
-        }
+        var articleLimit = state.ExpandedArticleId is null
+            ? profile.ArticleLimit
+            : profile.ExpandedArticleLimit;
+        if (feedErrorLabels.Count > 0) articleLimit = Math.Max(1, articleLimit - 1);
         var visibleArticles = articles
             .OrderBy(article => state.ExpandedArticleId == article.Id ? 0 : 1)
             .ThenBy(article => readIds?.Contains(article.Id) == true ? 1 : 0)
@@ -41,7 +36,7 @@ public static class WidgetCardRenderer
             .ToList();
         var body = new JsonArray
         {
-            Header(updatedAt)
+            Header(updatedAt, size)
         };
 
         if (visibleArticles.Count == 0)
@@ -57,7 +52,7 @@ public static class WidgetCardRenderer
                     state.ExpandedArticleId == article.Id,
                     readIds?.Contains(article.Id) == true,
                     profile.ShowThumbnails,
-                    profile.CompactRows,
+                    size != WidgetSize.Small,
                     profile.TitleLines,
                     profile.SummaryLines));
             }
@@ -172,56 +167,59 @@ public static class WidgetCardRenderer
         };
     }
 
-    private static JsonObject Header(DateTimeOffset updatedAt) => new()
+    private static JsonObject Header(DateTimeOffset updatedAt, WidgetSize size)
     {
-        ["type"] = "ColumnSet",
-        ["spacing"] = "None",
-        ["columns"] = new JsonArray
+        var actions = new JsonObject
         {
-            new JsonObject
+            ["type"] = "ActionSet",
+            ["spacing"] = "None",
+            ["actions"] = new JsonArray
             {
-                ["type"] = "Column",
-                ["width"] = "stretch",
-                ["verticalContentAlignment"] = "Center",
-                ["items"] = new JsonArray
-                {
-                    new JsonObject
-                    {
-                        ["type"] = "TextBlock",
-                        ["text"] = updatedAt.LocalDateTime.ToString("HH:mm"),
-                        ["horizontalAlignment"] = "Right",
-                        ["isSubtle"] = true,
-                        ["size"] = "Small",
-                        ["spacing"] = "None"
-                    }
-                }
-            },
-            new JsonObject
+                Execute("refresh", "\u21bb", $"Refresh feeds (last updated {updatedAt.LocalDateTime:HH:mm})"),
+                Execute("settings", "\u2699", "Open Feedboard Settings")
+            }
+        };
+        if (size == WidgetSize.Small) return actions;
+
+        return new JsonObject
+        {
+            ["type"] = "ColumnSet",
+            ["spacing"] = "None",
+            ["columns"] = new JsonArray
             {
-                ["type"] = "Column",
-                ["width"] = "auto",
-                ["verticalContentAlignment"] = "Center",
-                ["spacing"] = "Small",
-                ["items"] = new JsonArray
+                new JsonObject
                 {
-                    new JsonObject
+                    ["type"] = "Column",
+                    ["width"] = "stretch",
+                    ["verticalContentAlignment"] = "Center",
+                    ["items"] = new JsonArray
                     {
-                        ["type"] = "ActionSet",
-                        ["spacing"] = "None",
-                        ["actions"] = new JsonArray
+                        new JsonObject
                         {
-                            new JsonObject
-                            {
-                                ["type"] = "Action.Execute",
-                                ["verb"] = "refresh",
-                                ["title"] = "↻",
-                                ["tooltip"] = "Refresh feeds now"
-                            }
+                            ["type"] = "TextBlock",
+                            ["text"] = updatedAt.LocalDateTime.ToString("HH:mm"),
+                            ["isSubtle"] = true,
+                            ["size"] = "Small"
                         }
                     }
+                },
+                new JsonObject
+                {
+                    ["type"] = "Column",
+                    ["width"] = "auto",
+                    ["spacing"] = "Small",
+                    ["items"] = new JsonArray { actions }
                 }
             }
-        }
+        };
+    }
+
+    private static JsonObject Execute(string verb, string title, string tooltip) => new()
+    {
+        ["type"] = "Action.Execute",
+        ["verb"] = verb,
+        ["title"] = title,
+        ["tooltip"] = tooltip
     };
 
     private static JsonObject ArticleRow(
@@ -229,35 +227,14 @@ public static class WidgetCardRenderer
         bool expanded,
         bool isRead,
         bool showThumbnail,
-        bool compact,
+        bool showMetadata,
         int titleLines,
         int summaryLines)
     {
         var hasThumbnail = showThumbnail && !string.IsNullOrWhiteSpace(article.ThumbnailUrl);
         var imageUrl = hasThumbnail ? article.ThumbnailUrl : article.FaviconUrl;
-        var markerItems = isRead
-            ? new JsonArray()
-            : new JsonArray
-            {
-                new JsonObject
-                {
-                    ["type"] = "TextBlock",
-                    ["text"] = "●",
-                    ["size"] = "Small",
-                    ["spacing"] = "None"
-                }
-            };
-        var columns = new JsonArray
-        {
-            new JsonObject
-            {
-                ["type"] = "Column",
-                ["width"] = "auto",
-                ["verticalContentAlignment"] = "Center",
-                ["items"] = markerItems
-            }
-        };
-
+        // Bold titles distinguish unread articles without a dedicated marker column.
+        var columns = new JsonArray();
         if (!string.IsNullOrWhiteSpace(imageUrl))
         {
             columns.Add(new JsonObject
@@ -271,7 +248,8 @@ public static class WidgetCardRenderer
                     {
                         ["type"] = "Image",
                         ["url"] = imageUrl,
-                        ["size"] = "Small",
+                        ["width"] = hasThumbnail ? "32px" : "16px",
+                        ["height"] = hasThumbnail ? "32px" : "16px",
                         ["style"] = "Default",
                         ["altText"] = hasThumbnail
                             ? $"Thumbnail for {article.Title}"
@@ -281,32 +259,37 @@ public static class WidgetCardRenderer
             });
         }
 
+        var textItems = new JsonArray
+        {
+            new JsonObject
+            {
+                ["type"] = "TextBlock",
+                ["text"] = article.Title,
+                ["weight"] = isRead ? "Default" : "Bolder",
+                ["isSubtle"] = isRead,
+                ["wrap"] = true,
+                ["maxLines"] = expanded ? Math.Max(2, titleLines + 1) : titleLines
+            }
+        };
+        if (showMetadata || expanded)
+        {
+            textItems.Add(new JsonObject
+            {
+                ["type"] = "TextBlock",
+                ["text"] = Meta(article),
+                ["isSubtle"] = true,
+                ["size"] = "Small",
+                ["spacing"] = "None",
+                ["wrap"] = true,
+                ["maxLines"] = 1
+            });
+        }
         columns.Add(new JsonObject
         {
             ["type"] = "Column",
             ["width"] = "stretch",
-            ["items"] = new JsonArray
-            {
-                new JsonObject
-                {
-                    ["type"] = "TextBlock",
-                    ["text"] = article.Title,
-                    ["weight"] = isRead ? "Default" : "Bolder",
-                    ["isSubtle"] = isRead,
-                    ["wrap"] = true,
-                    ["maxLines"] = expanded ? titleLines + 1 : titleLines
-                },
-                new JsonObject
-                {
-                    ["type"] = "TextBlock",
-                    ["text"] = Meta(article),
-                    ["isSubtle"] = true,
-                    ["size"] = "Small",
-                    ["spacing"] = "None",
-                    ["wrap"] = true,
-                    ["maxLines"] = 1
-                }
-            }
+            ["spacing"] = "Small",
+            ["items"] = textItems
         });
 
         var rowItems = new JsonArray
@@ -334,8 +317,7 @@ public static class WidgetCardRenderer
         return new JsonObject
         {
             ["type"] = "Container",
-            ["separator"] = true,
-            ["spacing"] = compact ? "None" : "Small",
+            ["spacing"] = "Small",
             ["items"] = rowItems,
             ["selectAction"] = new JsonObject
             {
@@ -356,17 +338,17 @@ public static class WidgetCardRenderer
 
     private sealed record LayoutProfile(
         int ArticleLimit,
+        int ExpandedArticleLimit,
         bool ShowThumbnails,
-        bool CompactRows,
         int TitleLines,
         int SummaryLines)
     {
         public static LayoutProfile For(WidgetSize size) => size switch
         {
-            WidgetSize.Small => new LayoutProfile(2, false, true, 2, 1),
-            WidgetSize.Medium => new LayoutProfile(3, true, false, 2, 2),
-            WidgetSize.Large => new LayoutProfile(5, true, false, 2, 4),
-            _ => new LayoutProfile(3, true, false, 2, 2)
+            WidgetSize.Small => new LayoutProfile(3, 1, false, 2, 1),
+            WidgetSize.Medium => new LayoutProfile(4, 2, true, 1, 2),
+            WidgetSize.Large => new LayoutProfile(8, 5, true, 2, 3),
+            _ => new LayoutProfile(4, 2, true, 1, 2)
         };
     }
 }
