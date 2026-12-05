@@ -6,9 +6,11 @@
   "scripts": {
     "check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "pretest": "node build-skills.js"
   },
   "devDependencies": {
-    "wrangler": "4.170.0"
+    "wrangler": "4.170.0",
+    "js-yaml": "5.5.0"
   }
 }
