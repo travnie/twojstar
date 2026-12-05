@@ -475,10 +475,10 @@ function playSourceIndex(index) {
 function openTvpiLink() {
   const link = tvpiLink(location.hash);
   if (!link) return;
-  const index = sourceItems.findIndex(({ url }) => url === link.url || url === link.legacyUrl);
+  const index = sourceItems.findIndex(({ url }) => url === link.url || url === link.hubAlias);
   const source = sourceItems[index];
   const item = source ? effectiveItem(source) : { title: link.slug.toUpperCase(), providerId: "direct" };
-  const url = location.protocol === "file:" ? link.legacyUrl : link.url;
+  const url = link.url;
   playItem({ ...item, url, radio: false, external: false }, index, { mutedFallback: true });
 }
 
