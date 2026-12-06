@@ -33,6 +33,10 @@ internal class ImportedKeyboardFont(context: Context) {
     } catch (error: IllegalArgumentException) {
         Log.w(TAG, "Imported font invalid: ${error.javaClass.simpleName}")
         null
+    } catch (error: NullPointerException) {
+        // Platform font parsers may throw NPE on corrupt tables; keep IME on the system font.
+        Log.w(TAG, "Imported font parse failed: ${error.javaClass.simpleName}")
+        null
     }
 
     @Throws(IOException::class, IllegalArgumentException::class, SecurityException::class)
