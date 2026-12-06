@@ -29,7 +29,8 @@ internal static class ClassicCardTests
                         articles, errors, 12, state, now));
                     var all = card.RootElement.GetProperty("body");
                     if (all[1].GetProperty("$when").GetString() != "${$host.isSettingsPayload}" ||
-                        all[1].GetProperty("actions")[0].GetProperty("url").GetString() != "trvny-feedboard:settings")
+                        all[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "settings" ||
+                        all[1].GetProperty("actions")[0].GetProperty("fallback").GetProperty("url").GetString() != "trvny-feedboard:settings")
                         throw new InvalidOperationException("Native settings fallback missing.");
                     var condition = $"${{!$host.isSettingsPayload && $host.widgetSize==\"{size.ToString().ToLowerInvariant()}\"}}";
                     var body = all.EnumerateArray().Single(x =>

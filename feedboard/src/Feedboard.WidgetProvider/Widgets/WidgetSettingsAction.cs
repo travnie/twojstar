@@ -4,12 +4,20 @@ namespace Feedboard.Widgets;
 
 public static class WidgetSettingsAction
 {
-    // Bypass the provider action callback, including unauthenticated widget hosts.
+    internal const string Protocol = "trvny-feedboard:settings";
+
+    // Widget host may reject direct custom-scheme navigation. Forward the action to the provider.
     public static JsonObject Open(string title) => new()
     {
-        ["type"] = "Action.OpenUrl",
+        ["type"] = "Action.Execute",
         ["title"] = title,
         ["tooltip"] = "Open Feedboard Settings",
-        ["url"] = "trvny-feedboard:settings"
+        ["verb"] = "settings",
+        ["fallback"] = new JsonObject
+        {
+            ["type"] = "Action.OpenUrl",
+            ["title"] = title,
+            ["url"] = Protocol
+        }
     };
 }
