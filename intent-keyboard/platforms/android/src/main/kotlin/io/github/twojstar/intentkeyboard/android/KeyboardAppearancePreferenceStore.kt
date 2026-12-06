@@ -38,11 +38,17 @@ class KeyboardAppearancePreferenceStore(context: Context) {
             keyFont = readFont(KEY_KEY_FONT),
             previewFont = readFont(KEY_PREVIEW_FONT),
             labelSize = preferences.getInt(KEY_LABEL_SIZE, defaultGeometry.labelSize),
+            keyWeight = readWeight(KEY_KEY_WEIGHT),
+            previewWeight = readWeight(KEY_PREVIEW_WEIGHT),
+            previewSize = preferences.getInt(KEY_PREVIEW_SIZE, defaultGeometry.previewSize),
         ).normalized(),
     )
 
     private fun readFont(key: String): KeyboardFont =
         KeyboardFont.entries.firstOrNull { it.name == preferences.getString(key, null) } ?: KeyboardFont.SYSTEM
+
+    private fun readWeight(key: String): KeyboardFontWeight =
+        KeyboardFontWeight.entries.firstOrNull { it.name == preferences.getString(key, null) } ?: KeyboardFontWeight.DEFAULT
 
     fun setGeometry(value: KeyboardGeometry) {
         val geometry = value.normalized()
@@ -52,6 +58,9 @@ class KeyboardAppearancePreferenceStore(context: Context) {
             .putString(KEY_KEY_FONT, geometry.keyFont.name)
             .putString(KEY_PREVIEW_FONT, geometry.previewFont.name)
             .putInt(KEY_LABEL_SIZE, geometry.labelSize)
+            .putString(KEY_KEY_WEIGHT, geometry.keyWeight.name)
+            .putString(KEY_PREVIEW_WEIGHT, geometry.previewWeight.name)
+            .putInt(KEY_PREVIEW_SIZE, geometry.previewSize)
             .apply()
     }
 
@@ -87,5 +96,8 @@ class KeyboardAppearancePreferenceStore(context: Context) {
         const val KEY_KEY_FONT = "key_font"
         const val KEY_PREVIEW_FONT = "preview_font"
         const val KEY_LABEL_SIZE = "label_size"
+        const val KEY_KEY_WEIGHT = "key_weight"
+        const val KEY_PREVIEW_WEIGHT = "preview_weight"
+        const val KEY_PREVIEW_SIZE = "preview_size"
     }
 }

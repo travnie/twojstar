@@ -30,6 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class IntentKeyboardService : InputMethodService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -70,6 +71,10 @@ class IntentKeyboardService : InputMethodService() {
     private var activePalette: KeyboardPalette? = null
     private var compact = false
     private var labelHeightDp = 0f
+    private val importedFont by lazy { ImportedKeyboardFont(applicationContext) }
+    private var importedTypeface: Typeface? = null
+    private var importedFontRevision: Long? = null
+    private var fontLoadJob: Job? = null
     private var modeButton: Button? = null
     private var revertButton: Button? = null
     private var pageButton: Button? = null
@@ -101,6 +106,13 @@ class IntentKeyboardService : InputMethodService() {
         // A phone in landscape has little height to spare: shorter keys, one-line texts, and the
         // engine line only for a failure. The view is rebuilt when the configuration changes.
         appearancePreferences = appearancePreferenceStore.current()
+        val revision = if (usesImportedFont(appearancePreferences)) importedFont.revision() else null
+        val fontChanged = revision != importedFontRevision
+        if (fontChanged) {
+            fontLoadJob?.cancel()
+            importedTypeface = null
+            importedFontRevision = revision
+        }
         val config = resources.configuration
         val characterRows = PrototypeKeyboardLayout.layoutFor(
             preset = appearancePreferences.preset,
@@ -166,6 +178,7 @@ class IntentKeyboardService : InputMethodService() {
         refreshViews()
         refreshKeyboardTheme()
         refreshTypography()
+        if (fontChanged && revision != null) loadImportedTypeface(revision)
     }
 
     private fun TextView.keepOneLine(cut: TextUtils.TruncateAt) {
@@ -268,11 +281,12 @@ class IntentKeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         val current = appearancePreferenceStore.current()
-        if (current != appearancePreferences) {
+        val fontChanged = usesImportedFont(current) && importedFont.revision() != importedFontRevision
+        if (current != appearancePreferences || fontChanged) {
             val layoutChanged = current.preset != appearancePreferences.preset || current.numberRow != appearancePreferences.numberRow
             val geometryChanged = current.geometry != appearancePreferences.geometry
             appearancePreferences = current
-            if (geometryChanged || layoutChanged) {
+            if (geometryChanged || layoutChanged || fontChanged) {
                 keyboardRoot?.let {
                     val status = statusView?.text
                     setInputView(onCreateInputView())
@@ -446,16 +460,20 @@ class IntentKeyboardService : InputMethodService() {
 
     }
 
+    private fun usesImportedFont(preferences: KeyboardAppearancePreferences): Boolean =
+        preferences.geometry.keyFont == KeyboardFont.IMPORTED || preferences.geometry.previewFont == KeyboardFont.IMPORTED
+
     private fun font(value: KeyboardFont): Typeface? = when (value) {
         KeyboardFont.SYSTEM -> null
         KeyboardFont.SANS -> Typeface.SANS_SERIF
         KeyboardFont.SERIF -> Typeface.SERIF
         KeyboardFont.MONOSPACE -> Typeface.MONOSPACE
+        KeyboardFont.IMPORTED -> importedTypeface ?: Typeface.DEFAULT
     }
 
     private fun applyKeyTypography(view: View) {
         if (view is Button) {
-            font(appearancePreferences.geometry.keyFont)?.let { view.typeface = it }
+            applyFont(view, appearancePreferences.geometry.keyFont, appearancePreferences.geometry.keyWeight)
             val size = appearancePreferences.geometry.labelSize
             if (size != 0) {
                 val maxSize = if (compact) size.coerceAtMost(COMPACT_LABEL_MAX_SP) else size
@@ -474,11 +492,52 @@ class IntentKeyboardService : InputMethodService() {
         }
     }
 
+    private fun applyFont(view: TextView, family: KeyboardFont, weight: KeyboardFontWeight) {
+        val selected = font(family)
+        when (weight) {
+            KeyboardFontWeight.DEFAULT -> selected?.let { view.typeface = it }
+            KeyboardFontWeight.REGULAR -> view.setTypeface(selected ?: Typeface.DEFAULT, Typeface.NORMAL)
+            KeyboardFontWeight.BOLD -> view.setTypeface(selected ?: Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
+
+    private fun loadImportedTypeface(revision: Long) {
+        fontLoadJob = scope.launch {
+            val loaded = withContext(Dispatchers.IO) { importedFont.load() }
+            if (importedFontRevision != revision || importedFont.revision() != revision) return@launch
+            importedTypeface = loaded
+            if (loaded == null) {
+                android.util.Log.w("IntentKeyboard", "Imported font unavailable; using system font")
+                return@launch
+            }
+            val geometry = appearancePreferences.geometry
+            if (geometry.keyFont == KeyboardFont.IMPORTED) {
+                fun applyKeys(view: View) {
+                    if (view is Button) applyFont(view, geometry.keyFont, geometry.keyWeight)
+                    if (view is LinearLayout) {
+                        for (index in 0 until view.childCount) applyKeys(view.getChildAt(index))
+                    }
+                }
+                keyboardRoot?.let(::applyKeys)
+            }
+            if (geometry.previewFont == KeyboardFont.IMPORTED) {
+                listOfNotNull(rawView, previewView).forEach {
+                    applyFont(it, geometry.previewFont, geometry.previewWeight)
+                }
+            }
+        }
+    }
+
     private fun refreshTypography() {
         keyboardRoot?.let(::applyKeyTypography)
-        font(appearancePreferences.geometry.previewFont)?.let { typeface ->
-            rawView?.typeface = typeface
-            previewView?.typeface = typeface
+        val geometry = appearancePreferences.geometry
+        listOfNotNull(rawView, previewView).forEach { view ->
+            applyFont(view, geometry.previewFont, geometry.previewWeight)
+        }
+        if (geometry.previewSize != 0) {
+            val size = if (compact) geometry.previewSize.coerceAtMost(KeyboardGeometry.COMPACT_PREVIEW_MAX_SP)
+                else geometry.previewSize
+            listOfNotNull(rawView, previewView).forEach { it.textSize = size.toFloat() }
         }
     }
 
