@@ -19,11 +19,13 @@ internal static class FeedDateTests
                       <item><title>Newest</title><link>https://example.test/1</link><pubDate>Thu, 03 Dec 26 20:27:47 +0000</pubDate></item>
                       <item><title>Older</title><link>https://example.test/2</link><pubDate>Fri, 27 Nov 26 00:24:43 +0000</pubDate></item>
                       <item><title>Invalid</title><link>https://example.test/3</link><pubDate>not a date</pubDate></item>
+                      <item><title>No offset</title><link>https://example.test/4</link><pubDate>2026-12-06T15:00:00</pubDate></item>
                     </channel></rss>
                     """);
                 if (items[0].Published != new DateTimeOffset(2026, 12, 3, 20, 27, 47, TimeSpan.Zero) ||
                     items[1].Published != new DateTimeOffset(2026, 11, 27, 0, 24, 43, TimeSpan.Zero) ||
-                    items[2].Published is not null)
+                    items[2].Published is not null ||
+                    items[3].Published != new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero))
                     throw new InvalidOperationException($"Culture-sensitive RSS dates: {culture}");
 
                 var atom = FeedClient.ParseXml(source, """
