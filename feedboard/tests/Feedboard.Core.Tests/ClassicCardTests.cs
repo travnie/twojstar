@@ -26,8 +26,14 @@ internal static class ClassicCardTests
                 {
                     var state = new WidgetState { ExpandedArticleId = showDetails ? "id-1" : null };
                     using var card = JsonDocument.Parse(WidgetCardRenderer.Render(
-                        articles, errors, 12, state, now, size));
-                    var body = card.RootElement.GetProperty("body");
+                        articles, errors, 12, state, now));
+                    var all = card.RootElement.GetProperty("body");
+                    if (all[1].GetProperty("$when").GetString() != "${$host.isSettingsPayload}" ||
+                        all[1].GetProperty("actions")[0].GetProperty("url").GetString() != "trvny-feedboard:settings")
+                        throw new InvalidOperationException("Native settings fallback missing.");
+                    var condition = $"${{!$host.isSettingsPayload && $host.widgetSize==\"{size.ToString().ToLowerInvariant()}\"}}";
+                    var body = all.EnumerateArray().Single(x =>
+                        x.TryGetProperty("$when", out var when) && when.GetString() == condition).GetProperty("items");
                     var rows = body.EnumerateArray().Where(x => x.TryGetProperty("selectAction", out _)).ToArray();
                     var expected = showDetails
                         ? (hasErrors ? expandedWithErrors : expanded)

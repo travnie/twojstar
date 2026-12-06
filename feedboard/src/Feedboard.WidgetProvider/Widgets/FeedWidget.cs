@@ -628,7 +628,7 @@ public sealed class FeedWidget : IDisposable
             var template = customizing
                 ? WidgetCustomizationRenderer.Render(
                     customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed, CustomizationPageSize(size), choosingFeeds)
-                : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, state, updatedAt, size);
+                : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, state, updatedAt);
             if (customizing || !state.UseWebWidget) CancelWebHandshake();
             else EnsureWebHandshake();
 
