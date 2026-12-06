@@ -1,5 +1,6 @@
 using Feedboard.Interop;
 using Feedboard.Services;
+using Feedboard.Widgets;
 using Microsoft.Windows.Widgets.Providers;
 using System.Runtime.InteropServices;
 
@@ -23,6 +24,12 @@ public static class Program
 
         AttachParentConsole();
 
+        if (args is ["widgets", "diagnose"])
+        {
+            Console.WriteLine(HostDiagnostics.Read());
+            return;
+        }
+
         if (args.Length > 0 && args[0].Equals("feeds", StringComparison.OrdinalIgnoreCase))
         {
             try
@@ -40,6 +47,7 @@ public static class Program
         Console.WriteLine("Feedboard widget provider");
         Console.WriteLine("  feeds list");
         Console.WriteLine("  feeds diagnose");
+        Console.WriteLine("  widgets diagnose");
         Console.WriteLine("  feeds add <url>");
         Console.WriteLine("  feeds import <file.opml>");
         Console.WriteLine("  feeds export <file.opml>");
@@ -47,6 +55,7 @@ public static class Program
 
     private static void RunWidgetProvider()
     {
+        HostDiagnostics.Write("provider.start");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         using var manager = RegistrationManager<WidgetProvider>.RegisterProvider();
 

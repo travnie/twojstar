@@ -63,7 +63,8 @@ if (expanded.RootElement.GetProperty("articles")[0].GetProperty("summary").GetSt
 var sources = Enumerable.Range(1, 654).Select(i => new FeedSource($"https://example.test/{i}", $"Feed {i}")).ToArray();
 using var overview = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 0, false, false, 4, false));
 var overviewBody = overview.RootElement.GetProperty("body");
-if (overviewBody[0].GetProperty("actions")[0].GetProperty("verb").GetString() != "settings" ||
+if (overviewBody[0].GetProperty("actions")[0].GetProperty("type").GetString() != "Action.OpenUrl" ||
+    overviewBody[0].GetProperty("actions")[0].GetProperty("url").GetString() != "trvny-feedboard:settings" ||
     overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
     overviewBody[0].GetProperty("actions")[2].GetProperty("verb").GetString() != "customize:mode" ||
     overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
