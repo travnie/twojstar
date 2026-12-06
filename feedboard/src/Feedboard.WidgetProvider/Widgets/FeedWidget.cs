@@ -556,6 +556,25 @@ public sealed class FeedWidget : IDisposable
 
     private static async Task OpenSettingsAsync()
     {
+        // Shell activation of the registered URI works even when the widget host blocks it.
+        try
+        {
+            Process.Start(new ProcessStartInfo(WidgetSettingsAction.Protocol)
+            {
+                UseShellExecute = true
+            })?.Dispose();
+            HostDiagnostics.Write("settings.protocol.requested");
+            return;
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            HostDiagnostics.Write("settings.protocol.failure", detail: HostDiagnostics.Error(ex));
+        }
+        catch (InvalidOperationException ex)
+        {
+            HostDiagnostics.Write("settings.protocol.failure", detail: HostDiagnostics.Error(ex));
+        }
+
         string appId;
         try
         {
