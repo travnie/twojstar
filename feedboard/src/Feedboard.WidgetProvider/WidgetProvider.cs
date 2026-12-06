@@ -172,6 +172,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         }
     }
 
+    internal static void NotifyStoreChanged()
+    {
+        foreach (var widget in Widgets.Values)
+            widget.OnStoreChanged();
+    }
+
     private static void RecoverRunningWidgets()
     {
         lock (LifecycleGate)
