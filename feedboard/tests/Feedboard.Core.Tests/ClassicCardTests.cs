@@ -14,9 +14,9 @@ internal static class ClassicCardTests
             now.AddMinutes(-i), "https://example.test/favicon.png", "https://example.test/photo.png")).ToArray();
         foreach (var (size, collapsed, collapsedWithErrors, expanded, expandedWithErrors) in new[]
         {
-            (WidgetSize.Small, 3, 2, 1, 1),
-            (WidgetSize.Medium, 5, 5, 3, 2),
-            (WidgetSize.Large, 8, 7, 5, 4)
+            (WidgetSize.Small, 2, 2, 1, 1),
+            (WidgetSize.Medium, 3, 3, 1, 1),
+            (WidgetSize.Large, 5, 5, 3, 2)
         })
         {
             foreach (var hasErrors in new[] { false, true })
@@ -30,7 +30,9 @@ internal static class ClassicCardTests
                     var all = card.RootElement.GetProperty("body");
                     if (all[1].GetProperty("$when").GetString() != "${$host.isSettingsPayload}" ||
                         all[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "settings" ||
-                        all[1].GetProperty("actions")[0].GetProperty("fallback").GetProperty("url").GetString() != "trvny-feedboard:settings")
+                        all[1].GetProperty("actions")[0].GetProperty("$when").GetString() != "${$host.isUserContextAuthenticated}" ||
+                        all[1].GetProperty("actions")[1].GetProperty("$when").GetString() != "${!$host.isUserContextAuthenticated}" ||
+                        all[1].GetProperty("actions")[1].GetProperty("url").GetString() != "trvny-feedboard:settings")
                         throw new InvalidOperationException("Native settings fallback missing.");
                     var condition = size switch
                     {
@@ -38,9 +40,9 @@ internal static class ClassicCardTests
                         WidgetSize.Large => "${!$host.isSettingsPayload && $host.widgetSize==\"large\"}",
                         _ => "${!$host.isSettingsPayload && $host.widgetSize!=\"small\" && $host.widgetSize!=\"large\"}"
                     };
-                    var body = all.EnumerateArray().Single(x =>
-                        x.TryGetProperty("$when", out var when) && when.GetString() == condition).GetProperty("items");
-                    var rows = body.EnumerateArray().Where(x => x.TryGetProperty("selectAction", out _)).ToArray();
+                    var body = all.EnumerateArray().Where(x =>
+                        x.TryGetProperty("$when", out var when) && when.GetString() == condition).ToArray();
+                    var rows = body.Where(x => x.TryGetProperty("selectAction", out _)).ToArray();
                     var expected = showDetails
                         ? (hasErrors ? expandedWithErrors : expanded)
                         : (hasErrors ? collapsedWithErrors : collapsed);
@@ -52,7 +54,7 @@ internal static class ClassicCardTests
                         throw new InvalidOperationException($"Unexpected image policy: {size}");
                     if (showDetails && rows[0].GetProperty("selectAction").GetProperty("verb").GetString() != "open:id-1")
                         throw new InvalidOperationException("Expanded article must remain first.");
-                    if (hasErrors && body[body.GetArrayLength() - 1].GetProperty("type").GetString() != "TextBlock")
+                    if (hasErrors && size == WidgetSize.Large && body[^1].GetProperty("type").GetString() != "TextBlock")
                         throw new InvalidOperationException("Retry footer missing.");
                 }
             }

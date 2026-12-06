@@ -15,11 +15,8 @@ public static class WidgetCustomizationRenderer
         var body = new JsonArray();
         if (!choosingFeeds)
         {
-            var headerActions = new JsonArray
-            {
-                WidgetSettingsAction.Open("Settings"),
-                Execute("customize:done", "Done")
-            };
+            var headerActions = WidgetSettingsAction.ForHost("Settings");
+            headerActions.Add(Execute("customize:done", "Done"));
             if (state.UseWebWidget)
                 headerActions.Add(Execute("customize:mode", WebLayouts.Label(state.WebLayout),
                     $"Current layout: {WebLayouts.Label(state.WebLayout)}. Switch to {WebLayouts.Label(WebLayouts.Next(state.WebLayout))}."));

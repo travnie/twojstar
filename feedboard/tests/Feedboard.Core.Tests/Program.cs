@@ -67,8 +67,10 @@ var overviewBody = overview.RootElement.GetProperty("body");
 if (overviewBody[0].GetProperty("actions")[0].GetProperty("type").GetString() != "Action.Execute" ||
     overviewBody[0].GetProperty("actions")[0].GetProperty("verb").GetString() != "settings" ||
     overviewBody[0].GetProperty("actions")[0].GetProperty("fallback").GetProperty("url").GetString() != "trvny-feedboard:settings" ||
-    overviewBody[0].GetProperty("actions")[1].GetProperty("verb").GetString() != "customize:done" ||
-    overviewBody[0].GetProperty("actions")[2].GetProperty("verb").GetString() != "customize:mode" ||
+    overviewBody[0].GetProperty("actions")[1].GetProperty("url").GetString() != "trvny-feedboard:settings" ||
+    overviewBody[0].GetProperty("actions")[1].GetProperty("$when").GetString() != "${!$host.isUserContextAuthenticated}" ||
+    overviewBody[0].GetProperty("actions")[2].GetProperty("verb").GetString() != "customize:done" ||
+    overviewBody[0].GetProperty("actions")[3].GetProperty("verb").GetString() != "customize:mode" ||
     overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
     throw new InvalidOperationException("Layout controls must precede feeds.");
 using var classicOverview = JsonDocument.Parse(WidgetCustomizationRenderer.Render(

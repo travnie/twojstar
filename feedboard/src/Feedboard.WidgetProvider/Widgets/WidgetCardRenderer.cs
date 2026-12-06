@@ -22,14 +22,14 @@ public static class WidgetCardRenderer
         // WidgetContext.Size can report Medium for a physically Small pin.
         // The host chooses the actual viewport variant during template expansion.
         var body = new JsonArray();
-        var regular = Header(updatedAt, state.ExpandedArticleId is not null, state.UseWebWidget);
+        var regular = Header(updatedAt, state.ExpandedArticleId is not null, state.UseWebWidget, feedErrorLabels.Count);
         regular["$when"] = "${!$host.isSettingsPayload}";
         body.Add(regular);
         body.Add(new JsonObject
         {
             ["type"] = "ActionSet",
             ["$when"] = "${$host.isSettingsPayload}",
-            ["actions"] = new JsonArray { WidgetSettingsAction.Open("Settings") }
+            ["actions"] = WidgetSettingsAction.ForHost("Settings")
         });
 
         foreach (var size in new[] { WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large })
@@ -40,13 +40,13 @@ public static class WidgetCardRenderer
                 WidgetSize.Large => "${!$host.isSettingsPayload && $host.widgetSize==\"large\"}",
                 _ => "${!$host.isSettingsPayload && $host.widgetSize!=\"small\" && $host.widgetSize!=\"large\"}"
             };
-            body.Add(new JsonObject
+            // The Windows host clips oversized containers as a unit. Keep rows independent.
+            foreach (var item in RenderRows(articles, feedErrorLabels, visibleFeedCount, state, size))
             {
-                ["type"] = "Container",
-                ["spacing"] = "None",
-                ["$when"] = condition,
-                ["items"] = RenderRows(articles, feedErrorLabels, visibleFeedCount, state, size)
-            });
+                var row = item!.DeepClone().AsObject();
+                row["$when"] = condition;
+                body.Add(row);
+            }
         }
 
         var card = new JsonObject
@@ -74,8 +74,8 @@ public static class WidgetCardRenderer
         var articleLimit = state.ExpandedArticleId is null
             ? profile.ArticleLimit
             : profile.ExpandedArticleLimit;
-        // The medium retry footer is one compact line, not a full headline row.
-        if (feedErrorLabels.Count > 0 && (size != WidgetSize.Medium || state.ExpandedArticleId is not null))
+        // Compact cards keep the retry count in the header instead of spending a row on it.
+        if (feedErrorLabels.Count > 0 && size == WidgetSize.Large && state.ExpandedArticleId is not null)
             articleLimit = Math.Max(1, articleLimit - 1);
         var visibleArticles = articles
             .OrderBy(article => state.ExpandedArticleId == article.Id ? 0 : 1)
@@ -98,13 +98,13 @@ public static class WidgetCardRenderer
                     state.ExpandedArticleId == article.Id,
                     readIds?.Contains(article.Id) == true,
                     profile.ShowThumbnails,
-                    size != WidgetSize.Small,
+                    size == WidgetSize.Large,
                     profile.TitleLines,
                     profile.SummaryLines));
             }
         }
 
-        if (feedErrorLabels.Count > 0 && visibleArticles.Count > 0)
+        if (feedErrorLabels.Count > 0 && visibleArticles.Count > 0 && size == WidgetSize.Large)
         {
             body.Add(ErrorStatus(feedErrorLabels, size));
         }
@@ -217,23 +217,24 @@ public static class WidgetCardRenderer
         };
     }
 
-    private static JsonObject Header(DateTimeOffset updatedAt, bool expanded, bool useWebWidget)
+    private static JsonObject Header(DateTimeOffset updatedAt, bool expanded, bool useWebWidget, int errors)
     {
         var layout = Execute("layout", useWebWidget ? "Classic" : "Web",
             useWebWidget ? "Return to classic layout" : "Try web layout");
         if (!useWebWidget) layout["$when"] = "${$host.isWebSupported}";
+        var headerActions = new JsonArray
+        {
+            expanded
+                ? Execute("collapse", "\u2190", "Back to headlines")
+                : Execute("refresh", "\u21bb", $"Refresh feeds (last updated {updatedAt.LocalDateTime:HH:mm})")
+        };
+        WidgetSettingsAction.AppendTo(headerActions, "\u2699");
+        headerActions.Add(layout);
         var actions = new JsonObject
         {
             ["type"] = "ActionSet",
             ["spacing"] = "None",
-            ["actions"] = new JsonArray
-            {
-                expanded
-                    ? Execute("collapse", "\u2190", "Back to headlines")
-                    : Execute("refresh", "\u21bb", $"Refresh feeds (last updated {updatedAt.LocalDateTime:HH:mm})"),
-                WidgetSettingsAction.Open("\u2699"),
-                layout
-            }
+            ["actions"] = headerActions
         };
         return new JsonObject
         {
@@ -251,7 +252,7 @@ public static class WidgetCardRenderer
                         new JsonObject
                         {
                             ["type"] = "TextBlock",
-                            ["text"] = updatedAt.LocalDateTime.ToString("HH:mm"),
+                            ["text"] = updatedAt.LocalDateTime.ToString("HH:mm") + (errors > 0 ? $" · ⚠{errors}" : ""),
                             ["isSubtle"] = true,
                             ["size"] = "Small"
                         }
@@ -295,14 +296,13 @@ public static class WidgetCardRenderer
             {
                 ["type"] = "Image",
                 ["url"] = imageUrl,
-                ["width"] = hasThumbnail ? "32px" : "16px",
+                ["width"] = hasThumbnail ? "24px" : "16px",
+                ["height"] = hasThumbnail ? "24px" : "16px",
                 ["style"] = "Default",
                 ["altText"] = hasThumbnail
                     ? $"Thumbnail for {article.Title}"
                     : $"{article.FeedTitle} feed icon"
             };
-            // Width alone preserves the thumbnail aspect ratio.
-            if (!hasThumbnail) image["height"] = "16px";
             columns.Add(new JsonObject
             {
                 ["type"] = "Column",
@@ -398,10 +398,10 @@ public static class WidgetCardRenderer
     {
         public static LayoutProfile For(WidgetSize size) => size switch
         {
-            WidgetSize.Small => new LayoutProfile(3, 1, false, 1, 1),
-            WidgetSize.Medium => new LayoutProfile(5, 3, false, 1, 2),
-            WidgetSize.Large => new LayoutProfile(8, 5, true, 2, 3),
-            _ => new LayoutProfile(5, 3, false, 1, 2)
+            WidgetSize.Small => new LayoutProfile(2, 1, false, 1, 1),
+            WidgetSize.Medium => new LayoutProfile(3, 1, false, 1, 1),
+            WidgetSize.Large => new LayoutProfile(5, 3, true, 1, 2),
+            _ => new LayoutProfile(3, 1, false, 1, 1)
         };
     }
 }
