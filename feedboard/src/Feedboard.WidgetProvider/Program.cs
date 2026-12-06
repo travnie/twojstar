@@ -58,6 +58,7 @@ public static class Program
         HostDiagnostics.Write("provider.start");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         using var manager = RegistrationManager<WidgetProvider>.RegisterProvider();
+        using var watcher = StoreChangeWatcher.Start(WidgetProvider.NotifyStoreChanged);
 
         _ = WidgetManager.GetDefault().GetWidgetIds();
         manager.ExitWaitHandle.WaitOne();

@@ -26,10 +26,10 @@ internal static class HostDiagnostics
                 File.AppendAllText(path, line);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            // Diagnostics must not interrupt host callbacks.
-        }
+        // Diagnostics must not interrupt host callbacks.
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (System.Security.SecurityException) { }
     }
 
     internal static string Read()
@@ -42,10 +42,9 @@ internal static class HostDiagnostics
                 return File.Exists(path) ? File.ReadAllText(path) : "No widget host events recorded.";
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            return $"Host diagnostics unavailable: {Error(ex)}";
-        }
+        catch (IOException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
+        catch (UnauthorizedAccessException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
+        catch (System.Security.SecurityException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
     }
 
     internal static string Error(Exception ex) => $"{ex.GetType().Name} hr=0x{ex.HResult:X8}";

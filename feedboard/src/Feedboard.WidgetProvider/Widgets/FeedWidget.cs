@@ -269,6 +269,19 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
+    public void OnStoreChanged()
+    {
+        lock (_lifecycleGate)
+        {
+            if (_disposed) return;
+            _staleVersion++;
+            _refreshAfterSettings = true;
+            _refreshOnActivate = true;
+            // Atomic file replacement can generate multiple events. Coalesce before refreshing.
+            _timer?.Change(TimeSpan.FromSeconds(2), _refreshInterval);
+        }
+    }
+
     private bool ResetCustomization()
     {
         lock (_stateGate)
