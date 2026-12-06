@@ -605,6 +605,34 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
+    public void RecoverFromRenderFailure()
+    {
+        try
+        {
+            lock (_publishGate)
+            {
+                if (!TryRestoreClassic()) return;
+                Trace.TraceWarning("Feedboard host reported a render failure; restoring classic layout.");
+                PushCurrentCard();
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"Feedboard render recovery failed: {ex}");
+        }
+    }
+
+    // Caller holds _publishGate. Preserve feed selection, read history and web layout preferences.
+    private bool TryRestoreClassic()
+    {
+        lock (_stateGate)
+        {
+            if (_disposed || _isCustomizing || !_state.UseWebWidget) return false;
+            _state = _state with { UseWebWidget = false };
+            return true;
+        }
+    }
+
     private void EnsureWebHandshake()
     {
         if (!_active || _disposed || _webHandshake is not null) return;
@@ -630,11 +658,7 @@ public sealed class FeedWidget : IDisposable
             {
                 if (!ReferenceEquals(_webHandshake, pending)) return;
                 CancelWebHandshake();
-                lock (_stateGate)
-                {
-                    if (_disposed || !_active || _isCustomizing || !_state.UseWebWidget) return;
-                    _state = _state with { UseWebWidget = false };
-                }
+                if (!_active || !TryRestoreClassic()) return;
 
                 // Web host failed to acknowledge. Keep the pin and its feed/read state.
                 Trace.TraceWarning("Feedboard web handshake timed out; restoring classic layout.");
