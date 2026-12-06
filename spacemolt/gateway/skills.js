@@ -24,7 +24,7 @@ export function skillTool(args = {}) {
   return file ?? {error:"unknown_skill_resource"};
 }
 
-export function skillRpc(method, params = {}, modern = false) {
+export function skillRpc(method, params = {}, modern = true) {
   const metadata = modern ? cached : {};
   const invalid = {error:{code:-32602, message:"Invalid skill or resource parameters"}};
   if (!["skills/list","skills/get","resources/list","resources/read","resources/templates/list"].includes(method)) return null;
