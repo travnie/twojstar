@@ -6,18 +6,33 @@ public static class WidgetSettingsAction
 {
     internal const string Protocol = "trvny-feedboard:settings";
 
-    // Widget host may reject direct custom-scheme navigation. Forward the action to the provider.
-    public static JsonObject Open(string title) => new()
+    public static JsonArray ForHost(string title)
     {
-        ["type"] = "Action.Execute",
-        ["title"] = title,
-        ["tooltip"] = "Open Feedboard Settings",
-        ["verb"] = "settings",
-        ["fallback"] = new JsonObject
+        var actions = new JsonArray();
+        AppendTo(actions, title);
+        return actions;
+    }
+
+    public static void AppendTo(JsonArray actions, string title)
+    {
+        actions.Add(new JsonObject
         {
-            ["type"] = "Action.OpenUrl",
+            ["type"] = "Action.Execute",
             ["title"] = title,
-            ["url"] = Protocol
-        }
+            ["tooltip"] = "Open Feedboard Settings",
+            ["verb"] = "settings",
+            ["$when"] = "${$host.isUserContextAuthenticated}",
+            ["fallback"] = OpenUrl(title)
+        });
+        var direct = OpenUrl(title);
+        direct["$when"] = "${!$host.isUserContextAuthenticated}";
+        actions.Add(direct);
+    }
+
+    private static JsonObject OpenUrl(string title) => new()
+    {
+        ["type"] = "Action.OpenUrl",
+        ["title"] = title,
+        ["url"] = Protocol
     };
 }
