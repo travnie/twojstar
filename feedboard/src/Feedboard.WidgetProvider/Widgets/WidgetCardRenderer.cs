@@ -34,12 +34,17 @@ public static class WidgetCardRenderer
 
         foreach (var size in new[] { WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large })
         {
-            var name = size.ToString().ToLowerInvariant();
+            var condition = size switch
+            {
+                WidgetSize.Small => "${!$host.isSettingsPayload && $host.widgetSize==\"small\"}",
+                WidgetSize.Large => "${!$host.isSettingsPayload && $host.widgetSize==\"large\"}",
+                _ => "${!$host.isSettingsPayload && $host.widgetSize!=\"small\" && $host.widgetSize!=\"large\"}"
+            };
             body.Add(new JsonObject
             {
                 ["type"] = "Container",
                 ["spacing"] = "None",
-                ["$when"] = $"${{!$host.isSettingsPayload && $host.widgetSize==\"{name}\"}}",
+                ["$when"] = condition,
                 ["items"] = RenderRows(articles, feedErrorLabels, visibleFeedCount, state, size)
             });
         }
@@ -316,7 +321,7 @@ public static class WidgetCardRenderer
                 ["weight"] = isRead ? "Default" : "Bolder",
                 ["isSubtle"] = isRead,
                 ["wrap"] = true,
-                ["maxLines"] = expanded ? Math.Max(2, titleLines + 1) : titleLines
+                ["maxLines"] = expanded && showMetadata ? Math.Max(2, titleLines + 1) : titleLines
             }
         };
         if (showMetadata || expanded)

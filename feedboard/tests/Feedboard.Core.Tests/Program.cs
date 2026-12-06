@@ -71,6 +71,13 @@ if (overviewBody[0].GetProperty("actions")[0].GetProperty("type").GetString() !=
     overviewBody[0].GetProperty("actions")[2].GetProperty("verb").GetString() != "customize:mode" ||
     overviewBody[1].GetProperty("actions")[0].GetProperty("verb").GetString() != "customize:feeds")
     throw new InvalidOperationException("Layout controls must precede feeds.");
+using var classicOverview = JsonDocument.Parse(WidgetCustomizationRenderer.Render(
+    sources, state with { UseWebWidget = false }, 0, false, false, 4, false));
+var classicWeb = classicOverview.RootElement.GetProperty("body")[1].GetProperty("actions")[1];
+if (classicWeb.GetProperty("$when").GetString() != "${$host.isWebSupported}" ||
+    overviewBody[1].GetProperty("actions")[1].TryGetProperty("$when", out _))
+    throw new InvalidOperationException("Web entry must require host support; Classic escape must remain available.");
+
 foreach (var pageSize in new[] { 1, 3, 5 })
 {
     using var feedPage = JsonDocument.Parse(WidgetCustomizationRenderer.Render(sources, state, 1, false, false, pageSize, true));
