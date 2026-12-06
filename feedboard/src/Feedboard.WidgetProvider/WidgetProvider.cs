@@ -14,6 +14,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
+    private static readonly HashSet<string> DeletedWidgetIds = new(StringComparer.Ordinal);
     private static int _recovered;
 
     public WidgetProvider() => RecoverRunningWidgets();
@@ -31,6 +32,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget widget;
         lock (LifecycleGate)
         {
+            if (DeletedWidgetIds.Contains(widgetContext.Id)) return;
             widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, saved, widgetContext.Size));
         }
 
@@ -65,7 +67,11 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError($"Feedboard web resource failed: {ex}");
-            if (widget is not null) ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure());
+            if (widget is not null)
+            {
+                var failedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+                ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure(failedAt));
+            }
             return;
         }
 
@@ -99,12 +105,16 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnErrorInfoReported(WidgetErrorInfoReportedArgs args)
     {
-        if (WidgetHostEvents.IsRenderFailure(args.ErrorJson) &&
-            Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
+        if (!WidgetHostEvents.IsRenderFailure(args.ErrorJson)) return;
+        var id = args.WidgetContext.Id;
+        var failedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Copy values only. Recover and publish outside the host callback.
+        ThreadPool.QueueUserWorkItem(_ =>
         {
-            // Do not call UpdateWidget synchronously from a host error callback.
-            ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure());
-        }
+            RecoverRunningWidgets();
+            if (Widgets.TryGetValue(id, out var widget))
+                widget.RecoverFromRenderFailure(failedAt);
+        });
     }
 
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
@@ -144,7 +154,8 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                 foreach (var info in WidgetManager.GetDefault().GetWidgetInfos())
                 {
                     var context = info.WidgetContext;
-                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal)) continue;
+                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal) ||
+                        DeletedWidgetIds.Contains(context.Id)) continue;
                     Widgets.GetOrAdd(context.Id, id => new FeedWidget(id, info.CustomState, context.Size));
                 }
             }
@@ -182,6 +193,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget? widget = null;
         lock (LifecycleGate)
         {
+            DeletedWidgetIds.Add(widgetId);
             Widgets.TryRemove(widgetId, out widget);
             if (Widgets.IsEmpty)
             {
