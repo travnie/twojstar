@@ -130,18 +130,9 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
     }
 
     // Recovery may have failed before this pin was enumerated; keep the host's saved state when available.
-    private static string SavedCustomState(string widgetId)
-    {
-        try
-        {
-            return WidgetManager.GetDefault().GetWidgetInfo(widgetId)?.CustomState ?? string.Empty;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Trace.TraceWarning($"Feedboard saved widget state unavailable: {ex.Message}");
-            return string.Empty;
-        }
-    }
+    private static string SavedCustomState(string widgetId) =>
+        // A lookup failure must fail creation: a default state would be persisted over the pin's saved state.
+        WidgetManager.GetDefault().GetWidgetInfo(widgetId)?.CustomState ?? string.Empty;
 
     private static void RemoveAndDispose(string widgetId)
     {

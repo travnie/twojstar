@@ -35,6 +35,8 @@ public sealed class FeedWidget : IDisposable
     // Access under _lifecycleGate. Stale when the feed list may have changed since the last refresh started.
     private long _staleVersion;
     private long _syncedVersion;
+    // Set when Settings launches; the next activation refreshes regardless of the normal interval.
+    private bool _refreshAfterSettings;
     private int _customizationPage;
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
@@ -64,8 +66,10 @@ public sealed class FeedWidget : IDisposable
             lock (_lifecycleGate)
             {
                 if (_disposed) return;
-                var dueTime = NextRefreshDelayLocked(DateTimeOffset.UtcNow);
-                _timer ??= new Timer(_ => RefreshTimerCallback(), null, dueTime, _refreshInterval);
+                var dueTime = _refreshAfterSettings ? TimeSpan.Zero : NextRefreshDelayLocked(DateTimeOffset.UtcNow);
+                if (_timer is null) _timer = new Timer(_ => RefreshTimerCallback(), null, dueTime, _refreshInterval);
+                else if (_refreshAfterSettings) _timer.Change(dueTime, _refreshInterval);
+                _refreshAfterSettings = false;
             }
         }
     }
@@ -246,7 +250,7 @@ public sealed class FeedWidget : IDisposable
     // Feed edits happen in the Settings app after launch; refresh on next activation, not at launch.
     private void MarkRefreshStale()
     {
-        lock (_lifecycleGate) { _staleVersion++; }
+        lock (_lifecycleGate) { _refreshAfterSettings = true; }
     }
 
     private bool ResetCustomization()
