@@ -35,6 +35,7 @@ Desktop.ini
 # .NET outputs
 **/bin/
 **/obj/
+**/.mono/
 
 # CMake / native build outputs
 **/CMakeFiles/

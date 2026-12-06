@@ -86,7 +86,6 @@ function appendImage(parent, article) {
 function render(data) {
     if (!Number.isSafeInteger(data.revision) || data.revision < lastRevision) return;
     lastRevision = data.revision;
-    connected = true;
     const layout = ["comfortable", "compact", "magazine"].includes(data.layout) ? data.layout : "comfortable";
     document.body.dataset.layout = layout;
     const mode = byId("mode");
@@ -142,6 +141,8 @@ function render(data) {
         if (target && data.expandedId !== lastExpanded) target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     lastExpanded = data.expandedId;
+    connected = true;
+    send("web:ack:" + data.revision);
 }
 byId("mode").addEventListener("click", () => send("mode"));
 byId("back").addEventListener("click", () => send("collapse"));

@@ -10,7 +10,7 @@ namespace Feedboard;
 [ComVisible(true)]
 [ComDefaultInterface(typeof(IWidgetProvider))]
 [Guid("6890AE95-9824-4DD2-BF3B-B0E3724639F2")]
-public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage
+public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage, IWidgetProviderAnalytics
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
@@ -26,11 +26,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
             throw new InvalidOperationException($"Unknown widget definition: {widgetContext.DefinitionId}");
         }
 
+        // Host lookup (with retry sleeps) stays outside the lifecycle gate; always done so a racing delete cannot leave a stale placeholder.
+        var saved = SavedCustomState(widgetContext.Id);
         FeedWidget widget;
         lock (LifecycleGate)
         {
-            widget = new FeedWidget(widgetContext.Id, string.Empty, widgetContext.Size);
-            Widgets[widgetContext.Id] = widget;
+            widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, saved, widgetContext.Size));
         }
 
         widget.PushCurrentCard();
@@ -74,6 +75,13 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         }
     }
 
+    public void OnAnalyticsInfoReported(WidgetAnalyticsInfoReportedArgs args)
+    {
+        if (WidgetHostEvents.IsCustomizationExit(args.AnalyticsJson) &&
+            Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
+            widget.EndCustomization();
+    }
+
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
     {
         RecoverRunningWidgets();
@@ -102,33 +110,45 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     private static void RecoverRunningWidgets()
     {
-        if (Interlocked.Exchange(ref _recovered, 1) != 0)
+        lock (LifecycleGate)
         {
-            return;
-        }
-
-        try
-        {
-            var manager = WidgetManager.GetDefault();
-            lock (LifecycleGate)
+            if (_recovered != 0) return;
+            _recovered = 1;
+            try
             {
-                foreach (var info in manager.GetWidgetInfos())
+                foreach (var info in WidgetManager.GetDefault().GetWidgetInfos())
                 {
                     var context = info.WidgetContext;
-                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal))
-                    {
-                        manager.DeleteWidget(context.Id);
-                        continue;
-                    }
-
-                    Widgets.TryAdd(context.Id, new FeedWidget(context.Id, info.CustomState, context.Size));
+                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal)) continue;
+                    Widgets.GetOrAdd(context.Id, id => new FeedWidget(id, info.CustomState, context.Size));
                 }
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Feedboard widget recovery failed: {ex.Message}");
+                _recovered = 0;
+            }
         }
-        catch
+    }
+
+    // Recovery may have failed before this pin was enumerated; keep the host's saved state when available.
+    private static string SavedCustomState(string widgetId)
+    {
+        // Never fall back to defaults: they would be persisted over the pin's saved state.
+        // Retry briefly for host hiccups at boot, then fail creation.
+        for (var attempt = 1; ; attempt++)
         {
-            // The Widgets host can be unavailable during ordinary app launch.
-            Interlocked.Exchange(ref _recovered, 0);
+            try
+            {
+                var info = WidgetManager.GetDefault().GetWidgetInfo(widgetId);
+                if (info is not null) return info.CustomState ?? string.Empty;
+                if (attempt >= 3) throw new InvalidOperationException("Widget host has no info for this widget.");
+            }
+            catch (Exception ex) when (attempt < 3)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Feedboard widget info lookup failed (attempt {attempt}): {ex.Message}");
+            }
+            Thread.Sleep(100 * attempt);
         }
     }
 
