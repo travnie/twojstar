@@ -570,7 +570,7 @@ public sealed class FeedWidget : IDisposable
                     HostDiagnostics.Write("settings.app-list.accepted");
                     return;
                 }
-                HostDiagnostics.Write("settings.app-list.rejected");
+                HostDiagnostics.Write(entry is null ? "settings.app-list.missing" : "settings.app-list.rejected");
                 Trace.TraceWarning("Feedboard Settings activation was not accepted; trying shell.");
             }
             catch (Exception ex)
