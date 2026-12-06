@@ -11,9 +11,9 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        HostDiagnostics.Write("settings.app.start");
+        HostDiagnostics.WriteSettings("settings.app.start");
         _window = new MainWindow();
         _window.Activate();
-        HostDiagnostics.Write("settings.window.activated");
+        HostDiagnostics.WriteSettings("settings.window.activate-requested");
     }
 }
