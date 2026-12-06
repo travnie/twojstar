@@ -9,6 +9,9 @@ const EXTERNAL_HOSTS = new Set([
   "vimeo.com",
   "www.vimeo.com",
   "player.vimeo.com",
+  // TVP's CDN sends CORS headers only for vod.tvp.pl and geo-blocks Cloudflare, so browsers
+  // and the relay can't play TVPI streams. Hand them to a native player (MPC-HC, VLC, IPTV apps).
+  "tvpi.travny.workers.dev",
 ]);
 
 const AUDIO_PATTERN = /\.(mp3|aac|m4a|ogg|opus|flac)(?:$|[?#])/i;
