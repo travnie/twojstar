@@ -3,6 +3,8 @@ using Feedboard.Models;
 using Feedboard.Widgets;
 using System.Text.Json;
 
+FeedDateTests.Run();
+
 var directory = Directory.CreateTempSubdirectory("feedboard-test-");
 try
 {
