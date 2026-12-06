@@ -13,6 +13,24 @@ public static class WidgetWebRenderer
         uri.Scheme == Uri.UriSchemeHttps && uri.Host == "feedboard.invalid" &&
         uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) &&
         uri.AbsolutePath is "/widget.html" or "/widget-v2.html";
+    public static bool IsLegacyTemplate(string? template)
+    {
+        if (string.IsNullOrEmpty(template)) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(template);
+            var root = document.RootElement;
+            return root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object &&
+                metadata.TryGetProperty("webUrl", out var url) && url.ValueKind == JsonValueKind.String &&
+                string.Equals(url.GetString(), "https://feedboard.invalid/widget.html", StringComparison.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static string Render(

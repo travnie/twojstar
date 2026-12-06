@@ -15,6 +15,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
     private static readonly HashSet<string> DeletedWidgetIds = new(StringComparer.Ordinal);
+    private static readonly Queue<string> DeletedWidgetOrder = new();
     private static int _recovered;
 
     public WidgetProvider() => RecoverRunningWidgets();
@@ -32,7 +33,11 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget widget;
         lock (LifecycleGate)
         {
-            if (DeletedWidgetIds.Contains(widgetContext.Id)) return;
+            if (DeletedWidgetIds.Contains(widgetContext.Id))
+            {
+                System.Diagnostics.Trace.TraceInformation("Feedboard ignored creation of a concurrently deleted pin.");
+                return;
+            }
             widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, saved, widgetContext.Size));
         }
 
@@ -55,7 +60,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
     {
         if (!WidgetWebRenderer.IsLocalDocument(args.Request.Uri)) return;
         var requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        Widgets.TryGetValue(args.WidgetContext.Id, out var widget);
+        var id = args.WidgetContext.Id;
         try
         {
             var content = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Widget.html"));
@@ -67,17 +72,23 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         catch (Exception ex)
         {
             System.Diagnostics.Trace.TraceError($"Feedboard web resource failed: {ex}");
-            if (widget is not null)
+            ThreadPool.QueueUserWorkItem(_ =>
             {
-                var failedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-                ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure(failedAt));
-            }
+                RecoverRunningWidgets();
+                if (Widgets.TryGetValue(id, out var widget))
+                    widget.RecoverFromRenderFailure(requestedAt);
+            });
             return;
         }
 
         // A resource request proves demand even on hosts that omit Activate or error callbacks.
         // Leave the host callback before touching the publish gate.
-        if (widget is not null) ThreadPool.QueueUserWorkItem(_ => widget.ObserveWebRequest(requestedAt));
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            RecoverRunningWidgets();
+            if (Widgets.TryGetValue(id, out var widget))
+                widget.ObserveWebRequest(requestedAt);
+        });
     }
 
     public void OnMessageReceived(WidgetMessageReceivedArgs args)
@@ -156,7 +167,10 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                     var context = info.WidgetContext;
                     if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal) ||
                         DeletedWidgetIds.Contains(context.Id)) continue;
-                    Widgets.GetOrAdd(context.Id, id => new FeedWidget(id, info.CustomState, context.Size));
+                    if (Widgets.ContainsKey(context.Id)) continue;
+                    var widget = new FeedWidget(context.Id, info.CustomState, context.Size);
+                    if (Widgets.TryAdd(context.Id, widget) && WidgetWebRenderer.IsLegacyTemplate(info.Template))
+                        ThreadPool.QueueUserWorkItem(_ => widget.RecoverLegacyWebPin());
                 }
             }
             catch (Exception ex)
@@ -193,7 +207,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget? widget = null;
         lock (LifecycleGate)
         {
-            DeletedWidgetIds.Add(widgetId);
+            if (DeletedWidgetIds.Add(widgetId))
+            {
+                DeletedWidgetOrder.Enqueue(widgetId);
+                if (DeletedWidgetOrder.Count > 512)
+                    DeletedWidgetIds.Remove(DeletedWidgetOrder.Dequeue());
+            }
             Widgets.TryRemove(widgetId, out widget);
             if (Widgets.IsEmpty)
             {

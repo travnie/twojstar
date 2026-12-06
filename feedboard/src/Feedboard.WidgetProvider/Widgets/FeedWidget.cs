@@ -616,9 +616,19 @@ public sealed class FeedWidget : IDisposable
         lock (_publishGate)
         {
             // No host render ID is exposed. Discard delayed work superseded locally.
-            if (failedAt <= _lastDeactivatedAt || failedAt <= _lastWebAckAt || failedAt < _webRevision) return;
-            if (!_active && _webHandshake is null) return;
+            if (failedAt <= _lastDeactivatedAt || failedAt <= _lastWebAckAt) return;
             RestoreClassic("host render failure");
+        }
+    }
+
+    public void RecoverLegacyWebPin()
+    {
+        lock (_publishGate)
+        {
+            // Host may never activate a broken stored navigation. Repair once on upgrade.
+            // If the new document already acknowledged, leave that working view alone.
+            if (_lastWebAckAt != 0) return;
+            RestoreClassic("legacy web document");
         }
     }
 
@@ -640,7 +650,7 @@ public sealed class FeedWidget : IDisposable
             // A rejected update did not persist Classic; leave Web eligible for recovery.
             lock (_stateGate) { _state = _state with { UseWebWidget = true }; }
             Trace.TraceError($"Feedboard render recovery failed: {ex}");
-            EnsureWebHandshake();
+            // Retry on the next host request or normal activation, not an endless timer loop.
         }
     }
 
