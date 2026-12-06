@@ -20,10 +20,12 @@ internal static class HostDiagnostics
             var line = $"{DateTimeOffset.UtcNow:O} pid={Environment.ProcessId} pin={pin} {name} {detail}\n";
             lock (Gate)
             {
-                var path = LogPath;
-                if (File.Exists(path) && new FileInfo(path).Length + Encoding.UTF8.GetByteCount(line) > MaxBytes)
-                    File.WriteAllText(path, string.Empty);
-                File.AppendAllText(path, line);
+                var bytes = Encoding.UTF8.GetBytes(line);
+                using var stream = new FileStream(LogPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
+                // The file handle excludes other writers, including the Settings process.
+                if (stream.Length + bytes.Length > MaxBytes) stream.SetLength(0);
+                stream.Seek(0, SeekOrigin.End);
+                stream.Write(bytes);
             }
         }
         // Diagnostics must not interrupt host callbacks.
@@ -41,7 +43,10 @@ internal static class HostDiagnostics
             lock (Gate)
             {
                 var path = LogPath;
-                return File.Exists(path) ? File.ReadAllText(path) : "No widget host events recorded.";
+                if (!File.Exists(path)) return "No widget host events recorded.";
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd();
             }
         }
         catch (IOException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
