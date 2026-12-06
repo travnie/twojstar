@@ -1,6 +1,7 @@
 using Feedboard.Models;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -465,7 +466,10 @@ public sealed partial class FeedClient
 
     private static string? Text(XElement? parent, string localName) => parent?.Elements().FirstOrDefault(x => x.Name.LocalName.Equals(localName, StringComparison.OrdinalIgnoreCase))?.Value;
     private static string? FirstUrl(XElement? parent, string localName) => Text(parent, localName)?.Trim();
-    private static DateTimeOffset? ParseDate(string? value) => DateTimeOffset.TryParse(value, out var date) ? date : null;
+    // RSS dates use English month/day names; Atom and JSON Feed use ISO 8601.
+    private static DateTimeOffset? ParseDate(string? value) =>
+        DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
+            DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeUniversal, out var date) ? date : null;
     private static string CleanText(string value, int maxLength) { var withoutTags = HtmlTagRegex().Replace(value, " "); var decoded = WebUtility.HtmlDecode(withoutTags); var collapsed = WhitespaceRegex().Replace(decoded, " ").Trim(); return collapsed.Length <= maxLength ? collapsed : collapsed[..(maxLength - 1)] + "…"; }
     private static string ResolveUrl(string baseUrl, string? candidate) { if (string.IsNullOrWhiteSpace(candidate)) return string.Empty; if (Uri.TryCreate(candidate, UriKind.Absolute, out var absolute) && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)) return absolute.ToString(); if (Uri.TryCreate(new Uri(baseUrl), candidate, out var relative) && (relative.Scheme == Uri.UriSchemeHttp || relative.Scheme == Uri.UriSchemeHttps)) return relative.ToString(); return string.Empty; }
     private static string FaviconFrom(string url) => new Uri(new Uri(url), "/favicon.ico").ToString();
