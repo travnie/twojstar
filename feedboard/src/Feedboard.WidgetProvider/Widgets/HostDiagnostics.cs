@@ -7,8 +7,9 @@ internal static class HostDiagnostics
 {
     private const int MaxBytes = 128 * 1024;
     private static readonly object Gate = new();
+    // Package-owned LocalState, independent of environment-provided directory values.
     private static string LogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Feedboard", "widget-host.log");
+        Windows.Storage.ApplicationData.Current.LocalFolder.Path, "widget-host.log");
 
     // Only fixed event names, typed values and sanitized action categories. Never log raw host messages or URLs.
     internal static void Write(string name, string? id = null, string? detail = null)
@@ -20,7 +21,6 @@ internal static class HostDiagnostics
             lock (Gate)
             {
                 var path = LogPath;
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 if (File.Exists(path) && new FileInfo(path).Length + Encoding.UTF8.GetByteCount(line) > MaxBytes)
                     File.WriteAllText(path, string.Empty);
                 File.AppendAllText(path, line);
@@ -30,6 +30,8 @@ internal static class HostDiagnostics
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
         catch (System.Security.SecurityException) { }
+        catch (System.Runtime.InteropServices.COMException) { }
+        catch (InvalidOperationException) { }
     }
 
     internal static string Read()
@@ -45,6 +47,8 @@ internal static class HostDiagnostics
         catch (IOException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
         catch (UnauthorizedAccessException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
         catch (System.Security.SecurityException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
+        catch (System.Runtime.InteropServices.COMException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
+        catch (InvalidOperationException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
     }
 
     internal static string Error(Exception ex) => $"{ex.GetType().Name} hr=0x{ex.HResult:X8}";
