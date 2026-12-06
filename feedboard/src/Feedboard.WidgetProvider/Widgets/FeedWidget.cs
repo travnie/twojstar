@@ -45,6 +45,8 @@ public sealed class FeedWidget : IDisposable
     private bool _isCustomizing;
     private bool _choosingFeeds;
     private long _webRevision;
+    private long _lastWebAckAt;
+    private long _lastDeactivatedAt;
     // Access under _publishGate.
     private bool _active;
     private CancellationTokenSource? _webHandshake;
@@ -86,6 +88,7 @@ public sealed class FeedWidget : IDisposable
         lock (_publishGate)
         {
             _active = false;
+            _lastDeactivatedAt = Stopwatch.GetTimestamp();
             CancelWebHandshake();
             var wasCustomizing = ResetCustomization();
             // Replace a stale customization template with the regular view.
@@ -345,14 +348,17 @@ public sealed class FeedWidget : IDisposable
 
         if (message == "ready")
         {
-            EnsureWebHandshake();
+            EnsureWebHandshake(hostRequested: true);
             SendWebSnapshot();
             return;
         }
         if (message.StartsWith("web:ack:", StringComparison.Ordinal))
         {
             if (long.TryParse(message.AsSpan("web:ack:".Length), out var revision) && revision == _webRevision)
+            {
+                _lastWebAckAt = Stopwatch.GetTimestamp();
                 CancelWebHandshake();
+            }
             return;
         }
         if (message == "classic")
@@ -605,9 +611,56 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
-    private void EnsureWebHandshake()
+    public void RecoverFromRenderFailure(long failedAt)
     {
-        if (!_active || _disposed || _webHandshake is not null) return;
+        lock (_publishGate)
+        {
+            // No host render ID is exposed. Discard delayed work superseded locally.
+            if (failedAt <= _lastDeactivatedAt || failedAt <= _lastWebAckAt || failedAt < _webRevision) return;
+            if (!_active && _webHandshake is null) return;
+            RestoreClassic("host render failure");
+        }
+    }
+
+    // Caller holds _publishGate. Preserve selection, history and presentation preferences.
+    private void RestoreClassic(string reason)
+    {
+        lock (_stateGate)
+        {
+            if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
+            _state = _state with { UseWebWidget = false };
+        }
+        try
+        {
+            Trace.TraceWarning($"Feedboard {reason}; restoring classic layout.");
+            PushCurrentCard();
+        }
+        catch (Exception ex)
+        {
+            // A rejected update did not persist Classic; leave Web eligible for recovery.
+            lock (_stateGate) { _state = _state with { UseWebWidget = true }; }
+            Trace.TraceError($"Feedboard render recovery failed: {ex}");
+            EnsureWebHandshake();
+        }
+    }
+
+    public void ObserveWebRequest(long requestedAt)
+    {
+        lock (_publishGate)
+        {
+            // A delayed resource notification must not restart an acknowledged or hidden view.
+            if (requestedAt <= _lastWebAckAt || requestedAt <= _lastDeactivatedAt) return;
+            lock (_stateGate)
+            {
+                if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
+            }
+            EnsureWebHandshake(hostRequested: true);
+        }
+    }
+
+    private void EnsureWebHandshake(bool hostRequested = false)
+    {
+        if ((!_active && !hostRequested) || _disposed || _webHandshake is not null) return;
         _webHandshake = new CancellationTokenSource();
         _ = AwaitWebHandshakeAsync(_webHandshake);
     }
@@ -630,15 +683,7 @@ public sealed class FeedWidget : IDisposable
             {
                 if (!ReferenceEquals(_webHandshake, pending)) return;
                 CancelWebHandshake();
-                lock (_stateGate)
-                {
-                    if (_disposed || !_active || _isCustomizing || !_state.UseWebWidget) return;
-                    _state = _state with { UseWebWidget = false };
-                }
-
-                // Web host failed to acknowledge. Keep the pin and its feed/read state.
-                Trace.TraceWarning("Feedboard web handshake timed out; restoring classic layout.");
-                PushCurrentCard();
+                RestoreClassic("web handshake timed out");
             }
         }
         catch (OperationCanceledException)

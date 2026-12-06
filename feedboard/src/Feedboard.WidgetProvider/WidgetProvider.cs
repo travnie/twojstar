@@ -10,10 +10,11 @@ namespace Feedboard;
 [ComVisible(true)]
 [ComDefaultInterface(typeof(IWidgetProvider))]
 [Guid("6890AE95-9824-4DD2-BF3B-B0E3724639F2")]
-public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage, IWidgetProviderAnalytics
+public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage, IWidgetProviderAnalytics, IWidgetProviderErrors
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
+    private static readonly HashSet<string> DeletedWidgetIds = new(StringComparer.Ordinal);
     private static int _recovered;
 
     public WidgetProvider() => RecoverRunningWidgets();
@@ -31,11 +32,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget widget;
         lock (LifecycleGate)
         {
+            if (DeletedWidgetIds.Contains(widgetContext.Id)) return;
             widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, saved, widgetContext.Size));
         }
 
-        widget.PushCurrentCard();
-        _ = widget.RefreshAsync();
+        // CreateWidget is already active. The host need not send a separate Activate.
+        widget.Activate();
     }
 
     public void DeleteWidget(string widgetId, string _) => RemoveAndDispose(widgetId);
@@ -51,12 +53,31 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnResourceRequested(WidgetResourceRequestedArgs args)
     {
-        if (!string.Equals(args.Request.Uri, WidgetWebRenderer.Url, StringComparison.Ordinal)) return;
-        var content = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Widget.html"));
-        var response = new WidgetResourceResponse(content, "OK", 200);
-        response.Headers.Add("Content-Type", "text/html; charset=utf-8");
-        response.Headers.Add("Cache-Control", "no-store");
-        args.Response = response;
+        if (!WidgetWebRenderer.IsLocalDocument(args.Request.Uri)) return;
+        var requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        Widgets.TryGetValue(args.WidgetContext.Id, out var widget);
+        try
+        {
+            var content = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Widget.html"));
+            var response = new WidgetResourceResponse(content, "OK", 200);
+            response.Headers.Add("Content-Type", "text/html; charset=utf-8");
+            response.Headers.Add("Cache-Control", "no-store");
+            args.Response = response;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError($"Feedboard web resource failed: {ex}");
+            if (widget is not null)
+            {
+                var failedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+                ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure(failedAt));
+            }
+            return;
+        }
+
+        // A resource request proves demand even on hosts that omit Activate or error callbacks.
+        // Leave the host callback before touching the publish gate.
+        if (widget is not null) ThreadPool.QueueUserWorkItem(_ => widget.ObserveWebRequest(requestedAt));
     }
 
     public void OnMessageReceived(WidgetMessageReceivedArgs args)
@@ -80,6 +101,20 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         if (WidgetHostEvents.IsCustomizationExit(args.AnalyticsJson) &&
             Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
             widget.EndCustomization();
+    }
+
+    public void OnErrorInfoReported(WidgetErrorInfoReportedArgs args)
+    {
+        if (!WidgetHostEvents.IsRenderFailure(args.ErrorJson)) return;
+        var id = args.WidgetContext.Id;
+        var failedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Copy values only. Recover and publish outside the host callback.
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            RecoverRunningWidgets();
+            if (Widgets.TryGetValue(id, out var widget))
+                widget.RecoverFromRenderFailure(failedAt);
+        });
     }
 
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
@@ -119,7 +154,8 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                 foreach (var info in WidgetManager.GetDefault().GetWidgetInfos())
                 {
                     var context = info.WidgetContext;
-                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal)) continue;
+                    if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal) ||
+                        DeletedWidgetIds.Contains(context.Id)) continue;
                     Widgets.GetOrAdd(context.Id, id => new FeedWidget(id, info.CustomState, context.Size));
                 }
             }
@@ -157,6 +193,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget? widget = null;
         lock (LifecycleGate)
         {
+            DeletedWidgetIds.Add(widgetId);
             Widgets.TryRemove(widgetId, out widget);
             if (Widgets.IsEmpty)
             {

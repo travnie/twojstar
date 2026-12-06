@@ -86,3 +86,21 @@ if (!WidgetHostEvents.IsCustomizationExit("""{"eventKind":"interaction","interac
     WidgetHostEvents.IsCustomizationExit("[]") ||
     WidgetHostEvents.IsCustomizationExit("{"))
     throw new InvalidOperationException("Widget customization exit detection failed.");
+
+if (!WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardCreationFailed"}""") ||
+    !WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardValidation","didRenderCard":false}""") ||
+    WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardValidation","didRenderCard":true}""") ||
+    WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardValidation"}""") ||
+    WidgetHostEvents.IsRenderFailure("""{"errorKind":"unknown","didRenderCard":false}""") ||
+    WidgetHostEvents.IsRenderFailure("[]") ||
+    WidgetHostEvents.IsRenderFailure("{"))
+    throw new InvalidOperationException("Widget host render-failure detection failed.");
+if (!WidgetWebRenderer.IsLocalDocument(WidgetWebRenderer.Url) ||
+    !WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid/widget.html") ||
+    !WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid/widget-v2.html?cache=1") ||
+    WidgetWebRenderer.IsLocalDocument("http://feedboard.invalid/widget-v2.html") ||
+    WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid.evil.example/widget-v2.html") ||
+    WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid:444/widget-v2.html") ||
+    WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid/unknown") ||
+    WidgetWebRenderer.IsLocalDocument("https://user@feedboard.invalid/widget-v2.html"))
+    throw new InvalidOperationException("Widget document matching failed.");

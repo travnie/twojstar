@@ -5,7 +5,14 @@ namespace Feedboard.Widgets;
 
 public static class WidgetWebRenderer
 {
-    public const string Url = "https://feedboard.invalid/widget.html";
+    // Change the document key after the original host-loading failure; accept existing pins too.
+    public const string Url = "https://feedboard.invalid/widget-v2.html";
+
+    public static bool IsLocalDocument(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        uri.Scheme == Uri.UriSchemeHttps && uri.Host == "feedboard.invalid" &&
+        uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) &&
+        uri.AbsolutePath is "/widget.html" or "/widget-v2.html";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static string Render(
