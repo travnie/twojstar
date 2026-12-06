@@ -107,7 +107,7 @@ function classifyItem(item) {
     radio: item.radio,
     quality: item.quality,
   });
-  if (item.hls) classified.playback = "HLS";
+  if (item.hls && !classified.external) classified.playback = "HLS";
   return { ...item, ...classified };
 }
 
