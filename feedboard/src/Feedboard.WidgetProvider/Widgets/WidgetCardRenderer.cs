@@ -352,9 +352,9 @@ public static class WidgetCardRenderer
         public static LayoutProfile For(WidgetSize size) => size switch
         {
             WidgetSize.Small => new LayoutProfile(3, 1, false, 2, 1),
-            WidgetSize.Medium => new LayoutProfile(4, 2, true, 1, 2),
+            WidgetSize.Medium => new LayoutProfile(6, 3, true, 1, 2),
             WidgetSize.Large => new LayoutProfile(8, 5, true, 2, 3),
-            _ => new LayoutProfile(4, 2, true, 1, 2)
+            _ => new LayoutProfile(6, 3, true, 1, 2)
         };
     }
 }
