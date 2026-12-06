@@ -64,6 +64,10 @@ updates:
       interval: "weekly"
       time: "21:37"
       timezone: "Europe/Warsaw"
+    ignore:
+      # CodeQL supports Kotlin <2.4.30 only.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: ["2.5.0"]
     groups:
       xiaomi: { patterns: ["*"] }
 

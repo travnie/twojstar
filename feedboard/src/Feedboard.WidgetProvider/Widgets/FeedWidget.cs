@@ -326,10 +326,25 @@ public sealed class FeedWidget : IDisposable
             PushCurrentCard();
             return;
         }
+        if (message == "mode")
+        {
+            CycleWebLayout();
+            PushCurrentCard();
+            return;
+        }
         if (message is "refresh" or "settings" or "collapse" ||
             (message.Length <= 512 && (message.StartsWith("open:", StringComparison.Ordinal) ||
                                       message.StartsWith("expand:", StringComparison.Ordinal))))
             HandleAction(message);
+    }
+
+    private void CycleWebLayout()
+    {
+        lock (_stateGate)
+        {
+            if (_state.UseWebWidget)
+                _state = _state with { WebLayout = WebLayouts.Next(_state.WebLayout) };
+        }
     }
 
     private void HandleAction(string verb)
@@ -382,6 +397,12 @@ public sealed class FeedWidget : IDisposable
                     if (!_isCustomizing) return;
                     _state = _state with { UseWebWidget = !_state.UseWebWidget };
                 }
+                PushCustomizationCard();
+                return;
+            }
+            if (verb == "customize:mode")
+            {
+                CycleWebLayout();
                 PushCustomizationCard();
                 return;
             }

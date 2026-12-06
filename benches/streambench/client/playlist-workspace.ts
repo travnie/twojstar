@@ -2,7 +2,7 @@ import { classifyChannel } from "./channel-meta.js";
 import { createLocalState, itemKey } from "./local-state.js";
 import { parseM3uWorkspace, serializeM3u } from "./playlist-format.js";
 import { submitPlaybackForm } from "./playback-submission.js";
-import { tvpiLink } from "./tvpi-link.js";
+import { nativeTvpiUrl, tvpiLink } from "./tvpi-link.js";
 
 const originalFetch = window.fetch.bind(window);
 let sourceGeneration = 0;
@@ -259,7 +259,7 @@ function playItem(item, sourceIndex = sourceIndexFor(item), { preserveAttempt = 
       .find((entry) => entry.dataset.workspaceKey === itemKey(item));
   row?.querySelector(".entry-action")?.setAttribute("aria-current", "true");
 
-  let targetUrl = item.url;
+  let targetUrl = nativeTvpiUrl(item.url);
   if (item.hls && !/\.m3u8(?:$|[?#])/i.test(item.url)) {
     const marked = new URL(item.url);
     marked.hash = "streambench.m3u8";
@@ -339,7 +339,7 @@ function openCreator() {
     ui.url.setCustomValidity("");
     return;
   }
-  if (sourceItems.some((entry) => effectiveItem(entry).url === item.url)) {
+  if (sourceItems.some((entry) => nativeTvpiUrl(effectiveItem(entry).url) === nativeTvpiUrl(item.url))) {
     setWorkspaceStatus("Ten adres już jest na aktualnej playliście", "error");
     return;
   }
@@ -422,7 +422,8 @@ function renderLibrary() {
 function exportedItems() {
   return sourceItems
     .map(effectiveItem)
-    .filter((item) => !library.isHidden(item));
+    .filter((item) => !library.isHidden(item))
+    .map((item) => ({ ...item, url: nativeTvpiUrl(item.url) }));
 }
 
 function exportText() {
@@ -475,11 +476,15 @@ function playSourceIndex(index) {
 function openTvpiLink() {
   const link = tvpiLink(location.hash);
   if (!link) return;
-  const index = sourceItems.findIndex(({ url }) => url === link.url || url === link.legacyUrl);
+  const index = sourceItems.findIndex(({ url }) => url === link.url || url === link.hubAlias);
   const source = sourceItems[index];
-  const item = source ? effectiveItem(source) : { title: link.slug.toUpperCase(), providerId: "direct" };
-  const url = location.protocol === "file:" ? link.legacyUrl : link.url;
-  playItem({ ...item, url, radio: false, external: false }, index, { mutedFallback: true });
+  // Preserve the saved standalone key; playback uses the native origin.
+  const item = effectiveItem(source ?? {
+    title: link.slug.toUpperCase(),
+    providerId: "direct",
+    url: location.protocol === "file:" ? link.url : link.hubAlias,
+  });
+  playItem({ ...item, url: nativeTvpiUrl(item.url), radio: false, external: false }, index, { mutedFallback: true });
 }
 
 window.addEventListener("streambench:defaults-ready", () => {
@@ -560,7 +565,7 @@ ui.editForm.addEventListener("submit", (event) => {
     };
 
     if (creatingItem) {
-      if (sourceItems.some((entry) => effectiveItem(entry).url === url.href)) {
+      if (sourceItems.some((entry) => nativeTvpiUrl(effectiveItem(entry).url) === nativeTvpiUrl(url.href))) {
         throw new Error("duplicate url");
       }
       const added = classifyItem({

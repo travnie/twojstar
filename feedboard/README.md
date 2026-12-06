@@ -45,7 +45,7 @@ Feedboard.WidgetProvider
 └─ Package.appxmanifest        single-project MSIX + widget registration
 ```
 
-The Windows 11 board is the Windows Widgets host. Feedboard uses Microsoft's packaged C# provider with Adaptive Cards and an optional [web widget](https://learn.microsoft.com/windows/apps/develop/widgets/web-widget-providers). Use **Web** in the classic widget header on supported hosts, or open Customize, select **Web (EEA)**, then Done. Layout controls are separate from the paged **Feeds** selector. A classic fallback card includes a **Classic** action to turn off the web layout. The experimental web layout uses bundled HTML/CSS/JS, a scrollable headline list and responsive columns. No external UI server. Remote web images are off by default. Enable HTTPS images in Customize if desired; they may contact feed publishers or local network hosts. HTTP media stays available in classic layout. Unsupported hosts retain the Adaptive Card; choose classic in Customize or use the web header's classic button to revert. An active web widget that fails to acknowledge a snapshot within 30 seconds switches that pin back to Classic without losing subscriptions or read state. Re-enable Web in Customize to retry. Windows 11 EEA smoke test: local web page and live headline messages render on the Widgets Board. Native title/ellipsis overlay the web surface; reserve header space in CSS.
+The Windows 11 board is the Windows Widgets host. Feedboard uses Microsoft's packaged C# provider with Adaptive Cards and an optional [web widget](https://learn.microsoft.com/windows/apps/develop/widgets/web-widget-providers). Use **Web** in the classic widget header on supported hosts, or open Customize, select **Web (EEA)**, then Done. Layout controls are separate from the paged **Feeds** selector. A classic fallback card includes a **Classic** action to turn off the web layout. The experimental web layout uses bundled HTML/CSS/JS, a scrollable headline list and responsive columns. Cycle **Compact**, **Comfortable** (default), and **Magazine** using the web header or Customize; selection persists per widget. No external UI server. Remote web images are off by default. Enable HTTPS images in Customize if desired; they may contact feed publishers or local network hosts. HTTP media stays available in classic layout. Unsupported hosts retain the Adaptive Card; choose classic in Customize or use the web header's classic button to revert. An active web widget that fails to acknowledge a snapshot within 30 seconds switches that pin back to Classic without losing subscriptions or read state. Re-enable Web in Customize to retry. Windows 11 EEA smoke test: local web page and live headline messages render on the Widgets Board. Native title/ellipsis overlay the web surface; reserve header space in CSS.
 
 ## Managing feeds
 
@@ -106,6 +106,14 @@ Phase 2 can now focus on higher-level product polish rather than missing foundat
 3. Better article controls where the widget surface allows them, including explicit read/unread actions and richer expanded metadata.
 4. **Done:** versioned local backup/restore for subscriptions and durable settings. A persistent cross-process diagnostics snapshot remains optional follow-up work if the live CLI diagnostics prove insufficient.
 5. Production packaging/release readiness, including stable identity/signing and Store-oriented metadata when the app is ready for distribution.
+
+## Web layout roadmap
+
+- **Compact / Comfortable / Magazine:** per-widget density and presentation. Comfortable preserves the initial web layout; Compact prioritizes headlines; Magazine emphasizes thumbnails when remote images are enabled.
+- [ ] **Slideshow:** rotating article cards, adjustable interval, previous/next, pause/resume.
+- [ ] **Ticker:** continuous headline strip, adjustable speed, click to expand, manual navigation.
+- [ ] **Hybrid:** slideshow plus ticker within the widget bounds.
+- Motion modes: pause when hidden, hovered or keyboard-focused; respect reduced motion. Rotation never marks articles read. Keep article actions, settings, classic fallback and per-widget preferences shared.
 
 ## References
 

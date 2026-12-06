@@ -16,6 +16,19 @@ To re-enable direct planning, restore the `AI` binding in `wrangler.jsonc`. When
 
 The daily run is Gremlin's autopilot. It follows his newest captain's log entry; when that entry is under 24 h old (or unknown) it holds: no undock, jump, travel, mining or new missions, only replies, refuel/repair and his missions. In autonomous mode it skips the LLM and flies a fixed scout routine: refuel, one fuel-safe jump to the nearest unscouted neighbour (`routine:visited` in `STATE`), survey, up to five mining cycles at the quietest belt when the system has a station (stationless systems: survey only), then dock there or back home; the return trip's subrequests are reserved before undocking. The LLM planner runs in hold mode or when the routine cannot start. In every mode a ship left undocked is taken to a station in its system. Drones are off-limits. The gateway keeps one `[autopilot]` log entry, replacing its own earlier one after a re-read match (outside hold mode only, since the game deletes by index) and never touching Gremlin's. When an own report stays or the log is full, the new report goes only to `STATE` (`daily:autopilot-report`).
 
+## Skills over MCP
+
+The existing authenticated /mcp endpoint serves SEP-2640 skills:
+
+- skill://gremlin/SKILL.md: bridge-specific playbook (this directory).
+- skill://spacemolt/SKILL.md: canonical portable SpaceMolt skill and all supporting files from plugins/spacemolt; no copy in the gateway.
+
+Native discovery: server/discover (2026-07-28) or legacy initialize, then skills/list, skills/get and resources/read. Older tool-only hosts can call gremlin_skill with a listed URI (omit URI for the catalog). Same bearer token as gameplay; no public skill endpoint or change to command guards. Native activation/approval remains host-owned.
+
+Wrangler builds and npm test generate .cache/skills.js from both source directories, including SHA-256 digests and raw byte sizes. No runtime GitHub requests or credentials in skills. Ensure Workers Builds watches both spacemolt/gateway/ and plugins/spacemolt/skills/spacemolt/; changes to the latter need a gateway rebuild. Existing plugin packages remain optional compatibility adapters.
+
+Spec: https://modelcontextprotocol.io/extensions/skills/overview
+
 ## Command policy
 
 `spacemolt_command` and `/v1/command` run reads, routine gameplay and in-battle self-defence directly; anything else needs `allow_irreversible=true`, and `self_destruct` is always refused. `spacemolt/buy` runs without the override only as a capped market buy: no `auto_list`, quantity up to `BUY_SAFE_MAX_QUANTITY` (default 100) and an `estimate_purchase` total up to `BUY_SAFE_MAX_CREDITS` (default 2000). The credit check is best-effort: the game has no max-price buy, so the price can move between estimate and fill; the quantity cap bounds that, and a fill above the credit cap returns `gateway_warning.code = "buy_filled_over_cap"`. Set either var in `wrangler.jsonc` to change the caps. Fuel goes through `refuel`, which is not capped.
