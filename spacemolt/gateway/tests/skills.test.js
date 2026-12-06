@@ -94,3 +94,18 @@ test("modern or unknown protocol batches fail closed", async () => {
     assert.equal((await worker.fetch(req,env)).status,400);
   }
 });
+
+test("legacy skills and resources omit modern result fields", async () => {
+  const options = {modern:false};
+  const uri = "skill://gremlin/SKILL.md";
+  const list = (await rpc("skills/list",{}, options)).body.result;
+  assert.deepEqual(Object.keys(list), ["skills"]);
+  const skill = list.skills.find(entry => entry.uri === uri);
+  assert.ok(skill);
+  assert.deepEqual((await rpc("skills/get",{uri},options)).body.result,{skill});
+  const resource = (await rpc("resources/read",{uri},options)).body.result;
+  assert.deepEqual(Object.keys(resource), ["contents"]);
+  assert.equal(resource.contents[0].uri,uri);
+  assert.deepEqual(Object.keys((await rpc("resources/list",{},options)).body.result), ["resources"]);
+  assert.deepEqual((await rpc("resources/templates/list",{},options)).body.result,{resourceTemplates:[]});
+});

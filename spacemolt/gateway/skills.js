@@ -24,23 +24,24 @@ export function skillTool(args = {}) {
   return file ?? {error:"unknown_skill_resource"};
 }
 
-export function skillRpc(method, params = {}) {
+export function skillRpc(method, params = {}, modern = true) {
+  const metadata = modern ? cached : {};
   const invalid = {error:{code:-32602, message:"Invalid skill or resource parameters"}};
   if (!["skills/list","skills/get","resources/list","resources/read","resources/templates/list"].includes(method)) return null;
   if (!params || typeof params !== "object" || Array.isArray(params)) return invalid;
   if (method === "skills/list" || method === "resources/list" || method === "resources/templates/list") {
     if (params?.cursor !== undefined) return invalid;
-    if (method === "skills/list") return {result:{...cached, skills:entries}};
-    if (method === "resources/list") return {result:{...cached, resources:resourceList}};
-    return {result:{...cached, resourceTemplates:[]}};
+    if (method === "skills/list") return {result:{...metadata, skills:entries}};
+    if (method === "resources/list") return {result:{...metadata, resources:resourceList}};
+    return {result:{...metadata, resourceTemplates:[]}};
   }
   if (method === "skills/get") {
     const skill = bySkill.get(params?.uri);
-    return skill ? {result:{...cached, skill}} : invalid;
+    return skill ? {result:{...metadata, skill}} : invalid;
   }
   if (method === "resources/read") {
     const file = byUri.get(params?.uri);
-    return file ? {result:{...cached, contents:[file]}} : invalid;
+    return file ? {result:{...metadata, contents:[file]}} : invalid;
   }
   return null;
 }
