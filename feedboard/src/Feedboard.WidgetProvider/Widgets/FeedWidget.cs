@@ -46,6 +46,7 @@ public sealed class FeedWidget : IDisposable
     private bool _choosingFeeds;
     private long _webRevision;
     private long _lastWebAckAt;
+    private long _lastWebChoiceAt;
     private long _lastDeactivatedAt;
     // Access under _publishGate.
     private bool _active;
@@ -363,6 +364,7 @@ public sealed class FeedWidget : IDisposable
         }
         if (message == "classic")
         {
+            RecordWebChoice();
             lock (_stateGate) { _state = _state with { UseWebWidget = false }; }
             PushCurrentCard();
             return;
@@ -406,6 +408,7 @@ public sealed class FeedWidget : IDisposable
 
         if (!customizing && verb == "layout")
         {
+            RecordWebChoice();
             lock (_stateGate) { _state = _state with { UseWebWidget = !_state.UseWebWidget }; }
             PushCurrentCard();
             return;
@@ -437,6 +440,7 @@ public sealed class FeedWidget : IDisposable
                 lock (_stateGate)
                 {
                     if (!_isCustomizing) return;
+                    RecordWebChoice();
                     _state = _state with { UseWebWidget = !_state.UseWebWidget };
                 }
                 PushCustomizationCard();
@@ -611,23 +615,30 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
+    // Call under _publishGate, before changing the layout.
+    private void RecordWebChoice()
+    {
+        _lastWebChoiceAt = Stopwatch.GetTimestamp();
+        CancelWebHandshake();
+    }
+
     public void RecoverFromRenderFailure(long failedAt)
     {
         lock (_publishGate)
         {
             // No host render ID is exposed. Discard delayed work superseded locally.
-            if (failedAt <= _lastDeactivatedAt || failedAt <= _lastWebAckAt) return;
+            if (failedAt <= _lastDeactivatedAt || failedAt <= _lastWebAckAt || failedAt <= _lastWebChoiceAt) return;
             RestoreClassic("host render failure");
         }
     }
 
-    public void RecoverLegacyWebPin()
+    public void RecoverLegacyWebPin(long recoveredAt)
     {
         lock (_publishGate)
         {
             // Host may never activate a broken stored navigation. Repair once on upgrade.
             // If the new document already acknowledged, leave that working view alone.
-            if (_lastWebAckAt != 0) return;
+            if (_lastWebAckAt != 0 || _lastWebChoiceAt >= recoveredAt) return;
             RestoreClassic("legacy web document");
         }
     }
@@ -659,7 +670,7 @@ public sealed class FeedWidget : IDisposable
         lock (_publishGate)
         {
             // A delayed resource notification must not restart an acknowledged or hidden view.
-            if (requestedAt <= _lastWebAckAt || requestedAt <= _lastDeactivatedAt) return;
+            if (requestedAt <= _lastWebAckAt || requestedAt <= _lastDeactivatedAt || requestedAt <= _lastWebChoiceAt) return;
             lock (_stateGate)
             {
                 if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
