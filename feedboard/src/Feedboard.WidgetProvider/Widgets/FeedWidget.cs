@@ -11,6 +11,7 @@ public sealed class FeedWidget : IDisposable
 {
     public const string DefinitionId = "Feedboard_Headlines";
     private const int MaxRememberedReadArticles = 200;
+    private static readonly TimeSpan SettingsCatchUpDelay = TimeSpan.FromMinutes(2);
 
     private readonly string _id;
     private readonly FeedStore _store = new();
@@ -250,7 +251,12 @@ public sealed class FeedWidget : IDisposable
     // Feed edits happen in the Settings app after launch; refresh on next activation, not at launch.
     private void MarkRefreshStale()
     {
-        lock (_lifecycleGate) { _refreshAfterSettings = true; }
+        lock (_lifecycleGate)
+        {
+            _refreshAfterSettings = true;
+            // Widget may stay active while Settings is open: catch up once shortly after, and again on next activation.
+            _timer?.Change(SettingsCatchUpDelay, _refreshInterval);
+        }
     }
 
     private bool ResetCustomization()
@@ -800,7 +806,10 @@ public sealed class FeedWidget : IDisposable
     {
         try
         {
-            RefreshAsync().GetAwaiter().GetResult();
+            bool forced;
+            lock (_lifecycleGate) { forced = _staleVersion != _syncedVersion || _refreshAfterSettings; }
+            // A forced refresh must queue behind a running one that may hold the old selection.
+            RefreshAsync(waitForTurn: forced, CancellationToken.None).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

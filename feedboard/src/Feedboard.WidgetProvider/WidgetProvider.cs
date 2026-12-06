@@ -130,9 +130,22 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
     }
 
     // Recovery may have failed before this pin was enumerated; keep the host's saved state when available.
-    private static string SavedCustomState(string widgetId) =>
-        // A lookup failure must fail creation: a default state would be persisted over the pin's saved state.
-        WidgetManager.GetDefault().GetWidgetInfo(widgetId)?.CustomState ?? string.Empty;
+    private static string SavedCustomState(string widgetId)
+    {
+        // Never fall back to defaults: they would be persisted over the pin's saved state.
+        // Retry briefly for host hiccups at boot, then fail creation.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var info = WidgetManager.GetDefault().GetWidgetInfo(widgetId);
+                if (info is not null) return info.CustomState ?? string.Empty;
+                if (attempt >= 3) throw new InvalidOperationException("Widget host has no info for this widget.");
+            }
+            catch (Exception) when (attempt < 3) { }
+            Thread.Sleep(100 * attempt);
+        }
+    }
 
     private static void RemoveAndDispose(string widgetId)
     {
