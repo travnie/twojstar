@@ -70,7 +70,7 @@ public sealed class FeedWidget : IDisposable
                 if (_disposed) return;
                 // Settings edits since last activation: force a refresh now. Timer callback consumes _refreshAfterSettings
                 // so the forced refresh queues behind a running one; the catch-up tick never consumes _refreshOnActivate.
-                var forceNow = _refreshOnActivate;
+                var forceNow = _refreshOnActivate || _refreshAfterSettings; // flag survives a tick that never ran
                 _refreshOnActivate = false;
                 if (forceNow) _refreshAfterSettings = true;
                 var dueTime = forceNow ? TimeSpan.Zero : NextRefreshDelayLocked(DateTimeOffset.UtcNow);
