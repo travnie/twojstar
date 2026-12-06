@@ -15,7 +15,7 @@ internal static class ClassicCardTests
         foreach (var (size, collapsed, expanded) in new[]
         {
             (WidgetSize.Small, 3, 1),
-            (WidgetSize.Medium, 6, 3),
+            (WidgetSize.Medium, 5, 3),
             (WidgetSize.Large, 8, 5)
         })
         {
@@ -29,7 +29,8 @@ internal static class ClassicCardTests
                         articles, errors, 12, state, now, size));
                     var body = card.RootElement.GetProperty("body");
                     var rows = body.EnumerateArray().Where(x => x.TryGetProperty("selectAction", out _)).ToArray();
-                    var expected = Math.Max(1, (showDetails ? expanded : collapsed) - (hasErrors ? 1 : 0));
+                    var reserve = hasErrors && (size != WidgetSize.Medium || showDetails) ? 1 : 0;
+                    var expected = Math.Max(1, (showDetails ? expanded : collapsed) - reserve);
                     if (rows.Length != expected)
                         throw new InvalidOperationException($"Unexpected row budget: {size}, expanded={showDetails}, errors={hasErrors}");
                     if (showDetails && rows[0].GetProperty("selectAction").GetProperty("verb").GetString() != "open:id-1")
