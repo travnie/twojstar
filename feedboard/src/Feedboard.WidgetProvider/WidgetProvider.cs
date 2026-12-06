@@ -26,8 +26,8 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
             throw new InvalidOperationException($"Unknown widget definition: {widgetContext.DefinitionId}");
         }
 
-        // Host lookup (with retry sleeps) stays outside the lifecycle gate.
-        var saved = Widgets.ContainsKey(widgetContext.Id) ? string.Empty : SavedCustomState(widgetContext.Id);
+        // Host lookup (with retry sleeps) stays outside the lifecycle gate; always done so a racing delete cannot leave a stale placeholder.
+        var saved = SavedCustomState(widgetContext.Id);
         FeedWidget widget;
         lock (LifecycleGate)
         {

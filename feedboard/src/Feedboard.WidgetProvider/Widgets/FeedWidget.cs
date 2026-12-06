@@ -70,7 +70,7 @@ public sealed class FeedWidget : IDisposable
                 var dueTime = _refreshAfterSettings ? TimeSpan.Zero : NextRefreshDelayLocked(DateTimeOffset.UtcNow);
                 if (_timer is null) _timer = new Timer(_ => RefreshTimerCallback(), null, dueTime, _refreshInterval);
                 else if (_refreshAfterSettings) _timer.Change(dueTime, _refreshInterval);
-                _refreshAfterSettings = false;
+                // _refreshAfterSettings is consumed by the timer callback so the forced refresh queues behind a running one.
             }
         }
     }
@@ -808,14 +808,24 @@ public sealed class FeedWidget : IDisposable
     {
         try
         {
-            bool forced;
+            bool forced, afterSettings;
+            DateTimeOffset completedBefore;
             lock (_lifecycleGate)
             {
-                forced = _staleVersion != _syncedVersion || _refreshAfterSettings;
-                _refreshAfterSettings = false; // one-shot: consumed by this catch-up tick
+                afterSettings = _refreshAfterSettings;
+                forced = _staleVersion != _syncedVersion || afterSettings;
+                _refreshAfterSettings = false; // consumed by this tick; re-armed below if the refresh fails
+                completedBefore = _lastRefreshCompletedAt;
             }
             // A forced refresh must queue behind a running one that may hold the old selection.
             RefreshAsync(waitForTurn: forced, CancellationToken.None).GetAwaiter().GetResult();
+            if (!afterSettings) return;
+            lock (_lifecycleGate)
+            {
+                if (_disposed || _lastRefreshCompletedAt != completedBefore) return;
+                _refreshAfterSettings = true;
+                _timer?.Change(SettingsCatchUpDelay, _refreshInterval);
+            }
         }
         catch (Exception ex)
         {
