@@ -86,3 +86,12 @@ if (!WidgetHostEvents.IsCustomizationExit("""{"eventKind":"interaction","interac
     WidgetHostEvents.IsCustomizationExit("[]") ||
     WidgetHostEvents.IsCustomizationExit("{"))
     throw new InvalidOperationException("Widget customization exit detection failed.");
+
+if (!WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardCreationFailed"}""") ||
+    !WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardValidation","didRenderCard":false}""") ||
+    WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardValidation","didRenderCard":true}""") ||
+    WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardValidation"}""") ||
+    WidgetHostEvents.IsRenderFailure("""{"errorKind":"unknown","didRenderCard":false}""") ||
+    WidgetHostEvents.IsRenderFailure("[]") ||
+    WidgetHostEvents.IsRenderFailure("{"))
+    throw new InvalidOperationException("Widget host render-failure detection failed.");

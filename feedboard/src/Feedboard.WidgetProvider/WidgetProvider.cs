@@ -10,7 +10,7 @@ namespace Feedboard;
 [ComVisible(true)]
 [ComDefaultInterface(typeof(IWidgetProvider))]
 [Guid("6890AE95-9824-4DD2-BF3B-B0E3724639F2")]
-public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage, IWidgetProviderAnalytics
+public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetResourceProvider, IWidgetProviderMessage, IWidgetProviderAnalytics, IWidgetProviderErrors
 {
     private static readonly ConcurrentDictionary<string, FeedWidget> Widgets = new();
     private static readonly object LifecycleGate = new();
@@ -34,8 +34,8 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
             widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, saved, widgetContext.Size));
         }
 
-        widget.PushCurrentCard();
-        _ = widget.RefreshAsync();
+        // CreateWidget is already active. The host need not send a separate Activate.
+        widget.Activate();
     }
 
     public void DeleteWidget(string widgetId, string _) => RemoveAndDispose(widgetId);
@@ -80,6 +80,16 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         if (WidgetHostEvents.IsCustomizationExit(args.AnalyticsJson) &&
             Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
             widget.EndCustomization();
+    }
+
+    public void OnErrorInfoReported(WidgetErrorInfoReportedArgs args)
+    {
+        if (WidgetHostEvents.IsRenderFailure(args.ErrorJson) &&
+            Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
+        {
+            // Do not call UpdateWidget synchronously from a host error callback.
+            ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure());
+        }
     }
 
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
