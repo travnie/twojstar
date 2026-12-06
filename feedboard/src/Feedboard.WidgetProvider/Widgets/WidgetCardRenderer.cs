@@ -27,7 +27,9 @@ public static class WidgetCardRenderer
         var articleLimit = state.ExpandedArticleId is null
             ? profile.ArticleLimit
             : profile.ExpandedArticleLimit;
-        if (feedErrorLabels.Count > 0) articleLimit = Math.Max(1, articleLimit - 1);
+        // The medium retry footer is one compact line, not a full headline row.
+        if (feedErrorLabels.Count > 0 && (size != WidgetSize.Medium || state.ExpandedArticleId is not null))
+            articleLimit = Math.Max(1, articleLimit - 1);
         var visibleArticles = articles
             .OrderBy(article => state.ExpandedArticleId == article.Id ? 0 : 1)
             .ThenBy(article => readIds?.Contains(article.Id) == true ? 1 : 0)
@@ -352,9 +354,9 @@ public static class WidgetCardRenderer
         public static LayoutProfile For(WidgetSize size) => size switch
         {
             WidgetSize.Small => new LayoutProfile(3, 1, false, 2, 1),
-            WidgetSize.Medium => new LayoutProfile(6, 3, true, 1, 2),
+            WidgetSize.Medium => new LayoutProfile(5, 3, false, 1, 2),
             WidgetSize.Large => new LayoutProfile(8, 5, true, 2, 3),
-            _ => new LayoutProfile(6, 3, true, 1, 2)
+            _ => new LayoutProfile(5, 3, false, 1, 2)
         };
     }
 }
