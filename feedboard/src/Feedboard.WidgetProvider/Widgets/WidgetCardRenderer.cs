@@ -186,7 +186,7 @@ public static class WidgetCardRenderer
                 expanded
                     ? Execute("collapse", "\u2190", "Back to headlines")
                     : Execute("refresh", "\u21bb", $"Refresh feeds (last updated {updatedAt.LocalDateTime:HH:mm})"),
-                Execute("settings", "\u2699", "Open Feedboard Settings"),
+                WidgetSettingsAction.Open("\u2699"),
                 layout
             }
         };

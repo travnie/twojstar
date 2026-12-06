@@ -17,7 +17,7 @@ public static class WidgetCustomizationRenderer
         {
             var headerActions = new JsonArray
             {
-                Execute("settings", "Settings", "Open Feedboard Settings"),
+                WidgetSettingsAction.Open("Settings"),
                 Execute("customize:done", "Done")
             };
             if (state.UseWebWidget)
