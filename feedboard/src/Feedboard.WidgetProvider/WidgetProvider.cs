@@ -26,10 +26,12 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
             throw new InvalidOperationException($"Unknown widget definition: {widgetContext.DefinitionId}");
         }
 
+        // Host lookup (with retry sleeps) stays outside the lifecycle gate.
+        var saved = Widgets.ContainsKey(widgetContext.Id) ? string.Empty : SavedCustomState(widgetContext.Id);
         FeedWidget widget;
         lock (LifecycleGate)
         {
-            widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, SavedCustomState(id), widgetContext.Size));
+            widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, saved, widgetContext.Size));
         }
 
         widget.PushCurrentCard();
@@ -142,7 +144,10 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                 if (info is not null) return info.CustomState ?? string.Empty;
                 if (attempt >= 3) throw new InvalidOperationException("Widget host has no info for this widget.");
             }
-            catch (Exception) when (attempt < 3) { }
+            catch (Exception ex) when (attempt < 3)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Feedboard widget info lookup failed (attempt {attempt}): {ex.Message}");
+            }
             Thread.Sleep(100 * attempt);
         }
     }

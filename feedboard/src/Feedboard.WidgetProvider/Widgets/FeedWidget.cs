@@ -791,7 +791,9 @@ public sealed class FeedWidget : IDisposable
         {
             if (nextInterval == _refreshInterval) return;
             _refreshInterval = nextInterval;
-            _timer?.Change(NextRefreshDelayLocked(DateTimeOffset.UtcNow), _refreshInterval);
+            var due = NextRefreshDelayLocked(DateTimeOffset.UtcNow);
+            if (_refreshAfterSettings && due > SettingsCatchUpDelay) due = SettingsCatchUpDelay; // keep pending catch-up
+            _timer?.Change(due, _refreshInterval);
         }
     }
 
@@ -807,7 +809,11 @@ public sealed class FeedWidget : IDisposable
         try
         {
             bool forced;
-            lock (_lifecycleGate) { forced = _staleVersion != _syncedVersion || _refreshAfterSettings; }
+            lock (_lifecycleGate)
+            {
+                forced = _staleVersion != _syncedVersion || _refreshAfterSettings;
+                _refreshAfterSettings = false; // one-shot: consumed by this catch-up tick
+            }
             // A forced refresh must queue behind a running one that may hold the old selection.
             RefreshAsync(waitForTurn: forced, CancellationToken.None).GetAwaiter().GetResult();
         }
