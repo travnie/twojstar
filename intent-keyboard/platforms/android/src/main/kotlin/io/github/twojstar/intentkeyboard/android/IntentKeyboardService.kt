@@ -537,7 +537,7 @@ class IntentKeyboardService : InputMethodService() {
         if (geometry.previewSize != 0) {
             val size = if (compact) geometry.previewSize.coerceAtMost(KeyboardGeometry.COMPACT_PREVIEW_MAX_SP)
                 else geometry.previewSize
-            previewView?.textSize = size.toFloat()
+            listOfNotNull(rawView, previewView).forEach { it.textSize = size.toFloat() }
         }
     }
 

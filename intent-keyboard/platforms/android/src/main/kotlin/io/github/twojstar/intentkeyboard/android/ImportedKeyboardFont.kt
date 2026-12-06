@@ -33,10 +33,6 @@ internal class ImportedKeyboardFont(context: Context) {
     } catch (error: IllegalArgumentException) {
         Log.w(TAG, "Imported font invalid: ${error.javaClass.simpleName}")
         null
-    } catch (error: NullPointerException) {
-        // Platform font parsers may throw NPE on corrupt tables; keep IME on the system font.
-        Log.w(TAG, "Imported font parse failed: ${error.javaClass.simpleName}")
-        null
     }
 
     @Throws(IOException::class, IllegalArgumentException::class, SecurityException::class)
@@ -92,6 +88,9 @@ internal class ImportedKeyboardFont(context: Context) {
         }
     } catch (error: IndexOutOfBoundsException) {
         // Android 10/11 style parser reads truncated or corrupt sfnt tables out of bounds.
+        throw IllegalArgumentException("Corrupt font tables", error)
+    } catch (error: NullPointerException) {
+        // Platform parsers may NPE on corrupt tables; same import-failure path.
         throw IllegalArgumentException("Corrupt font tables", error)
     }
 
