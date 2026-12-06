@@ -1,12 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Channels;
 
 namespace Feedboard.Widgets;
 
 internal static class HostDiagnostics
 {
     private const int MaxBytes = 128 * 1024;
-    private static readonly object Gate = new();
+    private static readonly Channel<string> Pending = Channel.CreateBounded<string>(
+        new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest });
+
+    static HostDiagnostics() => _ = Task.Run(DrainAsync);
     // Package-owned LocalState, independent of environment-provided directory values.
     private static string LogPath => Path.Combine(
         Windows.Storage.ApplicationData.Current.LocalFolder.Path, "widget-host.log");
@@ -14,11 +18,15 @@ internal static class HostDiagnostics
     // Only fixed event names, typed values and sanitized action categories. Never log raw host messages or URLs.
     internal static void Write(string name, string? id = null, string? detail = null)
     {
-        try
+        var pin = id is null ? "-" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..12];
+        Pending.Writer.TryWrite($"{DateTimeOffset.UtcNow:O} pid={Environment.ProcessId} pin={pin} {name} {detail}\n");
+    }
+
+    private static async Task DrainAsync()
+    {
+        await foreach (var line in Pending.Reader.ReadAllAsync())
         {
-            var pin = id is null ? "-" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..12];
-            var line = $"{DateTimeOffset.UtcNow:O} pid={Environment.ProcessId} pin={pin} {name} {detail}\n";
-            lock (Gate)
+            try
             {
                 var bytes = Encoding.UTF8.GetBytes(line);
                 using var stream = new FileStream(LogPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
@@ -27,27 +35,24 @@ internal static class HostDiagnostics
                 stream.Seek(0, SeekOrigin.End);
                 stream.Write(bytes);
             }
+            // Diagnostics must not interrupt host callbacks.
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (System.Security.SecurityException) { }
+            catch (System.Runtime.InteropServices.COMException) { }
+            catch (InvalidOperationException) { }
         }
-        // Diagnostics must not interrupt host callbacks.
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        catch (System.Security.SecurityException) { }
-        catch (System.Runtime.InteropServices.COMException) { }
-        catch (InvalidOperationException) { }
     }
 
     internal static string Read()
     {
         try
         {
-            lock (Gate)
-            {
-                var path = LogPath;
-                if (!File.Exists(path)) return "No widget host events recorded.";
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var reader = new StreamReader(stream);
-                return reader.ReadToEnd();
-            }
+            var path = LogPath;
+            if (!File.Exists(path)) return "No widget host events recorded.";
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
         }
         catch (IOException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }
         catch (UnauthorizedAccessException ex) { return $"Host diagnostics unavailable: {Error(ex)}"; }

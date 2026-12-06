@@ -24,7 +24,9 @@ public static class Program
 
         AttachParentConsole();
 
-        if (args is ["widgets", "diagnose"])
+        if (args.Length == 2 &&
+            args[0].Equals("widgets", StringComparison.OrdinalIgnoreCase) &&
+            args[1].Equals("diagnose", StringComparison.OrdinalIgnoreCase))
         {
             Console.WriteLine(HostDiagnostics.Read());
             return;
