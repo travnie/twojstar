@@ -38,6 +38,7 @@ public sealed class FeedWidget : IDisposable
     private long _syncedVersion;
     // Set when Settings launches; the next activation refreshes regardless of the normal interval.
     private bool _refreshAfterSettings;
+    private bool _refreshOnActivate;
     private int _customizationPage;
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
@@ -67,10 +68,14 @@ public sealed class FeedWidget : IDisposable
             lock (_lifecycleGate)
             {
                 if (_disposed) return;
-                var dueTime = _refreshAfterSettings ? TimeSpan.Zero : NextRefreshDelayLocked(DateTimeOffset.UtcNow);
+                // Settings edits since last activation: force a refresh now. Timer callback consumes _refreshAfterSettings
+                // so the forced refresh queues behind a running one; the catch-up tick never consumes _refreshOnActivate.
+                var forceNow = _refreshOnActivate;
+                _refreshOnActivate = false;
+                if (forceNow) _refreshAfterSettings = true;
+                var dueTime = forceNow ? TimeSpan.Zero : NextRefreshDelayLocked(DateTimeOffset.UtcNow);
                 if (_timer is null) _timer = new Timer(_ => RefreshTimerCallback(), null, dueTime, _refreshInterval);
-                else if (_refreshAfterSettings) _timer.Change(dueTime, _refreshInterval);
-                // _refreshAfterSettings is consumed by the timer callback so the forced refresh queues behind a running one.
+                else if (forceNow) _timer.Change(dueTime, _refreshInterval);
             }
         }
     }
@@ -254,6 +259,7 @@ public sealed class FeedWidget : IDisposable
         lock (_lifecycleGate)
         {
             _refreshAfterSettings = true;
+            _refreshOnActivate = true;
             // Widget may stay active while Settings is open: catch up once shortly after, and again on next activation.
             _timer?.Change(SettingsCatchUpDelay, _refreshInterval);
         }
