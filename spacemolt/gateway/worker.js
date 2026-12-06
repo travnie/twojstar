@@ -394,7 +394,7 @@ async function handleMcpMessage(msg, env, modern = false) {
   if (msg.method === "tools/list") {
     return {reply:{jsonrpc:"2.0",id,result:{...(modern ? cached : {}), tools:[...mcpTools(), SKILL_TOOL]}}};
   }
-  const skill = skillRpc(msg.method, msg.params);
+  const skill = skillRpc(msg.method, msg.params, modern);
   if (skill) return {reply:{jsonrpc:"2.0",id,...skill}};
   if (msg.method === "tools/call") {
     try {
