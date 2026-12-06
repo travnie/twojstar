@@ -95,3 +95,12 @@ if (!WidgetHostEvents.IsRenderFailure("""{"errorKind":"cardCreationFailed"}""") 
     WidgetHostEvents.IsRenderFailure("[]") ||
     WidgetHostEvents.IsRenderFailure("{"))
     throw new InvalidOperationException("Widget host render-failure detection failed.");
+if (!WidgetWebRenderer.IsLocalDocument(WidgetWebRenderer.Url) ||
+    !WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid/widget.html") ||
+    !WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid/widget-v2.html?cache=1") ||
+    WidgetWebRenderer.IsLocalDocument("http://feedboard.invalid/widget-v2.html") ||
+    WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid.evil.example/widget-v2.html") ||
+    WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid:444/widget-v2.html") ||
+    WidgetWebRenderer.IsLocalDocument("https://feedboard.invalid/unknown") ||
+    WidgetWebRenderer.IsLocalDocument("https://user@feedboard.invalid/widget-v2.html"))
+    throw new InvalidOperationException("Widget document matching failed.");

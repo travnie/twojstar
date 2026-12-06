@@ -51,12 +51,27 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnResourceRequested(WidgetResourceRequestedArgs args)
     {
-        if (!string.Equals(args.Request.Uri, WidgetWebRenderer.Url, StringComparison.Ordinal)) return;
-        var content = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Widget.html"));
-        var response = new WidgetResourceResponse(content, "OK", 200);
-        response.Headers.Add("Content-Type", "text/html; charset=utf-8");
-        response.Headers.Add("Cache-Control", "no-store");
-        args.Response = response;
+        if (!WidgetWebRenderer.IsLocalDocument(args.Request.Uri)) return;
+        var requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        Widgets.TryGetValue(args.WidgetContext.Id, out var widget);
+        try
+        {
+            var content = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/Widget.html"));
+            var response = new WidgetResourceResponse(content, "OK", 200);
+            response.Headers.Add("Content-Type", "text/html; charset=utf-8");
+            response.Headers.Add("Cache-Control", "no-store");
+            args.Response = response;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError($"Feedboard web resource failed: {ex}");
+            if (widget is not null) ThreadPool.QueueUserWorkItem(_ => widget.RecoverFromRenderFailure());
+            return;
+        }
+
+        // A resource request proves demand even on hosts that omit Activate or error callbacks.
+        // Leave the host callback before touching the publish gate.
+        if (widget is not null) ThreadPool.QueueUserWorkItem(_ => widget.ObserveWebRequest(requestedAt));
     }
 
     public void OnMessageReceived(WidgetMessageReceivedArgs args)
