@@ -18,10 +18,15 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
     private static readonly Queue<string> DeletedWidgetOrder = new();
     private static int _recovered;
 
-    public WidgetProvider() => RecoverRunningWidgets();
+    public WidgetProvider()
+    {
+        HostDiagnostics.Write("provider.created");
+        RecoverRunningWidgets();
+    }
 
     public void CreateWidget(WidgetContext widgetContext)
     {
+        HostDiagnostics.Write("create", widgetContext.Id, $"size={widgetContext.Size}");
         RecoverRunningWidgets();
         if (!string.Equals(widgetContext.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal))
         {
@@ -49,6 +54,8 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnActionInvoked(WidgetActionInvokedArgs actionInvokedArgs)
     {
+        HostDiagnostics.Write("action", actionInvokedArgs.WidgetContext.Id,
+            HostDiagnostics.ActionKind(actionInvokedArgs.Verb));
         RecoverRunningWidgets();
         if (Widgets.TryGetValue(actionInvokedArgs.WidgetContext.Id, out var widget))
         {
@@ -58,7 +65,9 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnResourceRequested(WidgetResourceRequestedArgs args)
     {
-        if (!WidgetWebRenderer.IsLocalDocument(args.Request.Uri)) return;
+        var local = WidgetWebRenderer.IsLocalDocument(args.Request.Uri);
+        HostDiagnostics.Write("resource.request", args.WidgetContext.Id, $"local={local}");
+        if (!local) return;
         var requestedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         var id = args.WidgetContext.Id;
         try
@@ -68,9 +77,11 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
             response.Headers.Add("Content-Type", "text/html; charset=utf-8");
             response.Headers.Add("Cache-Control", "no-store");
             args.Response = response;
+            HostDiagnostics.Write("resource.response", id, "status=200");
         }
         catch (Exception ex)
         {
+            HostDiagnostics.Write("resource.failure", id, HostDiagnostics.Error(ex));
             System.Diagnostics.Trace.TraceError($"Feedboard web resource failed: {ex}");
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -93,6 +104,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnMessageReceived(WidgetMessageReceivedArgs args)
     {
+        HostDiagnostics.Write("message", args.WidgetContext.Id, HostDiagnostics.ActionKind(args.Message));
         RecoverRunningWidgets();
         if (Widgets.TryGetValue(args.WidgetContext.Id, out var widget))
             widget.OnWebMessage(args.Message);
@@ -100,6 +112,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnCustomizationRequested(WidgetCustomizationRequestedArgs customizationRequestedArgs)
     {
+        HostDiagnostics.Write("customize", customizationRequestedArgs.WidgetContext.Id);
         RecoverRunningWidgets();
         if (Widgets.TryGetValue(customizationRequestedArgs.WidgetContext.Id, out var widget))
         {
@@ -116,7 +129,9 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnErrorInfoReported(WidgetErrorInfoReportedArgs args)
     {
-        if (!WidgetHostEvents.IsRenderFailure(args.ErrorJson)) return;
+        var fatal = WidgetHostEvents.IsRenderFailure(args.ErrorJson);
+        HostDiagnostics.Write("host.error", args.WidgetContext.Id, $"fatal={fatal}");
+        if (!fatal) return;
         var id = args.WidgetContext.Id;
         var failedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         // Copy values only. Recover and publish outside the host callback.
@@ -130,6 +145,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void OnWidgetContextChanged(WidgetContextChangedArgs contextChangedArgs)
     {
+        HostDiagnostics.Write("context", contextChangedArgs.WidgetContext.Id, $"size={contextChangedArgs.WidgetContext.Size}");
         RecoverRunningWidgets();
         if (Widgets.TryGetValue(contextChangedArgs.WidgetContext.Id, out var widget))
         {
@@ -139,6 +155,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void Activate(WidgetContext widgetContext)
     {
+        HostDiagnostics.Write("activate", widgetContext.Id, $"size={widgetContext.Size}");
         RecoverRunningWidgets();
         if (Widgets.TryGetValue(widgetContext.Id, out var widget))
         {
@@ -148,10 +165,17 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     public void Deactivate(string widgetId)
     {
+        HostDiagnostics.Write("deactivate", widgetId);
         if (Widgets.TryGetValue(widgetId, out var widget))
         {
             widget.Deactivate();
         }
+    }
+
+    internal static void NotifyStoreChanged()
+    {
+        foreach (var widget in Widgets.Values)
+            widget.OnStoreChanged();
     }
 
     private static void RecoverRunningWidgets()
@@ -167,9 +191,11 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                     var context = info.WidgetContext;
                     if (!string.Equals(context.DefinitionId, FeedWidget.DefinitionId, StringComparison.Ordinal) ||
                         DeletedWidgetIds.Contains(context.Id)) continue;
+                    var legacy = WidgetWebRenderer.IsLegacyTemplate(info.Template);
+                    HostDiagnostics.Write("recover.pin", context.Id, $"size={context.Size} legacy={legacy} stateLength={info.CustomState?.Length ?? 0}");
                     if (Widgets.ContainsKey(context.Id)) continue;
                     var widget = new FeedWidget(context.Id, info.CustomState, context.Size);
-                    if (Widgets.TryAdd(context.Id, widget) && WidgetWebRenderer.IsLegacyTemplate(info.Template))
+                    if (Widgets.TryAdd(context.Id, widget) && legacy)
                     {
                         var recoveredAt = System.Diagnostics.Stopwatch.GetTimestamp();
                         ThreadPool.QueueUserWorkItem(_ => widget.RecoverLegacyWebPin(recoveredAt));
@@ -178,6 +204,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
             }
             catch (Exception ex)
             {
+                HostDiagnostics.Write("recover.failure", detail: HostDiagnostics.Error(ex));
                 System.Diagnostics.Trace.TraceWarning($"Feedboard widget recovery failed: {ex.Message}");
                 _recovered = 0;
             }
@@ -207,6 +234,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
 
     private static void RemoveAndDispose(string widgetId)
     {
+        HostDiagnostics.Write("delete", widgetId);
         FeedWidget? widget = null;
         lock (LifecycleGate)
         {

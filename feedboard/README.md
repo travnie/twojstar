@@ -49,13 +49,14 @@ The Windows 11 board is the Windows Widgets host. Feedboard uses Microsoft's pac
 
 ## Managing feeds
 
-Open the native widget ellipsis menu → **Customize widget** → **Settings**. The header gear remains a fallback because Windows documents an [unresponsive ellipsis menu bug](https://learn.microsoft.com/windows/apps/develop/widgets/implement-widget-provider-cs#implementing-widget-customization). Settings uses the registered app-list entry, with shell activation as fallback. Closing customization via Settings, Done, the host exit event (where supported), or deactivation restores the regular view. It is the normal way to add, rename, edit the URL of, remove, enable or disable feeds, choose the refresh interval, and import/export OPML. Adding accepts either a direct feed URL or a normal website URL and discovers advertised feeds when available.
+Open the native widget ellipsis menu → **Customize widget** → **Settings**. The header gear remains a fallback because Windows documents an [unresponsive ellipsis menu bug](https://learn.microsoft.com/windows/apps/develop/widgets/implement-widget-provider-cs#implementing-widget-customization). Classic Settings actions use the registered `trvny-feedboard:settings` protocol (Action.OpenUrl), independent of Action.Execute callback authentication. Web messages and older cards retain app-list/shell activation. The provider checks the two store modification stamps every five seconds, queues a coalesced refresh for active pins and invalidates inactive pins on their next activation. Polling retries automatically after read errors. Use Done to exit customization; host exit events (where supported) and deactivation also restore the regular view. It is the normal way to add, rename, edit the URL of, remove, enable or disable feeds, choose the refresh interval, and import/export OPML. Adding accepts either a direct feed URL or a normal website URL and discovers advertised feeds when available.
 
 The provider executable also keeps command-line feed management for development and recovery:
 
 ```powershell
 Feedboard.WidgetProvider.exe feeds list
 Feedboard.WidgetProvider.exe feeds diagnose
+Feedboard.WidgetProvider.exe widgets diagnose
 Feedboard.WidgetProvider.exe feeds add https://example.com/feed.xml
 Feedboard.WidgetProvider.exe feeds import subscriptions.opml
 Feedboard.WidgetProvider.exe feeds export subscriptions.opml
@@ -122,3 +123,4 @@ Phase 2 can now focus on higher-level product polish rather than missing foundat
 - Microsoft Windows App SDK Widgets sample (C# packaged provider)
 
 The COM registration helper is adapted from Microsoft's MIT-licensed Windows App SDK sample and retains its attribution comments.
+Host diagnostics: `widgets diagnose` (run with package identity) reads `widget-host.log` and `widget-settings.log` from package-family LocalState of activation, resource, action, settings and publication events. Pin IDs hashed; no article titles, feed URLs or raw host payloads; no network export. Bounded 256-event asynchronous queue; 64 KiB per process (keeps recent complete lines on rotation). Best-effort: events may be dropped during heavy traffic or shutdown. Inspect after reproducing a failed click or loading error. The Settings process records startup and the window activation request; a protocol launch rejected by Windows before process startup cannot produce a provider-side callback.

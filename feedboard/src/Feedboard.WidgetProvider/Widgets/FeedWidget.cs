@@ -269,6 +269,19 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
+    public void OnStoreChanged()
+    {
+        lock (_lifecycleGate)
+        {
+            if (_disposed) return;
+            _staleVersion++;
+            _refreshAfterSettings = true;
+            _refreshOnActivate = true;
+            // Atomic file replacement can generate multiple events. Coalesce before refreshing.
+            _timer?.Change(TimeSpan.FromSeconds(2), _refreshInterval);
+        }
+    }
+
     private bool ResetCustomization()
     {
         lock (_stateGate)
@@ -400,7 +413,8 @@ public sealed class FeedWidget : IDisposable
 
         if (verb == "settings")
         {
-            _ = OpenSettingsAsync();
+            HostDiagnostics.Write("settings.request", _id);
+            _ = Task.Run(OpenSettingsAsync);
             if (customizing) EndCustomization(refresh: false);
             MarkRefreshStale();
             return;
@@ -551,11 +565,17 @@ public sealed class FeedWidget : IDisposable
             {
                 var entries = await package.GetAppListEntriesAsync();
                 var entry = entries.FirstOrDefault(x => string.Equals(x.AppUserModelId, appId, StringComparison.Ordinal));
-                if (entry is not null && await entry.LaunchAsync()) return;
+                if (entry is not null && await entry.LaunchAsync())
+                {
+                    HostDiagnostics.Write("settings.app-list.accepted");
+                    return;
+                }
+                HostDiagnostics.Write(entry is null ? "settings.app-list.missing" : "settings.app-list.rejected");
                 Trace.TraceWarning("Feedboard Settings activation was not accepted; trying shell.");
             }
             catch (Exception ex)
             {
+                HostDiagnostics.Write("settings.app-list.failure", detail: HostDiagnostics.Error(ex));
                 Trace.TraceWarning($"Feedboard Settings app-list activation failed: {ex.Message}");
             }
 
@@ -563,9 +583,11 @@ public sealed class FeedWidget : IDisposable
             {
                 UseShellExecute = true
             })?.Dispose();
+            HostDiagnostics.Write("settings.shell.requested");
         }
         catch (Exception ex)
         {
+            HostDiagnostics.Write("settings.failure", detail: HostDiagnostics.Error(ex));
             Trace.TraceError($"Feedboard failed to open settings: {ex}");
         }
     }
@@ -610,6 +632,7 @@ public sealed class FeedWidget : IDisposable
             if (customizing || !state.UseWebWidget) CancelWebHandshake();
             else EnsureWebHandshake();
 
+            HostDiagnostics.Write("publish", _id, $"size={size} web={state.UseWebWidget} customize={customizing} articles={articles.Count} errors={errors.Count}");
             UpdateWidget(template, state);
             if (!customizing && state.UseWebWidget) SendWebSnapshot();
         }
@@ -653,6 +676,7 @@ public sealed class FeedWidget : IDisposable
         }
         try
         {
+            HostDiagnostics.Write("recover.classic", _id, reason);
             Trace.TraceWarning($"Feedboard {reason}; restoring classic layout.");
             PushCurrentCard();
         }
@@ -660,6 +684,7 @@ public sealed class FeedWidget : IDisposable
         {
             // A rejected update did not persist Classic; leave Web eligible for recovery.
             lock (_stateGate) { _state = _state with { UseWebWidget = true }; }
+            HostDiagnostics.Write("recover.classic.failure", _id, HostDiagnostics.Error(ex));
             Trace.TraceError($"Feedboard render recovery failed: {ex}");
             // Retry on the next host request or normal activation, not an endless timer loop.
         }
@@ -735,6 +760,7 @@ public sealed class FeedWidget : IDisposable
             or NotImplementedException or ArgumentException or UnauthorizedAccessException)
         {
             // Unsupported hosts and pages still loading retain the Adaptive Card fallback.
+            HostDiagnostics.Write("message.send.failure", _id, HostDiagnostics.Error(ex));
             Trace.TraceInformation($"Feedboard web snapshot not delivered: {ex.Message}");
         }
     }
@@ -838,7 +864,16 @@ public sealed class FeedWidget : IDisposable
             Data = "{}",
             CustomState = JsonSerializer.Serialize(state)
         };
-        WidgetManager.GetDefault().UpdateWidget(options);
+        try
+        {
+            WidgetManager.GetDefault().UpdateWidget(options);
+            HostDiagnostics.Write("publish.accepted", _id);
+        }
+        catch (Exception ex)
+        {
+            HostDiagnostics.Write("publish.failure", _id, HostDiagnostics.Error(ex));
+            throw;
+        }
     }
 
     private static int CustomizationPageSize(WidgetSize size) => size switch
