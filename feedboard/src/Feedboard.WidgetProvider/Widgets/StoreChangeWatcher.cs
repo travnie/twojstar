@@ -2,43 +2,40 @@ namespace Feedboard.Widgets;
 
 internal static class StoreChangeWatcher
 {
-    internal static FileSystemWatcher? Start(Action changed)
+    // Poll two file stamps rather than depend on filesystem notifications surviving host restarts.
+    // No directory creation or data mutation. The normal store refresh remains authoritative.
+    internal static Timer Start(Action changed)
     {
-        FileSystemWatcher? watcher = null;
-        try
+        var gate = new object();
+        (DateTime Feeds, DateTime Settings)? previous = null;
+        var errorReported = false;
+        void Check()
         {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Feedboard");
-            Directory.CreateDirectory(directory);
-            watcher = new FileSystemWatcher(directory)
+            if (!Monitor.TryEnter(gate)) return;
+            try
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite
-            };
-            watcher.Filters.Add("feeds.json");
-            watcher.Filters.Add("settings.json");
-            watcher.Changed += (_, _) => changed();
-            watcher.Created += (_, _) => changed();
-            watcher.Deleted += (_, _) => changed();
-            watcher.Renamed += (_, _) => changed();
-            watcher.Error += (_, _) =>
+                var directory = Path.Combine(Windows.Storage.UserDataPaths.GetDefault().LocalAppData, "Feedboard");
+                var current = (File.GetLastWriteTimeUtc(Path.Combine(directory, "feeds.json")),
+                    File.GetLastWriteTimeUtc(Path.Combine(directory, "settings.json")));
+                if (previous != current)
+                {
+                    if (previous is not null) changed();
+                    previous = current;
+                }
+                errorReported = false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
             {
-                HostDiagnostics.Write("store.watch.error");
-                changed();
-            };
-            watcher.EnableRaisingEvents = true;
-            return watcher;
+                if (!errorReported) HostDiagnostics.Write("store.watch.error", detail: HostDiagnostics.Error(ex));
+                errorReported = true;
+            }
+            finally
+            {
+                Monitor.Exit(gate);
+            }
         }
-        catch (IOException ex)
-        {
-            watcher?.Dispose();
-            HostDiagnostics.Write("store.watch.failure", detail: HostDiagnostics.Error(ex));
-            return null;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            watcher?.Dispose();
-            HostDiagnostics.Write("store.watch.failure", detail: HostDiagnostics.Error(ex));
-            return null;
-        }
+
+        Check();
+        return new Timer(_ => Check(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
 }

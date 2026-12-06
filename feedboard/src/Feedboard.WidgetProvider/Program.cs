@@ -28,6 +28,7 @@ public static class Program
             args[0].Equals("widgets", StringComparison.OrdinalIgnoreCase) &&
             args[1].Equals("diagnose", StringComparison.OrdinalIgnoreCase))
         {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
             Console.WriteLine(HostDiagnostics.Read());
             return;
         }
@@ -57,8 +58,8 @@ public static class Program
 
     private static void RunWidgetProvider()
     {
-        HostDiagnostics.Write("provider.start");
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        HostDiagnostics.Write("provider.start");
         using var manager = RegistrationManager<WidgetProvider>.RegisterProvider();
         using (StoreChangeWatcher.Start(WidgetProvider.NotifyStoreChanged))
         {
