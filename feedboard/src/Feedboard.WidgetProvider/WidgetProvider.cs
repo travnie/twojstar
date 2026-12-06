@@ -29,7 +29,7 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
         FeedWidget widget;
         lock (LifecycleGate)
         {
-            widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, string.Empty, widgetContext.Size));
+            widget = Widgets.GetOrAdd(widgetContext.Id, id => new FeedWidget(id, SavedCustomState(id), widgetContext.Size));
         }
 
         widget.PushCurrentCard();
@@ -126,6 +126,20 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                 System.Diagnostics.Trace.TraceWarning($"Feedboard widget recovery failed: {ex.Message}");
                 _recovered = 0;
             }
+        }
+    }
+
+    // Recovery may have failed before this pin was enumerated; keep the host's saved state when available.
+    private static string SavedCustomState(string widgetId)
+    {
+        try
+        {
+            return WidgetManager.GetDefault().GetWidgetInfo(widgetId)?.CustomState ?? string.Empty;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Feedboard saved widget state unavailable: {ex.Message}");
+            return string.Empty;
         }
     }
 

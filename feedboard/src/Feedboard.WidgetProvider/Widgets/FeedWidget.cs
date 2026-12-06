@@ -32,6 +32,9 @@ public sealed class FeedWidget : IDisposable
     private TimeSpan _refreshInterval = TimeSpan.FromMinutes(AppSettingsStore.DefaultRefreshIntervalMinutes);
     private DateTimeOffset _updatedAt = DateTimeOffset.Now;
     private DateTimeOffset _lastRefreshCompletedAt = DateTimeOffset.MinValue;
+    // Access under _lifecycleGate. Stale when the feed list may have changed since the last refresh started.
+    private long _staleVersion;
+    private long _syncedVersion;
     private int _customizationPage;
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
@@ -52,36 +55,38 @@ public sealed class FeedWidget : IDisposable
 
     public void Activate()
     {
+        // Lock order is always _publishGate -> _lifecycleGate so _active and _timer move together.
         lock (_publishGate)
         {
             if (_disposed) return;
             _active = true;
             PushCurrentCard();
-        }
-        lock (_lifecycleGate)
-        {
-            if (_disposed) return;
-            var dueTime = NextRefreshDelayLocked(DateTimeOffset.UtcNow);
-            _timer ??= new Timer(_ => RefreshTimerCallback(), null, dueTime, _refreshInterval);
+            lock (_lifecycleGate)
+            {
+                if (_disposed) return;
+                var dueTime = NextRefreshDelayLocked(DateTimeOffset.UtcNow);
+                _timer ??= new Timer(_ => RefreshTimerCallback(), null, dueTime, _refreshInterval);
+            }
         }
     }
 
     public void Deactivate()
     {
-        bool wasCustomizing;
+        Timer? timer;
         lock (_publishGate)
         {
             _active = false;
             CancelWebHandshake();
-            wasCustomizing = ResetCustomization();
-        }
-
-        Timer? timer;
-        lock (_lifecycleGate)
-        {
-            timer = _timer;
-            _timer = null;
-            if (wasCustomizing) _lastRefreshCompletedAt = DateTimeOffset.MinValue;
+            var wasCustomizing = ResetCustomization();
+            // Replace a stale customization template with the regular view.
+            if (wasCustomizing) PushCurrentCard();
+            lock (_lifecycleGate)
+            {
+                timer = _timer;
+                _timer = null;
+                // Selection may have changed mid-refresh; force a refresh on next activation.
+                if (wasCustomizing) _staleVersion++;
+            }
         }
 
         timer?.Dispose();
@@ -110,6 +115,8 @@ public sealed class FeedWidget : IDisposable
         if (!entered) return;
 
         var refreshSucceeded = false;
+        long versionAtStart;
+        lock (_lifecycleGate) { versionAtStart = _staleVersion; }
         try
         {
             await UpdateRefreshIntervalAsync(refreshToken);
@@ -183,7 +190,11 @@ public sealed class FeedWidget : IDisposable
         {
             lock (_lifecycleGate)
             {
-                if (!_disposed && refreshSucceeded) _lastRefreshCompletedAt = DateTimeOffset.UtcNow;
+                if (!_disposed && refreshSucceeded)
+                {
+                    _lastRefreshCompletedAt = DateTimeOffset.UtcNow;
+                    _syncedVersion = versionAtStart;
+                }
             }
             _refreshGate.Release();
         }
@@ -220,14 +231,22 @@ public sealed class FeedWidget : IDisposable
         _ = ReloadCustomizationSourcesSafelyAsync();
     }
 
-    public void EndCustomization()
+    public void EndCustomization() => EndCustomization(refresh: true);
+
+    private void EndCustomization(bool refresh)
     {
         lock (_publishGate)
         {
             if (!ResetCustomization()) return;
             PushCurrentCard();
-            _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
+            if (refresh) _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
         }
+    }
+
+    // Feed edits happen in the Settings app after launch; refresh on next activation, not at launch.
+    private void MarkRefreshStale()
+    {
+        lock (_lifecycleGate) { _staleVersion++; }
     }
 
     private bool ResetCustomization()
@@ -358,7 +377,8 @@ public sealed class FeedWidget : IDisposable
         if (verb == "settings")
         {
             _ = OpenSettingsAsync();
-            if (customizing) EndCustomization();
+            if (customizing) EndCustomization(refresh: false);
+            MarkRefreshStale();
             return;
         }
 
@@ -767,7 +787,7 @@ public sealed class FeedWidget : IDisposable
 
     private TimeSpan NextRefreshDelayLocked(DateTimeOffset now)
     {
-        if (_lastRefreshCompletedAt == DateTimeOffset.MinValue) return TimeSpan.Zero;
+        if (_lastRefreshCompletedAt == DateTimeOffset.MinValue || _staleVersion != _syncedVersion) return TimeSpan.Zero;
         var elapsed = now - _lastRefreshCompletedAt;
         return elapsed >= _refreshInterval ? TimeSpan.Zero : _refreshInterval - elapsed;
     }
