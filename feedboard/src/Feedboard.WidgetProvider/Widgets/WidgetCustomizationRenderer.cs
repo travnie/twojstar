@@ -24,12 +24,10 @@ public static class WidgetCustomizationRenderer
                 headerActions.Add(Execute("customize:mode", WebLayouts.Label(state.WebLayout),
                     $"Current layout: {WebLayouts.Label(state.WebLayout)}. Switch to {WebLayouts.Label(WebLayouts.Next(state.WebLayout))}."));
             body.Add(ActionSet(headerActions));
-            var controls = new JsonArray
-            {
-                Execute("customize:feeds", "Feeds"),
-                Execute("customize:web", state.UseWebWidget ? "Classic" : "Web (EEA)",
-                    state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)")
-            };
+            var web = Execute("customize:web", state.UseWebWidget ? "Classic" : "Web (EEA)",
+                state.UseWebWidget ? "Use classic layout" : "Try web layout (EEA)");
+            if (!state.UseWebWidget) web["$when"] = "${$host.isWebSupported}";
+            var controls = new JsonArray { Execute("customize:feeds", "Feeds"), web };
             if (state.UseWebWidget)
                 controls.Add(Execute("customize:web-images", state.WebImages ? "− Images" : "+ Images",
                     state.WebImages ? "Disable remote web images" : "Enable HTTPS images; may contact publishers or local network hosts"));

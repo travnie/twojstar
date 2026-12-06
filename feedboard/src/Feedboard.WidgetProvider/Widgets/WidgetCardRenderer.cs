@@ -17,8 +17,50 @@ public static class WidgetCardRenderer
         IReadOnlyList<string> feedErrorLabels,
         int visibleFeedCount,
         WidgetState state,
-        DateTimeOffset updatedAt,
-        WidgetSize size)
+        DateTimeOffset updatedAt)
+    {
+        // WidgetContext.Size can report Medium for a physically Small pin.
+        // The host chooses the actual viewport variant during template expansion.
+        var body = new JsonArray();
+        var regular = Header(updatedAt, state.ExpandedArticleId is not null, state.UseWebWidget);
+        regular["$when"] = "${!$host.isSettingsPayload}";
+        body.Add(regular);
+        body.Add(new JsonObject
+        {
+            ["type"] = "ActionSet",
+            ["$when"] = "${$host.isSettingsPayload}",
+            ["actions"] = new JsonArray { WidgetSettingsAction.Open("Settings") }
+        });
+
+        foreach (var size in new[] { WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large })
+        {
+            var name = size.ToString().ToLowerInvariant();
+            body.Add(new JsonObject
+            {
+                ["type"] = "Container",
+                ["spacing"] = "None",
+                ["$when"] = $"${{!$host.isSettingsPayload && $host.widgetSize==\"{name}\"}}",
+                ["items"] = RenderRows(articles, feedErrorLabels, visibleFeedCount, state, size)
+            });
+        }
+
+        var card = new JsonObject
+        {
+            ["type"] = "AdaptiveCard",
+            ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
+            ["version"] = "1.6",
+            ["body"] = body
+        };
+
+        if (state.UseWebWidget)
+            card["metadata"] = new JsonObject { ["webUrl"] = WidgetWebRenderer.Url };
+
+        return card.ToJsonString(JsonOptions);
+    }
+
+    private static JsonArray RenderRows(
+        IReadOnlyList<FeedArticle> articles, IReadOnlyList<string> feedErrorLabels,
+        int visibleFeedCount, WidgetState state, WidgetSize size)
     {
         var profile = LayoutProfile.For(size);
         var readIds = state.ReadArticleIds is null
@@ -36,10 +78,7 @@ public static class WidgetCardRenderer
             .ThenByDescending(article => article.Published ?? DateTimeOffset.MinValue)
             .Take(articleLimit)
             .ToList();
-        var body = new JsonArray
-        {
-            Header(updatedAt, state.ExpandedArticleId is not null, state.UseWebWidget)
-        };
+        var body = new JsonArray();
 
         if (visibleArticles.Count == 0)
         {
@@ -65,18 +104,7 @@ public static class WidgetCardRenderer
             body.Add(ErrorStatus(feedErrorLabels, size));
         }
 
-        var card = new JsonObject
-        {
-            ["type"] = "AdaptiveCard",
-            ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
-            ["version"] = "1.6",
-            ["body"] = body
-        };
-
-        if (state.UseWebWidget)
-            card["metadata"] = new JsonObject { ["webUrl"] = WidgetWebRenderer.Url };
-
-        return card.ToJsonString(JsonOptions);
+        return body;
     }
 
     private static JsonObject EmptyState(int feedErrorCount, int visibleFeedCount, WidgetSize size)
@@ -117,6 +145,18 @@ public static class WidgetCardRenderer
                 : "Your feeds are configured and healthy. Check back after the next refresh.";
             icon = "◌";
         }
+
+        if (size == WidgetSize.Small)
+            return new JsonObject
+            {
+                ["type"] = "TextBlock",
+                ["text"] = title,
+                ["weight"] = "Bolder",
+                ["horizontalAlignment"] = "Center",
+                ["wrap"] = true,
+                ["maxLines"] = 2,
+                ["spacing"] = "Small"
+            };
 
         return new JsonObject
         {
@@ -353,7 +393,7 @@ public static class WidgetCardRenderer
     {
         public static LayoutProfile For(WidgetSize size) => size switch
         {
-            WidgetSize.Small => new LayoutProfile(3, 1, false, 2, 1),
+            WidgetSize.Small => new LayoutProfile(3, 1, false, 1, 1),
             WidgetSize.Medium => new LayoutProfile(5, 3, false, 1, 2),
             WidgetSize.Large => new LayoutProfile(8, 5, true, 2, 3),
             _ => new LayoutProfile(5, 3, false, 1, 2)
