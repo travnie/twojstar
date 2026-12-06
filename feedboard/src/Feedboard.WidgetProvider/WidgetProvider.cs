@@ -170,7 +170,10 @@ public sealed class WidgetProvider : IWidgetProvider, IWidgetProvider2, IWidgetR
                     if (Widgets.ContainsKey(context.Id)) continue;
                     var widget = new FeedWidget(context.Id, info.CustomState, context.Size);
                     if (Widgets.TryAdd(context.Id, widget) && WidgetWebRenderer.IsLegacyTemplate(info.Template))
-                        ThreadPool.QueueUserWorkItem(_ => widget.RecoverLegacyWebPin());
+                    {
+                        var recoveredAt = System.Diagnostics.Stopwatch.GetTimestamp();
+                        ThreadPool.QueueUserWorkItem(_ => widget.RecoverLegacyWebPin(recoveredAt));
+                    }
                 }
             }
             catch (Exception ex)
