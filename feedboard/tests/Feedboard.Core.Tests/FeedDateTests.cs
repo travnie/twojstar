@@ -1,6 +1,7 @@
 using Feedboard.Models;
-using Feedboard.Services;
 using System.Globalization;
+
+namespace Feedboard.Services;
 
 internal static class FeedDateTests
 {
