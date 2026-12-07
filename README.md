@@ -22,21 +22,21 @@
 
 | project | entry points | purpose |
 |---|---|---|
-| 🔳 **Benches** | [`benches/`](benches/) · [download](https://github.com/travnie/twojstar/releases/latest/download/benches-portable.zip) · [Codebench](https://codebench.bartek.lol) · [Docbench](https://docbench.bartek.lol) · [Streambench](https://streambench.bartek.lol) | Browser-first QR/barcode, document/PDF and media workshops. |
+| 🔳 **Benches** | [`benches/`](benches/) · [![Download ZIP](https://img.shields.io/badge/Download%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/benches-portable.zip) · [Codebench](https://codebench.bartek.lol) · [Docbench](https://docbench.bartek.lol) · [Streambench](https://streambench.bartek.lol) | Browser-first QR/barcode, document/PDF and media workshops. |
 | 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.trfny.com](https://weather.trfny.com) | Multi-source weather, air-quality and IMGW alerts for Kościelec/Chrzanów, exposed as web, JSON and Atom. |
-| 📰 **Feedboard** | [`feedboard/`](feedboard/) · [download](https://github.com/travnie/twojstar/releases/latest/download/feedboard.zip) | Windows 11 feed widget/provider with RSS/Atom/JSON Feed support and a small settings app. |
+| 📰 **Feedboard** | [`feedboard/`](feedboard/) · [![Download ZIP](https://img.shields.io/badge/Download%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/feedboard.zip) | Windows 11 feed widget/provider with RSS/Atom/JSON Feed support and a small settings app. |
 | 🛸 **SpaceMolt** | [`spacemolt/`](spacemolt/) · [`smx`](spacemolt/smx/) | Official v2 CLI companion and SpaceMolt tooling. |
 | 🌀 **Loopling** | [`pets/loopling/`](pets/loopling/) · [previews](pets/loopling/gallery/) | Procedurally generated ChatGPT/Codex desktop pet with installers, animation atlas, previews and source art. |
 | 👾 **GPTomek** | [`pets/gptomek/`](pets/gptomek/) · [preview](pets/gptomek/gallery/in-motion.gif) | Animated teal token gremlin for ChatGPT and Codex. |
-| 📱 **Xiaomi ADB Tools** | [`xiaomi-adb-tools/`](xiaomi-adb-tools/) · [download](https://github.com/travnie/twojstar/releases/latest/download/xiaomi-adb-tools.zip) | Maintained desktop ADB/Fastboot utility with platform-specific JavaFX builds. |
+| 📱 **Xiaomi ADB Tools** | [`xiaomi-adb-tools/`](xiaomi-adb-tools/) · [![Download ZIP](https://img.shields.io/badge/Download%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/xiaomi-adb-tools.zip) | Maintained desktop ADB/Fastboot utility with platform-specific JavaFX builds. |
 | 🎨 **Paint.NET plugins** | [`addons/paintdotnet/`](addons/paintdotnet/) · [`ICO`](addons/paintdotnet/ico/) · [`AI Restore`](addons/paintdotnet/ai/) | ICO import/export plus local AI Restore, DeJPEG and Denoise effects. |
-| 🎚️ **Audacity plugins** | [`addons/audacity/`](addons/audacity/) · [`VST3`](addons/audacity/vst3/) · [Windows](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-windows.zip) · [Linux](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-linux.zip) | Local-first audio restoration and workflow effects, starting with Auto Declip. |
+| 🎚️ **Audacity plugins** | [`addons/audacity/`](addons/audacity/) · [`VST3`](addons/audacity/vst3/) · [![Windows ZIP](https://img.shields.io/badge/Windows%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-windows.zip) · [![Linux ZIP](https://img.shields.io/badge/Linux%20ZIP-238636?style=flat-square&logo=linux&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-linux.zip) | Local-first audio restoration and workflow effects, starting with Auto Declip. |
 | ⌨️ **Intent Keyboard** | [`intent-keyboard/`](intent-keyboard/) | Multiplatform semantic input experiment: rough intent in, natural text out, with tone, translation and protected facts. |
 | 💾 **Remotely Save GDrive patch** | [`addons/remotely-save-gdrive-patch/`](addons/remotely-save-gdrive-patch/) | Personal-use Google Drive dedup/update patch with a non-redistributing verification harness. |
 
 ## 📦 One rolling release
 
-➡️ **[Open the current unified Latest](https://github.com/travnie/twojstar/releases/latest)**
+[![All downloads](https://img.shields.io/badge/All%20downloads-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest)
 
 ## 📜 [License](LICENSE) <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/github/github-mcp-server/blob/main/pkg/octicons/icons/law-dark.png"><source media="(prefers-color-scheme: light)" srcset="https://github.com/github/github-mcp-server/blob/main/pkg/octicons/icons/law-light.png"><img src="https://github.com/github/github-mcp-server/blob/main/pkg/octicons/icons/law-light.png" width="20" height="20" alt="law"></picture>
 
