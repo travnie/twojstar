@@ -18,6 +18,7 @@ public sealed partial class FeedClient
     private const int MaxSiteHtmlBytes = 512 * 1024;
     private const int MaxFeedConcurrency = 8;
     private const int MaxCachedArticlesPerFeed = 24;
+    private static readonly TimeSpan PublicationClockSkew = TimeSpan.FromMinutes(5);
     private const int MaxFeedsWithRichIconDiscovery = 32;
     private static readonly TimeSpan BodyTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan SiteIconCacheTtl = TimeSpan.FromHours(24);
@@ -36,14 +37,20 @@ public sealed partial class FeedClient
             new ParallelOptions { MaxDegreeOfParallelism = MaxFeedConcurrency, CancellationToken = cancellationToken },
             async (index, token) => results[index] = await LoadSingleSafeAsync(enabled[index], discoverRichIcons, token));
 
-        return results.SelectMany(x => x)
+        return SelectHeadlines(results.SelectMany(x => x), DateTimeOffset.UtcNow);
+    }
+
+    internal static IReadOnlyList<FeedArticle> SelectHeadlines(IEnumerable<FeedArticle> articles, DateTimeOffset now) =>
+        articles.Where(article => IsPublished(article, now))
             .GroupBy(x => x.Id, StringComparer.Ordinal)
             .Select(group => group.OrderByDescending(x => x.Published ?? DateTimeOffset.MinValue).First())
             .OrderByDescending(x => x.Published ?? DateTimeOffset.MinValue)
             .ThenBy(x => x.FeedTitle, StringComparer.CurrentCultureIgnoreCase)
             .Take(50)
             .ToList();
-    }
+
+    private static bool IsPublished(FeedArticle article, DateTimeOffset now) =>
+        article.Published is not { } published || published <= now + PublicationClockSkew;
 
     public void PruneCache(IEnumerable<FeedSource> sources)
     {
@@ -152,7 +159,7 @@ public sealed partial class FeedClient
         var finalUrl = response.RequestMessage?.RequestUri?.ToString() ?? source.Url;
         var parseSource = source with { Url = finalUrl, Title = null };
         var articles = await ParseFeedBodyAsync(parseSource, response, buffer, bodyCts.Token);
-        articles = TrimCachedArticles(articles);
+        articles = TrimCachedArticles(articles, DateTimeOffset.UtcNow);
         if (discoverRichIcon)
             articles = await EnrichFallbackIconsAsync(parseSource.Url, articles, cancellationToken);
 
@@ -230,7 +237,7 @@ public sealed partial class FeedClient
             DateTimeOffset.UtcNow.AddMinutes(delayMinutes), current?.LastSuccessAt);
     }
 
-    private static IReadOnlyList<FeedArticle> TrimCachedArticles(IReadOnlyList<FeedArticle> articles)
+    internal static IReadOnlyList<FeedArticle> TrimCachedArticles(IReadOnlyList<FeedArticle> articles, DateTimeOffset now)
     {
         if (articles.Count <= MaxCachedArticlesPerFeed) return articles;
 
@@ -238,14 +245,19 @@ public sealed partial class FeedClient
         var undated = articles.Where(article => article.Published is null).Take(MaxCachedArticlesPerFeed).ToList();
         var selectedUndated = undated.Take(undatedReserve).ToList();
         var dated = articles
-            .Where(article => article.Published is not null)
+            .Where(article => article.Published is not null && IsPublished(article, now))
             .OrderByDescending(article => article.Published)
             .Take(MaxCachedArticlesPerFeed - selectedUndated.Count)
             .ToList();
 
         var remaining = MaxCachedArticlesPerFeed - dated.Count - selectedUndated.Count;
         if (remaining > 0) selectedUndated.AddRange(undated.Skip(selectedUndated.Count).Take(remaining));
-        return dated.Concat(selectedUndated).ToList();
+        var selected = dated.Concat(selectedUndated).ToList();
+        // Keep imminent scheduled articles in spare cache slots; never evict real headlines for them.
+        selected.AddRange(articles.Where(article => !IsPublished(article, now))
+            .OrderBy(article => article.Published)
+            .Take(MaxCachedArticlesPerFeed - selected.Count));
+        return selected;
     }
 
     private static async Task<IReadOnlyList<FeedArticle>> EnrichFallbackIconsAsync(
