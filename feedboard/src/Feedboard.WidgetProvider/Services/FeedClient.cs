@@ -259,7 +259,7 @@ public sealed partial class FeedClient
             // Never guess the encoding or disable XML validation.
             var bytes = buffer.ToArray();
             if (Array.IndexOf(bytes, (byte)0) >= 0 ||
-                !bytes.Any(IsForbiddenXmlControl)) throw;
+                bytes.All(value => !IsForbiddenXmlControl(value))) throw;
             try
             {
                 _ = new UTF8Encoding(false, true).GetCharCount(bytes);
@@ -274,9 +274,14 @@ public sealed partial class FeedClient
             using var reader = XmlReader.Create(stream, new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null
+                XmlResolver = null,
+                IgnoreWhitespace = true
             });
-            return XDocument.Load(reader, LoadOptions.None);
+            var document = XDocument.Load(reader, LoadOptions.None);
+            if (document.Declaration?.Encoding is { } encoding &&
+                !encoding.Equals("UTF-8", StringComparison.OrdinalIgnoreCase))
+                throw new XmlException("Recovery requires a UTF-8 declaration.");
+            return document;
         }
     }
 
