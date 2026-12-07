@@ -133,15 +133,7 @@ public sealed partial class FeedClient
         bool discoverRichIcon,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
-        // A 304 cannot recover scheduled entries omitted by the bounded cache.
-        if (cached?.NextScheduledRefreshAt is not { } due || due > requestStartedAt)
-        {
-            if (!string.IsNullOrWhiteSpace(cached?.ETag)) request.Headers.IfNoneMatch.ParseAdd(cached.ETag);
-            if (cached?.LastModified is { } lastModified) request.Headers.IfModifiedSince = lastModified;
-        }
-
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await SendFeedRequestAsync(source, cached, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotModified && cached is not null)
         {
             var updated = FeedCache.AddOrUpdate(
@@ -179,6 +171,31 @@ public sealed partial class FeedClient
             LastSuccessAt: DateTimeOffset.UtcNow,
             NextScheduledRefreshAt: nextScheduledRefreshAt);
         return ApplyCustomTitle(source, articles);
+    }
+
+    private static async Task<HttpResponseMessage> SendFeedRequestAsync(
+        FeedSource source, FeedCacheEntry? cached, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
+        // A 304 cannot recover scheduled entries omitted by the bounded cache.
+        var due = cached?.NextScheduledRefreshAt;
+        if (due is null || due > DateTimeOffset.UtcNow)
+        {
+            if (!string.IsNullOrWhiteSpace(cached?.ETag)) request.Headers.IfNoneMatch.ParseAdd(cached.ETag);
+            if (cached?.LastModified is { } lastModified) request.Headers.IfModifiedSince = lastModified;
+        }
+
+        var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (response.StatusCode != HttpStatusCode.NotModified || due is null || due > DateTimeOffset.UtcNow)
+            return response;
+
+        // Publication deadline may have passed while waiting for the lock or response.
+        response.Dispose();
+        using var unconditional = new HttpRequestMessage(HttpMethod.Get, source.Url);
+        var fresh = await Http.SendAsync(unconditional, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (fresh.StatusCode != HttpStatusCode.NotModified) return fresh;
+        fresh.Dispose();
+        throw new HttpRequestException("Unexpected 304 for an unconditional scheduled refresh.");
     }
 
     private static async Task<MemoryStream?> ReadFeedBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
