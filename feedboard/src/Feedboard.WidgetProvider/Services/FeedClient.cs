@@ -134,8 +134,12 @@ public sealed partial class FeedClient
         CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
-        if (!string.IsNullOrWhiteSpace(cached?.ETag)) request.Headers.IfNoneMatch.ParseAdd(cached.ETag);
-        if (cached?.LastModified is { } lastModified) request.Headers.IfModifiedSince = lastModified;
+        // A 304 cannot recover scheduled entries omitted by the bounded cache.
+        if (cached?.NextScheduledRefreshAt is not { } due || due > requestStartedAt)
+        {
+            if (!string.IsNullOrWhiteSpace(cached?.ETag)) request.Headers.IfNoneMatch.ParseAdd(cached.ETag);
+            if (cached?.LastModified is { } lastModified) request.Headers.IfModifiedSince = lastModified;
+        }
 
         using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotModified && cached is not null)
@@ -158,8 +162,10 @@ public sealed partial class FeedClient
 
         var finalUrl = response.RequestMessage?.RequestUri?.ToString() ?? source.Url;
         var parseSource = source with { Url = finalUrl, Title = null };
-        var articles = await ParseFeedBodyAsync(parseSource, response, buffer, bodyCts.Token);
-        articles = TrimCachedArticles(articles, DateTimeOffset.UtcNow);
+        var parsed = await ParseFeedBodyAsync(parseSource, response, buffer, bodyCts.Token);
+        var now = DateTimeOffset.UtcNow;
+        var articles = TrimCachedArticles(parsed, now);
+        var nextScheduledRefreshAt = NextScheduledRefresh(parsed, articles, now);
         if (discoverRichIcon)
             articles = await EnrichFallbackIconsAsync(parseSource.Url, articles, cancellationToken);
 
@@ -169,7 +175,8 @@ public sealed partial class FeedClient
             response.Content.Headers.LastModified,
             FailureCount: 0,
             RetryAfter: null,
-            LastSuccessAt: DateTimeOffset.UtcNow);
+            LastSuccessAt: DateTimeOffset.UtcNow,
+            NextScheduledRefreshAt: nextScheduledRefreshAt);
         return ApplyCustomTitle(source, articles);
     }
 
@@ -234,7 +241,7 @@ public sealed partial class FeedClient
     {
         var delayMinutes = Math.Min(5 * (1 << (failures - 1)), 60);
         return new FeedCacheEntry(articles, current?.ETag, current?.LastModified, failures,
-            DateTimeOffset.UtcNow.AddMinutes(delayMinutes), current?.LastSuccessAt);
+            DateTimeOffset.UtcNow.AddMinutes(delayMinutes), current?.LastSuccessAt, current?.NextScheduledRefreshAt);
     }
 
     internal static IReadOnlyList<FeedArticle> TrimCachedArticles(IReadOnlyList<FeedArticle> articles, DateTimeOffset now)
@@ -259,6 +266,13 @@ public sealed partial class FeedClient
             .Take(MaxCachedArticlesPerFeed - selected.Count));
         return selected;
     }
+
+    internal static DateTimeOffset? NextScheduledRefresh(
+        IReadOnlyList<FeedArticle> parsed, IReadOnlyList<FeedArticle> cached, DateTimeOffset now) =>
+        parsed.Except(cached)
+            .Where(article => !IsPublished(article, now))
+            .Select(article => article.Published - PublicationClockSkew)
+            .Min();
 
     private static async Task<IReadOnlyList<FeedArticle>> EnrichFallbackIconsAsync(
         string feedUrl,
@@ -502,7 +516,8 @@ public sealed partial class FeedClient
         DateTimeOffset? LastModified,
         int FailureCount,
         DateTimeOffset? RetryAfter,
-        DateTimeOffset? LastSuccessAt);
+        DateTimeOffset? LastSuccessAt,
+        DateTimeOffset? NextScheduledRefreshAt);
     private sealed record SiteIconCacheEntry(Lazy<Task<string?>> Value, DateTimeOffset ExpiresAt);
 
     [GeneratedRegex("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex LinkTagRegex();
