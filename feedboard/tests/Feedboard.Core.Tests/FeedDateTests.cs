@@ -60,9 +60,9 @@ internal static class FeedDateTests
         var input = future.Concat(new[] { recent, undated, skew }).ToArray();
         var cache = FeedClient.TrimCachedArticles(input, now);
         var visible = FeedClient.SelectHeadlines(cache, now);
-        if (cache.Count != 24 || visible.Select(x => x.Id).SequenceEqual(new[] { "skew", "recent", "undated" }) == false)
+        if (cache.Count != 24 || !visible.Select(x => x.Id).SequenceEqual(new[] { "skew", "recent", "undated" }))
             throw new InvalidOperationException("Future articles displaced valid headlines.");
-        if (!FeedClient.SelectHeadlines(cache, now.AddDays(1)).Any(x => x.Id == "future-1"))
+        if (FeedClient.SelectHeadlines(cache, now.AddDays(1)).All(x => x.Id != "future-1"))
             throw new InvalidOperationException("A retained scheduled article must become visible when due.");
         if (FeedClient.SelectHeadlines(future, now).Count != 0)
             throw new InvalidOperationException("Future-only feed must not dominate the list.");
