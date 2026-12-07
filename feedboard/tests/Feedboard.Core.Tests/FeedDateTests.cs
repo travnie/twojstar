@@ -66,6 +66,13 @@ internal static class FeedDateTests
             throw new InvalidOperationException("A retained scheduled article must become visible when due.");
         if (FeedClient.SelectHeadlines(future, now).Count != 0)
             throw new InvalidOperationException("Future-only feed must not dominate the list.");
+        var full = Enumerable.Range(1, 24).Select(i => Article("past-" + i, now.AddMinutes(-i)))
+            .Append(future[0]).ToArray();
+        var fullCache = FeedClient.TrimCachedArticles(full, now);
+        if (FeedClient.NextScheduledRefresh(full, fullCache, now) != now.AddDays(1).AddMinutes(-5))
+            throw new InvalidOperationException("Evicted scheduled entries need unconditional refresh when due.");
+        if (FeedClient.NextScheduledRefresh(input, input, now) is not null)
+            throw new InvalidOperationException("Retained scheduled entries do not require a forced fetch.");
         var sameId = recent with { Published = now.AddMonths(3) };
         if (FeedClient.SelectHeadlines(new[] { sameId, recent }, now).Single() != recent)
             throw new InvalidOperationException("Future duplicate must not hide a valid article.");
