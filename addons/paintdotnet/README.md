@@ -9,8 +9,7 @@ Shared home for Paint.NET extensions maintained in this repository.
 
 Stable release assets remain separate so users can install only what they need:
 
-- [`paintdotnet-ico.zip`](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ico.zip)
-- [`paintdotnet-ai.zip`](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip)
+[![Download ICO ZIP](https://img.shields.io/badge/Download%20ICO%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ico.zip) [![Download AI ZIP](https://img.shields.io/badge/Download%20AI%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip)
 
 ## Direction
 

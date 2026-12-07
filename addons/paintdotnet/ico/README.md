@@ -2,7 +2,9 @@
 
 [![Paint.NET CI](https://github.com/travnie/twojstar/actions/workflows/paintdotnet-ci.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/paintdotnet-ci.yml) [![C Sharp](https://img.shields.io/badge/C_Sharp-512BD4?logo=dotnet&logoColor=white&style=flat-square)](https://dotnet.microsoft.com/en-us/languages/csharp)
 
-Dependency-free C# codec for multi-frame Windows `.ico` files (v0.2.3). [Latest ZIP](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ico.zip) includes adapters and `Install.bat` for Paint.NET 5.1 and 5.2+.
+Dependency-free C# codec for multi-frame Windows `.ico` files (v0.2.3). The latest ZIP includes adapters and `Install.bat` for Paint.NET 5.1 and 5.2+.
+
+[![Download ICO ZIP](https://img.shields.io/badge/Download%20ICO%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ico.zip)
 
 ## Source / behavior
 

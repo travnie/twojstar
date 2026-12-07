@@ -39,6 +39,8 @@ does the app download `platform-tools` into its own data directory.
 
 ## Building and downloads
 
+[![Download Xiaomi ADB Tools ZIP](https://img.shields.io/badge/Download%20Xiaomi%20ADB%20Tools%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/xiaomi-adb-tools.zip)
+
 CI distributes **only standalone native archives** for Windows x64, Linux x64/arm64
 and macOS x64/arm64. Each includes the launcher, JavaFX dependencies and a **Java 25
 runtime**. No separately installed Java required.
