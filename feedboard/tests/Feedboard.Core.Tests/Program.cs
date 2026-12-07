@@ -4,6 +4,7 @@ using Feedboard.Widgets;
 using System.Text.Json;
 
 FeedDateTests.Run();
+FeedXmlTests.Run();
 ClassicCardTests.Run();
 
 var directory = Directory.CreateTempSubdirectory("feedboard-test-");
