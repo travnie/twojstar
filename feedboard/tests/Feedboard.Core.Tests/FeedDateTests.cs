@@ -7,6 +7,7 @@ internal static class FeedDateTests
 {
     internal static void Run()
     {
+        FutureHeadlines();
         var original = CultureInfo.CurrentCulture;
         try
         {
@@ -45,5 +46,28 @@ internal static class FeedDateTests
         {
             CultureInfo.CurrentCulture = original;
         }
+    }
+
+    private static void FutureHeadlines()
+    {
+        var now = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+        FeedArticle Article(string id, DateTimeOffset? date) =>
+            new(id, "Feed", id, "https://example.test/" + id, null, date, null, null);
+        var future = Enumerable.Range(1, 60).Select(i => Article("future-" + i, now.AddDays(i))).ToArray();
+        var recent = Article("recent", now.AddMinutes(-1));
+        var undated = Article("undated", null);
+        var skew = Article("skew", now.AddMinutes(5));
+        var input = future.Concat(new[] { recent, undated, skew }).ToArray();
+        var cache = FeedClient.TrimCachedArticles(input, now);
+        var visible = FeedClient.SelectHeadlines(cache, now);
+        if (cache.Count != 24 || visible.Select(x => x.Id).SequenceEqual(new[] { "skew", "recent", "undated" }) == false)
+            throw new InvalidOperationException("Future articles displaced valid headlines.");
+        if (!FeedClient.SelectHeadlines(cache, now.AddDays(1)).Any(x => x.Id == "future-1"))
+            throw new InvalidOperationException("A retained scheduled article must become visible when due.");
+        if (FeedClient.SelectHeadlines(future, now).Count != 0)
+            throw new InvalidOperationException("Future-only feed must not dominate the list.");
+        var sameId = recent with { Published = now.AddMonths(3) };
+        if (FeedClient.SelectHeadlines(new[] { sameId, recent }, now).Single() != recent)
+            throw new InvalidOperationException("Future duplicate must not hide a valid article.");
     }
 }

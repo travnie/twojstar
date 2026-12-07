@@ -22,6 +22,7 @@ Feedboard should feel like the missing free feed widget in Windows 11:
 - unread/read state with unread-first ordering
 - WinUI settings for adding, renaming, removing, enabling and disabling feeds, refresh interval, OPML import/export and versioned local backup/restore
 - conditional HTTP cache, transient-error backoff and duplicate suppression
+- future publication guard: hide articles dated more than five minutes ahead; prioritize eligible headlines in bounded cache; retained scheduled entries become eligible automatically
 - compact feed retry/error status while cached headlines remain usable
 - local storage, no account and no backend
 - refresh while the Widgets Board is active
