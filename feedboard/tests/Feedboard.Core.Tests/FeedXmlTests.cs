@@ -22,6 +22,8 @@ internal static class FeedXmlTests
         Reject(Encoding.UTF8.GetBytes("<rss>\u0008<unclosed>"));
         Reject(Encoding.UTF8.GetBytes("<rss>\0\u0008</rss>"));
         Reject(Encoding.UTF8.GetBytes("<!DOCTYPE rss SYSTEM \"https://example.test/evil.dtd\"><rss>\u0008</rss>"));
+        Reject(Encoding.UTF8.GetBytes("<!DOCTYPE rss [<!ENTITY example \"ok\">]><rss>\u0008&example;</rss>"));
+        Reject(Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss>\u0008ascii</rss>"));
     }
 
     private static void Reject(byte[] bytes)
