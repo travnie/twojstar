@@ -176,6 +176,8 @@ public sealed partial class FeedClient
     private static async Task<HttpResponseMessage> SendFeedRequestAsync(
         FeedSource source, FeedCacheEntry? cached, CancellationToken cancellationToken)
     {
+        using var headerCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        headerCts.CancelAfter(Http.Timeout);
         using var request = new HttpRequestMessage(HttpMethod.Get, source.Url);
         // A 304 cannot recover scheduled entries omitted by the bounded cache.
         var due = cached?.NextScheduledRefreshAt;
@@ -185,14 +187,14 @@ public sealed partial class FeedClient
             if (cached?.LastModified is { } lastModified) request.Headers.IfModifiedSince = lastModified;
         }
 
-        var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headerCts.Token);
         if (response.StatusCode != HttpStatusCode.NotModified || due is null || due > DateTimeOffset.UtcNow)
             return response;
 
         // Publication deadline may have passed while waiting for the lock or response.
         response.Dispose();
         using var unconditional = new HttpRequestMessage(HttpMethod.Get, source.Url);
-        var fresh = await Http.SendAsync(unconditional, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var fresh = await Http.SendAsync(unconditional, HttpCompletionOption.ResponseHeadersRead, headerCts.Token);
         if (fresh.StatusCode != HttpStatusCode.NotModified) return fresh;
         fresh.Dispose();
         throw new HttpRequestException("Unexpected 304 for an unconditional scheduled refresh.");
