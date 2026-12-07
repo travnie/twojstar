@@ -99,6 +99,8 @@ The package ships separate adapters for **Paint.NET 5.1.x** and **Paint.NET 5.2+
 
 ## Install
 
+[![Download AI ZIP](https://img.shields.io/badge/Download%20AI%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip)
+
 Use the release ZIP and run `Install.bat`, then choose the installation type and Paint.NET version. The installer distinguishes a standard Classic install, Microsoft Store, and a custom Classic folder. Classic targets request administrator permission and install the complete plugin folder to:
 
 `C:\Program Files\paint.net\Effects\AIEffects`
