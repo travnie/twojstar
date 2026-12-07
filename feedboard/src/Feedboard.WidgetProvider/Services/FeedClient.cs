@@ -164,6 +164,7 @@ public sealed partial class FeedClient
         var parseSource = source with { Url = finalUrl, Title = null };
         var parsed = await ParseFeedBodyAsync(parseSource, response, buffer, bodyCts.Token);
         var now = DateTimeOffset.UtcNow;
+        parsed = DeduplicateForCache(parsed, now);
         var articles = TrimCachedArticles(parsed, now);
         var nextScheduledRefreshAt = NextScheduledRefresh(parsed, articles, now);
         if (discoverRichIcon)
@@ -243,6 +244,13 @@ public sealed partial class FeedClient
         return new FeedCacheEntry(articles, current?.ETag, current?.LastModified, failures,
             DateTimeOffset.UtcNow.AddMinutes(delayMinutes), current?.LastSuccessAt, current?.NextScheduledRefreshAt);
     }
+
+    internal static IReadOnlyList<FeedArticle> DeduplicateForCache(IEnumerable<FeedArticle> articles, DateTimeOffset now) =>
+        articles.GroupBy(article => article.Id, StringComparer.Ordinal)
+            .Select(group => group.Where(article => IsPublished(article, now))
+                .OrderByDescending(article => article.Published)
+                .FirstOrDefault() ?? group.OrderBy(article => article.Published).First())
+            .ToList();
 
     internal static IReadOnlyList<FeedArticle> TrimCachedArticles(IReadOnlyList<FeedArticle> articles, DateTimeOffset now)
     {

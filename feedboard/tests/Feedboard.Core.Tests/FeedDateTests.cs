@@ -73,7 +73,13 @@ internal static class FeedDateTests
             throw new InvalidOperationException("Evicted scheduled entries need unconditional refresh when due.");
         if (FeedClient.NextScheduledRefresh(input, input, now) is not null)
             throw new InvalidOperationException("Retained scheduled entries do not require a forced fetch.");
+        var repeated = Enumerable.Repeat(future[0], 24).Append(future[1]).Append(recent);
+        var distinct = FeedClient.DeduplicateForCache(repeated, now);
+        if (distinct.Count != 3 || FeedClient.TrimCachedArticles(distinct, now).Count != 3)
+            throw new InvalidOperationException("Duplicate scheduled articles must not consume cache slots.");
         var sameId = recent with { Published = now.AddMonths(3) };
+        if (FeedClient.DeduplicateForCache(new[] { sameId, recent }, now).Single() != recent)
+            throw new InvalidOperationException("Cache must prefer eligible articles for duplicate IDs.");
         if (FeedClient.SelectHeadlines(new[] { sameId, recent }, now).Single() != recent)
             throw new InvalidOperationException("Future duplicate must not hide a valid article.");
     }
