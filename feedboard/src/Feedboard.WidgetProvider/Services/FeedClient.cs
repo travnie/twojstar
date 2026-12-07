@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Feedboard.Services;
@@ -236,7 +237,7 @@ public sealed partial class FeedClient
 
         try
         {
-            return ParseDocument(source, XDocument.Load(buffer, LoadOptions.None));
+            return ParseDocument(source, LoadFeedXml(buffer));
         }
         catch (System.Xml.XmlException)
         {
@@ -245,6 +246,42 @@ public sealed partial class FeedClient
             return ParseJsonDocument(source, json.RootElement);
         }
     }
+
+    internal static XDocument LoadFeedXml(MemoryStream buffer)
+    {
+        try
+        {
+            return XDocument.Load(buffer, LoadOptions.None);
+        }
+        catch (XmlException)
+        {
+            // Recover only raw forbidden XML 1.0 C0 controls in UTF-8 feeds.
+            // Never guess the encoding or disable XML validation.
+            var bytes = buffer.ToArray();
+            if (Array.IndexOf(bytes, (byte)0) >= 0 ||
+                !bytes.Any(IsForbiddenXmlControl)) throw;
+            try
+            {
+                _ = new UTF8Encoding(false, true).GetCharCount(bytes);
+            }
+            catch (DecoderFallbackException ex)
+            {
+                throw new XmlException("Malformed feed is not valid UTF-8.", ex);
+            }
+
+            var repaired = bytes.Where(value => !IsForbiddenXmlControl(value)).ToArray();
+            using var stream = new MemoryStream(repaired, writable: false);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null
+            });
+            return XDocument.Load(reader, LoadOptions.None);
+        }
+    }
+
+    private static bool IsForbiddenXmlControl(byte value) =>
+        value is >= 1 and <= 8 or 11 or 12 or >= 14 and <= 31;
 
     private static IReadOnlyList<FeedArticle> RegisterFeedFailure(string feedUrl, DateTimeOffset requestStartedAt)
     {
