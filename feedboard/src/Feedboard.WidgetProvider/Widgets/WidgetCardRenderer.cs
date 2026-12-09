@@ -75,7 +75,7 @@ public static class WidgetCardRenderer
             ? profile.ArticleLimit
             : profile.ExpandedArticleLimit;
         // Compact cards keep the retry count in the header instead of spending a row on it.
-        if (feedErrorLabels.Count > 0 && size == WidgetSize.Large && state.ExpandedArticleId is not null)
+        if (feedErrorLabels.Count > 0 && size == WidgetSize.Large)
             articleLimit = Math.Max(1, articleLimit - 1);
         var visibleArticles = articles
             .OrderBy(article => state.ExpandedArticleId == article.Id ? 0 : 1)
@@ -399,9 +399,9 @@ public static class WidgetCardRenderer
         public static LayoutProfile For(WidgetSize size) => size switch
         {
             WidgetSize.Small => new LayoutProfile(2, 1, false, 1, 1),
-            WidgetSize.Medium => new LayoutProfile(3, 1, false, 1, 1),
-            WidgetSize.Large => new LayoutProfile(5, 3, true, 1, 2),
-            _ => new LayoutProfile(3, 1, false, 1, 1)
+            WidgetSize.Medium => new LayoutProfile(8, 5, false, 1, 3),
+            WidgetSize.Large => new LayoutProfile(9, 6, true, 1, 4),
+            _ => new LayoutProfile(8, 5, false, 1, 3)
         };
     }
 }
