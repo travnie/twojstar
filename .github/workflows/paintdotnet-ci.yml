@@ -150,9 +150,6 @@ jobs:
             -c Release -f net11.0-windows10.0.18362.0 -r win-x64 --self-contained false `
             -o $smoke --nologo
           if ($LASTEXITCODE -ne 0) { throw "Windows ML smoke publish failed with exit code $LASTEXITCODE" }
-          Copy-Item "$common/model/fbcnn_color_fp16.onnx" (Join-Path $smoke 'model/fbcnn_color_fp16.onnx')
-          Copy-Item "$common/model/scunet_color_real_psnr_fp16.onnx" (Join-Path $smoke 'model/scunet_color_real_psnr_fp16.onnx')
-
           dotnet (Join-Path $smoke 'ExecutionProviderSmoke.dll')
           if ($LASTEXITCODE -ne 0) { throw "Windows ML DirectML payload smoke failed with exit code $LASTEXITCODE" }
 
@@ -326,6 +323,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $smoke 'model') | Out-Null
           Copy-Item "$common/model/realesr-general-x4v3.onnx" (Join-Path $smoke 'model/realesr-general-x4v3.onnx')
           Copy-Item "$common/model/u2netp.onnx" (Join-Path $smoke 'model/u2netp.onnx')
+          Copy-Item "$common/model/fbcnn_color_fp16.onnx" (Join-Path $smoke 'model/fbcnn_color_fp16.onnx')
+          Copy-Item "$common/model/scunet_color_real_psnr_fp16.onnx" (Join-Path $smoke 'model/scunet_color_real_psnr_fp16.onnx')
 
           dotnet (Join-Path $smoke 'ExecutionProviderSmoke.dll')
           if ($LASTEXITCODE -ne 0) { throw "Packaged EP smoke failed for $tfm with exit code $LASTEXITCODE" }
