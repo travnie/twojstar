@@ -150,6 +150,9 @@ jobs:
             -c Release -f net11.0-windows10.0.18362.0 -r win-x64 --self-contained false `
             -o $smoke --nologo
           if ($LASTEXITCODE -ne 0) { throw "Windows ML smoke publish failed with exit code $LASTEXITCODE" }
+          Copy-Item "$common/model/fbcnn_color_fp16.onnx" (Join-Path $smoke 'model/fbcnn_color_fp16.onnx')
+          Copy-Item "$common/model/scunet_color_real_psnr_fp16.onnx" (Join-Path $smoke 'model/scunet_color_real_psnr_fp16.onnx')
+
           dotnet (Join-Path $smoke 'ExecutionProviderSmoke.dll')
           if ($LASTEXITCODE -ne 0) { throw "Windows ML DirectML payload smoke failed with exit code $LASTEXITCODE" }
 
@@ -306,6 +309,9 @@ jobs:
           dotnet publish ./tests/TransparencyModelSmoke/TransparencyModelSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
           if ($LASTEXITCODE -ne 0) { throw "TransparencyModelSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
 
+          dotnet publish ./tests/ImageModelSmoke/ImageModelSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
+          if ($LASTEXITCODE -ne 0) { throw "ImageModelSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
+
           Get-ChildItem $smoke -Recurse -File |
             Where-Object {
               $_.Name -like 'Microsoft.ML.OnnxRuntime*.dll' -or
@@ -327,6 +333,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Packaged model smoke failed for $tfm with exit code $LASTEXITCODE" }
           dotnet (Join-Path $smoke 'TransparencyModelSmoke.dll') (Join-Path $smoke 'model/u2netp.onnx')
           if ($LASTEXITCODE -ne 0) { throw "Packaged transparency smoke failed for $tfm with exit code $LASTEXITCODE" }
+
+          dotnet (Join-Path $smoke 'ImageModelSmoke.dll') dejpeg (Join-Path $smoke 'model/fbcnn_color_fp16.onnx')
+          if ($LASTEXITCODE -ne 0) { throw "Packaged DeJPEG smoke failed for $tfm with exit code $LASTEXITCODE" }
+          dotnet (Join-Path $smoke 'ImageModelSmoke.dll') denoise (Join-Path $smoke 'model/scunet_color_real_psnr_fp16.onnx')
+          if ($LASTEXITCODE -ne 0) { throw "Packaged Denoise smoke failed for $tfm with exit code $LASTEXITCODE" }
 
           # End-to-end exported PNG dimensions and alpha from the bundled CLI.
           Add-Type -AssemblyName System.Drawing
