@@ -64,18 +64,24 @@ public sealed partial class FeedClient
         }
 
         Action<IReadOnlyList<FeedArticle>>? publishPreview = onFirstHeadlines is null ? null : TryPreview;
-        await Parallel.ForEachAsync(
-            Enumerable.Range(0, enabled.Count),
-            new ParallelOptions { MaxDegreeOfParallelism = MaxFeedConcurrency, CancellationToken = cancellationToken },
-            async (index, token) =>
-            {
-                var articles = await load(enabled[index], publishPreview, token);
-                results[index] = articles;
-                // Fallback when a failed feed returns cached headlines.
-                publishPreview?.Invoke(articles);
-            });
-
-        if (previewTask is not null) await previewTask;
+        try
+        {
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, enabled.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = MaxFeedConcurrency, CancellationToken = cancellationToken },
+                async (index, token) =>
+                {
+                    var articles = await load(enabled[index], publishPreview, token);
+                    results[index] = articles;
+                    // Fallback when a failed feed returns cached headlines.
+                    publishPreview?.Invoke(articles);
+                });
+        }
+        finally
+        {
+            // Even a failed refresh must drain its preview before the caller handles failure.
+            if (previewTask is not null) await previewTask;
+        }
         return SelectHeadlines(results.SelectMany(x => x), DateTimeOffset.UtcNow);
     }
 
