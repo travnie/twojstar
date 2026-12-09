@@ -160,9 +160,10 @@ public sealed class FeedWidget : IDisposable
             var visibleFeedCount = sources.Count(source => source.Enabled);
             var articles = await _client.LoadAsync(sources, preview =>
             {
+                lock (_lifecycleGate)
                 lock (_stateGate)
                 {
-                    if (_disposed || refreshToken.IsCancellationRequested || _articles.Count != 0) return;
+                    if (_disposed || refreshToken.IsCancellationRequested || _articles.Count != 0 || _staleVersion != versionAtStart) return;
                     if (!SelectionMatchesLocked(selectedFeedIds)) return;
                     _visibleFeedCount = visibleFeedCount;
                     _articles = preview;
@@ -180,9 +181,10 @@ public sealed class FeedWidget : IDisposable
                 .Select(source => source.Title ?? source.Url)
                 .ToList();
 
+            lock (_lifecycleGate)
             lock (_stateGate)
             {
-                if (!SelectionMatchesLocked(selectedFeedIds)) return;
+                if (_staleVersion != versionAtStart || !SelectionMatchesLocked(selectedFeedIds)) return;
                 _visibleFeedCount = visibleFeedCount;
                 _articles = articles;
                 _hasPartialHeadlines = false;

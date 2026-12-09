@@ -19,6 +19,7 @@ static async Task VerifyFirstHeadlinesAsync()
     var releaseSlow = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
     var previewReceived = new TaskCompletionSource<IReadOnlyList<FeedArticle>>(TaskCreationOptions.RunContinuationsAsynchronously);
     int previews = 0;
+    // Exercise the production publish/enrich helper with synthetic feed results; no live HTTP.
     var load = FeedClient.LoadEnabledAsync(new[] { slow, fast }, async (source, publish, token) =>
     {
         if (source == fast)
@@ -48,7 +49,8 @@ static async Task VerifyFirstHeadlinesAsync()
         releaseSlow.TrySetResult(true);
     }
     var final = await load.WaitAsync(TimeSpan.FromSeconds(5));
-    if (previews != 1 || final.Count != 2 || final.All(x => x.Id != last.Id))
+    if (previews != 1 || final.Count != 2 || final.All(x => x.Id != first.Id) ||
+        final.All(x => x.Id != last.Id) || final.Any(x => x.Id == future.Id))
         throw new InvalidOperationException("Final refresh must include all completed feeds, with a single early preview.");
 
     var afterRejection = await FeedClient.LoadEnabledAsync(new[] { fast },
