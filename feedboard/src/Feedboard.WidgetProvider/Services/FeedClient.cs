@@ -47,14 +47,20 @@ public sealed partial class FeedClient
     {
         var results = new IReadOnlyList<FeedArticle>[enabled.Count];
         int previewPublished = 0;
+        Task? previewTask = null;
         void TryPreview(IReadOnlyList<FeedArticle> articles)
         {
             if (onFirstHeadlines is null || cancellationToken.IsCancellationRequested ||
                 Volatile.Read(ref previewPublished) != 0) return;
             var preview = SelectHeadlines(articles, DateTimeOffset.UtcNow);
             if (preview.Count == 0 || Interlocked.CompareExchange(ref previewPublished, 1, 0) != 0) return;
-            try { onFirstHeadlines(preview); }
-            catch (Exception ex) { Trace.TraceWarning($"Feedboard preview failed: {ex}"); }
+            // Host publication must not hold the shared feed refresh lock.
+            previewTask = Task.Run(() =>
+            {
+                if (cancellationToken.IsCancellationRequested) return;
+                try { onFirstHeadlines(preview); }
+                catch (Exception ex) { Trace.TraceWarning($"Feedboard preview failed: {ex}"); }
+            });
         }
 
         Action<IReadOnlyList<FeedArticle>>? publishPreview = onFirstHeadlines is null ? null : TryPreview;
@@ -69,6 +75,7 @@ public sealed partial class FeedClient
                 publishPreview?.Invoke(articles);
             });
 
+        if (previewTask is not null) await previewTask;
         return SelectHeadlines(results.SelectMany(x => x), DateTimeOffset.UtcNow);
     }
 
@@ -152,10 +159,9 @@ public sealed partial class FeedClient
         Action<IReadOnlyList<FeedArticle>>? publishPreview,
         CancellationToken cancellationToken)
     {
-        publishPreview?.Invoke(ApplyCustomTitle(source, cached.Articles));
-        var articles = discoverRichIcon
-            ? await EnrichFallbackIconsAsync(source.Url, cached.Articles, cancellationToken)
-            : cached.Articles;
+        var articles = await PublishAndEnrichAsync(source, cached.Articles, publishPreview,
+            discoverRichIcon ? (items, token) => EnrichFallbackIconsAsync(source.Url, items, token) : null,
+            cancellationToken);
         if (!ReferenceEquals(articles, cached.Articles))
             FeedCache[source.Url] = cached with { Articles = articles };
         return ApplyCustomTitle(source, articles);
@@ -195,9 +201,9 @@ public sealed partial class FeedClient
         parsed = DeduplicateForCache(parsed, now);
         var articles = TrimCachedArticles(parsed, now);
         var nextScheduledRefreshAt = NextScheduledRefresh(parsed, articles, now);
-        publishPreview?.Invoke(ApplyCustomTitle(source, articles));
-        if (discoverRichIcon)
-            articles = await EnrichFallbackIconsAsync(parseSource.Url, articles, cancellationToken);
+        articles = await PublishAndEnrichAsync(source, articles, publishPreview,
+            discoverRichIcon ? (items, token) => EnrichFallbackIconsAsync(parseSource.Url, items, token) : null,
+            cancellationToken);
 
         FeedCache[source.Url] = new FeedCacheEntry(
             articles,
@@ -208,6 +214,16 @@ public sealed partial class FeedClient
             LastSuccessAt: DateTimeOffset.UtcNow,
             NextScheduledRefreshAt: nextScheduledRefreshAt);
         return ApplyCustomTitle(source, articles);
+    }
+
+    internal static async Task<IReadOnlyList<FeedArticle>> PublishAndEnrichAsync(
+        FeedSource source, IReadOnlyList<FeedArticle> articles,
+        Action<IReadOnlyList<FeedArticle>>? publishPreview,
+        Func<IReadOnlyList<FeedArticle>, CancellationToken, Task<IReadOnlyList<FeedArticle>>>? enrich,
+        CancellationToken cancellationToken)
+    {
+        publishPreview?.Invoke(ApplyCustomTitle(source, articles));
+        return enrich is null ? articles : await enrich(articles, cancellationToken);
     }
 
     private static async Task<HttpResponseMessage> SendFeedRequestAsync(

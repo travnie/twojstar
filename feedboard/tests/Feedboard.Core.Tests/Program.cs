@@ -23,10 +23,12 @@ static async Task VerifyFirstHeadlinesAsync()
     {
         if (source == fast)
         {
-            publish?.Invoke(new[] { first, future });
-            // Icon enrichment is still pending when the first card arrives.
-            await releaseSlow.Task.WaitAsync(token);
-            return new[] { first, future };
+            return await FeedClient.PublishAndEnrichAsync(source, new[] { first, future }, publish,
+                async (items, ct) =>
+                {
+                    await releaseSlow.Task.WaitAsync(ct);
+                    return items;
+                }, token);
         }
         await releaseSlow.Task.WaitAsync(token);
         return new[] { last };

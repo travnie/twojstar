@@ -167,8 +167,6 @@ public sealed class FeedWidget : IDisposable
                     _visibleFeedCount = visibleFeedCount;
                     _articles = preview;
                     _feedErrorLabels = Array.Empty<string>();
-                    if (_state.ExpandedArticleId is not null && preview.All(x => x.Id != _state.ExpandedArticleId))
-                        _state = _state with { ExpandedArticleId = null };
                     _hasPartialHeadlines = true;
                     _updatedAt = DateTimeOffset.Now;
                 }
@@ -643,6 +641,7 @@ public sealed class FeedWidget : IDisposable
             int visibleFeedCount;
             int customizationPage;
             WidgetState state;
+            WidgetState renderState;
             DateTimeOffset updatedAt;
             WidgetSize size;
             bool customizing;
@@ -659,6 +658,7 @@ public sealed class FeedWidget : IDisposable
                 visibleFeedCount = _visibleFeedCount;
                 customizationPage = _customizationPage;
                 state = _state;
+                renderState = RenderStateLocked();
                 updatedAt = _updatedAt;
                 size = _size;
                 customizationLoading = !_customizationSourcesLoaded;
@@ -669,7 +669,7 @@ public sealed class FeedWidget : IDisposable
             var template = customizing
                 ? WidgetCustomizationRenderer.Render(
                     customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed, CustomizationPageSize(size), choosingFeeds)
-                : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, state, updatedAt);
+                : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, renderState, updatedAt);
             if (customizing || !state.UseWebWidget) CancelWebHandshake();
             else EnsureWebHandshake();
 
@@ -782,6 +782,12 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
+    // A cold preview may omit an expanded article that is still in flight.
+    private WidgetState RenderStateLocked() =>
+        _hasPartialHeadlines && _state.ExpandedArticleId is not null &&
+        _articles.All(x => x.Id != _state.ExpandedArticleId)
+            ? _state with { ExpandedArticleId = null } : _state;
+
     private void SendWebSnapshot()
     {
         string payload;
@@ -790,7 +796,7 @@ public sealed class FeedWidget : IDisposable
             if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
             // QPC is monotonic across provider processes on this boot.
             _webRevision = Math.Max(_webRevision + 1, Stopwatch.GetTimestamp());
-            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, _state, _updatedAt, _webRevision);
+            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, RenderStateLocked(), _updatedAt, _webRevision);
         }
 
         try
