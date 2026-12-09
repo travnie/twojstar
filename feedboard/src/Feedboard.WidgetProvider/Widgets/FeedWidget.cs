@@ -44,7 +44,7 @@ public sealed class FeedWidget : IDisposable
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
     private bool _isCustomizing;
-    private IReadOnlyList<string>? _selectionAtCustomizationStart;
+    private bool _selectionEditedDuringCustomization;
     private bool _choosingFeeds;
     private long _webRevision;
     private long _lastWebAckAt;
@@ -255,7 +255,7 @@ public sealed class FeedWidget : IDisposable
             _choosingFeeds = false;
             _customizationLoadFailed = false;
             if (_customizationSources.Count == 0) _customizationSourcesLoaded = false;
-            if (!_isCustomizing) _selectionAtCustomizationStart = _state.SelectedFeedIds?.ToList();
+            if (!_isCustomizing) _selectionEditedDuringCustomization = false;
             _isCustomizing = true;
         }
 
@@ -308,8 +308,9 @@ public sealed class FeedWidget : IDisposable
         {
             selectionChanged = false;
             if (_disposed || !_isCustomizing) return false;
-            selectionChanged = !SelectionMatchesLocked(_selectionAtCustomizationStart);
-            _selectionAtCustomizationStart = null;
+            // An intermediate selection may already have published or invalidated a refresh.
+            selectionChanged = _selectionEditedDuringCustomization;
+            _selectionEditedDuringCustomization = false;
             _isCustomizing = false;
             _choosingFeeds = false;
             return true;
@@ -504,7 +505,11 @@ public sealed class FeedWidget : IDisposable
             {
                 lock (_stateGate)
                 {
-                    if (_state.SelectedFeedIds is not null) InvalidatePartialHeadlinesLocked();
+                    if (_state.SelectedFeedIds is not null)
+                    {
+                        _selectionEditedDuringCustomization = true;
+                        InvalidatePartialHeadlinesLocked();
+                    }
                     _state = _state with { SelectedFeedUrls = null, SelectedFeedIds = null };
                 }
                 PushCustomizationCard();
@@ -858,6 +863,7 @@ public sealed class FeedWidget : IDisposable
             : new HashSet<string>(_state.SelectedFeedIds, StringComparer.Ordinal);
 
         if (!selected.Add(feedId)) selected.Remove(feedId);
+        _selectionEditedDuringCustomization = true;
         InvalidatePartialHeadlinesLocked();
         _state = _state with
         {
