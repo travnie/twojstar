@@ -6,6 +6,59 @@ using System.Text.Json;
 FeedDateTests.Run();
 FeedXmlTests.Run();
 ClassicCardTests.Run();
+await VerifyFirstHeadlinesAsync();
+
+static async Task VerifyFirstHeadlinesAsync()
+{
+    var fast = new FeedSource("https://example.test/fast", "Fast");
+    var slow = new FeedSource("https://example.test/slow", "Slow");
+    var now = DateTimeOffset.UtcNow;
+    var first = new FeedArticle("first", "Fast", "First", "https://example.test/1", "", now, null, null);
+    var last = new FeedArticle("last", "Slow", "Last", "https://example.test/2", "", now, null, null);
+    var future = first with { Id = "future", Published = now.AddDays(1) };
+    var releaseSlow = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var previewReceived = new TaskCompletionSource<IReadOnlyList<FeedArticle>>(TaskCreationOptions.RunContinuationsAsynchronously);
+    int previews = 0;
+    var load = FeedClient.LoadEnabledAsync(new[] { slow, fast }, async (source, publish, token) =>
+    {
+        if (source == fast)
+        {
+            publish?.Invoke(new[] { first, future });
+            // Icon enrichment is still pending when the first card arrives.
+            await releaseSlow.Task.WaitAsync(token);
+            return new[] { first, future };
+        }
+        await releaseSlow.Task.WaitAsync(token);
+        return new[] { last };
+    }, preview =>
+    {
+        Interlocked.Increment(ref previews);
+        previewReceived.TrySetResult(preview);
+    }, CancellationToken.None);
+    try
+    {
+        var preview = await previewReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (load.IsCompleted || preview.Count != 1 || preview[0].Id != first.Id)
+            throw new InvalidOperationException("Cold-start preview must arrive before slow feeds and exclude future headlines.");
+    }
+    finally
+    {
+        releaseSlow.TrySetResult(true);
+    }
+    var final = await load.WaitAsync(TimeSpan.FromSeconds(5));
+    if (previews != 1 || final.Count != 2 || final.All(x => x.Id != last.Id))
+        throw new InvalidOperationException("Final refresh must include all completed feeds, with a single early preview.");
+
+    var afterRejection = await FeedClient.LoadEnabledAsync(new[] { fast },
+        (_, publish, _) =>
+        {
+            publish?.Invoke(new[] { first });
+            return Task.FromResult<IReadOnlyList<FeedArticle>>(new[] { first });
+        },
+        _ => throw new InvalidOperationException("Rejected preview"), CancellationToken.None);
+    if (afterRejection.Count != 1 || afterRejection[0].Id != first.Id)
+        throw new InvalidOperationException("A rejected preview must not abort the final refresh.");
+}
 
 var directory = Directory.CreateTempSubdirectory("feedboard-test-");
 try
