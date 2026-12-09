@@ -24,6 +24,7 @@ public sealed class FeedWidget : IDisposable
     private readonly object _publishGate = new();
 
     private IReadOnlyList<FeedArticle> _articles = Array.Empty<FeedArticle>();
+    private bool _hasPartialHeadlines;
     private IReadOnlyList<FeedSource> _customizationSources = Array.Empty<FeedSource>();
     private IReadOnlyList<string> _feedErrorLabels = Array.Empty<string>();
     private int _visibleFeedCount = -1;
@@ -157,7 +158,22 @@ public sealed class FeedWidget : IDisposable
             }
 
             var visibleFeedCount = sources.Count(source => source.Enabled);
-            var articles = await _client.LoadAsync(sources, refreshToken);
+            var articles = await _client.LoadAsync(sources, preview =>
+            {
+                lock (_stateGate)
+                {
+                    if (_disposed || refreshToken.IsCancellationRequested || _articles.Count != 0) return;
+                    if (!SelectionMatchesLocked(selectedFeedIds)) return;
+                    _visibleFeedCount = visibleFeedCount;
+                    _articles = preview;
+                    _feedErrorLabels = Array.Empty<string>();
+                    if (_state.ExpandedArticleId is not null && preview.All(x => x.Id != _state.ExpandedArticleId))
+                        _state = _state with { ExpandedArticleId = null };
+                    _hasPartialHeadlines = true;
+                    _updatedAt = DateTimeOffset.Now;
+                }
+                PushCurrentCard();
+            }, refreshToken);
             var errors = _client.GetErrorStatuses(sources)
                 .Select(status => status.FeedUrl)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -168,8 +184,10 @@ public sealed class FeedWidget : IDisposable
 
             lock (_stateGate)
             {
+                if (!SelectionMatchesLocked(selectedFeedIds)) return;
                 _visibleFeedCount = visibleFeedCount;
                 _articles = articles;
+                _hasPartialHeadlines = false;
                 _feedErrorLabels = feedErrorLabels;
                 _updatedAt = DateTimeOffset.Now;
                 if (_state.ExpandedArticleId is not null && _articles.All(x => x.Id != _state.ExpandedArticleId))
@@ -190,9 +208,9 @@ public sealed class FeedWidget : IDisposable
             var showInitialFailure = false;
             lock (_stateGate)
             {
-                if (_visibleFeedCount < 0)
+                if (_visibleFeedCount < 0 || _hasPartialHeadlines)
                 {
-                    _visibleFeedCount = 1;
+                    _visibleFeedCount = Math.Max(1, _visibleFeedCount);
                     _feedErrorLabels = new[] { "Feed refresh" };
                     _updatedAt = DateTimeOffset.Now;
                     showInitialFailure = true;
@@ -479,7 +497,11 @@ public sealed class FeedWidget : IDisposable
             }
             if (verb == "customize:all")
             {
-                lock (_stateGate) { _state = _state with { SelectedFeedUrls = null, SelectedFeedIds = null }; }
+                lock (_stateGate)
+                {
+                    if (_state.SelectedFeedIds is not null) InvalidatePartialHeadlinesLocked();
+                    _state = _state with { SelectedFeedUrls = null, SelectedFeedIds = null };
+                }
                 PushCustomizationCard();
                 return;
             }
@@ -823,11 +845,26 @@ public sealed class FeedWidget : IDisposable
             : new HashSet<string>(_state.SelectedFeedIds, StringComparer.Ordinal);
 
         if (!selected.Add(feedId)) selected.Remove(feedId);
+        InvalidatePartialHeadlinesLocked();
         _state = _state with
         {
             SelectedFeedUrls = null,
             SelectedFeedIds = selected.OrderBy(value => value, StringComparer.Ordinal).ToList()
         };
+    }
+
+    private bool SelectionMatchesLocked(IReadOnlyList<string>? selected) =>
+        _state.SelectedFeedIds is null ? selected is null :
+        selected is not null && _state.SelectedFeedIds.SequenceEqual(selected, StringComparer.Ordinal);
+
+    private void InvalidatePartialHeadlinesLocked()
+    {
+        if (!_hasPartialHeadlines) return;
+        _hasPartialHeadlines = false;
+        _articles = Array.Empty<FeedArticle>();
+        _feedErrorLabels = Array.Empty<string>();
+        _visibleFeedCount = -1;
+        _state = _state with { ExpandedArticleId = null };
     }
 
     private void MigrateLegacyFeedSelection()
