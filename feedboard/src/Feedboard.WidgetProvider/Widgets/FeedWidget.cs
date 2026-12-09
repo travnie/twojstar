@@ -44,6 +44,7 @@ public sealed class FeedWidget : IDisposable
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
     private bool _isCustomizing;
+    private IReadOnlyList<string>? _selectionAtCustomizationStart;
     private bool _choosingFeeds;
     private long _webRevision;
     private long _lastWebAckAt;
@@ -92,7 +93,7 @@ public sealed class FeedWidget : IDisposable
             _active = false;
             _lastDeactivatedAt = Stopwatch.GetTimestamp();
             CancelWebHandshake();
-            var wasCustomizing = ResetCustomization();
+            var wasCustomizing = ResetCustomization(out _);
             // Replace a stale customization template with the regular view.
             if (wasCustomizing) PushCurrentCard();
             lock (_lifecycleGate)
@@ -254,6 +255,7 @@ public sealed class FeedWidget : IDisposable
             _choosingFeeds = false;
             _customizationLoadFailed = false;
             if (_customizationSources.Count == 0) _customizationSourcesLoaded = false;
+            if (!_isCustomizing) _selectionAtCustomizationStart = _state.SelectedFeedIds?.ToList();
             _isCustomizing = true;
         }
 
@@ -269,9 +271,9 @@ public sealed class FeedWidget : IDisposable
     {
         lock (_publishGate)
         {
-            if (!ResetCustomization()) return;
+            if (!ResetCustomization(out var selectionChanged)) return;
             PushCurrentCard();
-            if (refresh) _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
+            if (refresh || selectionChanged) _ = RefreshAsync(waitForTurn: true, CancellationToken.None);
         }
     }
 
@@ -300,11 +302,14 @@ public sealed class FeedWidget : IDisposable
         }
     }
 
-    private bool ResetCustomization()
+    private bool ResetCustomization(out bool selectionChanged)
     {
         lock (_stateGate)
         {
+            selectionChanged = false;
             if (_disposed || !_isCustomizing) return false;
+            selectionChanged = !SelectionMatchesLocked(_selectionAtCustomizationStart);
+            _selectionAtCustomizationStart = null;
             _isCustomizing = false;
             _choosingFeeds = false;
             return true;
