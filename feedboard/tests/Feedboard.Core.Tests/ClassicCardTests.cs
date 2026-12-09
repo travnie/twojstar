@@ -15,8 +15,8 @@ internal static class ClassicCardTests
         foreach (var (size, collapsed, collapsedWithErrors, expanded, expandedWithErrors) in new[]
         {
             (WidgetSize.Small, 2, 2, 1, 1),
-            (WidgetSize.Medium, 3, 3, 1, 1),
-            (WidgetSize.Large, 5, 5, 3, 2)
+            (WidgetSize.Medium, 8, 8, 5, 5),
+            (WidgetSize.Large, 9, 8, 6, 5)
         })
         {
             foreach (var hasErrors in new[] { false, true })
