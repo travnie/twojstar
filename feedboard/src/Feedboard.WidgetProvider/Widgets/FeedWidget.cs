@@ -131,6 +131,8 @@ public sealed class FeedWidget : IDisposable
         if (!entered) return;
 
         var refreshSucceeded = false;
+        IReadOnlyList<string>? selectedFeedIds = null;
+        var selectionCaptured = false;
         long versionAtStart;
         lock (_lifecycleGate) { versionAtStart = _staleVersion; }
         try
@@ -147,10 +149,10 @@ public sealed class FeedWidget : IDisposable
             }
             var sources = allSources;
             MigrateLegacyFeedSelection();
-            IReadOnlyList<string>? selectedFeedIds;
             lock (_stateGate)
             {
                 selectedFeedIds = _state.SelectedFeedIds?.ToList();
+                selectionCaptured = true;
             }
             if (selectedFeedIds is not null)
             {
@@ -207,8 +209,11 @@ public sealed class FeedWidget : IDisposable
         {
             Trace.TraceError($"Feedboard refresh failed: {ex}");
             var showInitialFailure = false;
+            lock (_lifecycleGate)
             lock (_stateGate)
             {
+                if (_disposed || _staleVersion != versionAtStart ||
+                    (selectionCaptured && !SelectionMatchesLocked(selectedFeedIds))) return;
                 if (_visibleFeedCount < 0 || _hasPartialHeadlines)
                 {
                     _visibleFeedCount = Math.Max(1, _visibleFeedCount);
@@ -796,7 +801,7 @@ public sealed class FeedWidget : IDisposable
 
     // A cold preview may omit an expanded article that is still in flight.
     private WidgetState RenderStateLocked() =>
-        _hasPartialHeadlines && _state.ExpandedArticleId is not null &&
+        (_hasPartialHeadlines || _visibleFeedCount < 0) && _state.ExpandedArticleId is not null &&
         _articles.All(x => x.Id != _state.ExpandedArticleId)
             ? _state with { ExpandedArticleId = null } : _state;
 
@@ -883,7 +888,6 @@ public sealed class FeedWidget : IDisposable
         _articles = Array.Empty<FeedArticle>();
         _feedErrorLabels = Array.Empty<string>();
         _visibleFeedCount = -1;
-        _state = _state with { ExpandedArticleId = null };
     }
 
     private void MigrateLegacyFeedSelection()
