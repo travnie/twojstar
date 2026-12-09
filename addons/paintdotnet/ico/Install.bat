@@ -47,19 +47,10 @@ if /I "%PDN_INSTALL_KIND%"=="classic-custom" if not defined PDN_CLASSIC_DIR (
 )
 
 echo.
-echo [1] Paint.NET 5.1.x
-echo [2] Paint.NET 5.2+
-choice /C 12 /N /M "Choose Paint.NET version [1/2]: "
-if errorlevel 2 goto modern
-set "PDN_ICO_SOURCE=%~dp0Paint.NET-5.1\IcoFileType.Modern.Compat.dll"
-set "PDN_ICO_OTHER=IcoFileType.Modern.dll"
-goto install
-
-:modern
+echo Requires Paint.NET 5.2 or newer.
 set "PDN_ICO_SOURCE=%~dp0Paint.NET-5.2+\IcoFileType.Modern.dll"
 set "PDN_ICO_OTHER=IcoFileType.Modern.Compat.dll"
 
-:install
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; if (Get-Process -Name paintdotnet -ErrorAction SilentlyContinue) { throw 'Close Paint.NET before installing.' }; $kind = $env:PDN_INSTALL_KIND; if ($kind -eq 'store') { $target = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paint.NET App Files\FileTypes' } else { if ($kind -eq 'classic-custom') { $classic = $env:PDN_CLASSIC_DIR } else { $roots = @([Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles), [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique; $classic = $roots | ForEach-Object { Join-Path $_ 'paint.net' } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'paintdotnet.exe') -PathType Leaf } | Select-Object -First 1; if (-not $classic) { throw 'Classic Paint.NET was not found in Program Files. Rerun and choose the custom-folder option.' } }; if ([string]::IsNullOrWhiteSpace($classic)) { throw 'Classic Paint.NET folder is required.' }; $classic = [IO.Path]::GetFullPath($classic.Trim()); if (-not (Test-Path -LiteralPath (Join-Path $classic 'paintdotnet.exe') -PathType Leaf)) { throw 'The selected folder does not contain paintdotnet.exe.' }; $target = Join-Path $classic 'FileTypes' }; New-Item -ItemType Directory -Force -Path $target | Out-Null; $installed = Join-Path $target ([IO.Path]::GetFileName($env:PDN_ICO_SOURCE)); Copy-Item -LiteralPath $env:PDN_ICO_SOURCE -Destination $installed -Force; if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw 'Installation verification failed.' }; $other = Join-Path $target $env:PDN_ICO_OTHER; if (Test-Path -LiteralPath $other) { Remove-Item -LiteralPath $other -Force }; foreach ($oldName in @('Travny.PaintDotNet.IcoFileType.dll','Travny.PaintDotNet.IcoFileType.Modern.dll')) { $oldDll = Join-Path $target $oldName; if (Test-Path -LiteralPath $oldDll -PathType Leaf) { Remove-Item -LiteralPath $oldDll -Force } }; Unblock-File -LiteralPath $installed -ErrorAction SilentlyContinue; Write-Host ('Installed to ' + $installed)"
 if errorlevel 1 (
   echo Installation failed.
@@ -68,6 +59,6 @@ if errorlevel 1 (
 )
 echo.
 echo Restart Paint.NET to load the plugin.
-echo Portable Paint.NET users should copy the matching DLL to the portable FileTypes folder instead.
+echo Portable Paint.NET users should copy IcoFileType.Modern.dll to the portable FileTypes folder instead.
 pause
 exit /b 0

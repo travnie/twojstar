@@ -12,7 +12,7 @@
     <Description>C:\Program Files\paint.net\FileTypes</Description>
     <Company>trvny</Company>
     <RootNamespace>Travny.PaintDotNetIco</RootNamespace>
-    <Version>0.2.3</Version>
+    <Version>0.3.0</Version>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <NoWarn>MSB3277</NoWarn>
     <PaintDotNetDir Condition="'$(PaintDotNetDir)' == ''">C:\Program Files\Paint.NET</PaintDotNetDir>
