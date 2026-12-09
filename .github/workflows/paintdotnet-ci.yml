@@ -120,44 +120,25 @@ jobs:
             throw 'Install.bat must be checked out with CRLF line endings.'
           }
 
-      - name: Set up .NET 9
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 9.0.x
-
       - name: Set up .NET 11 stable
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 11.0.x
 
-      - name: Verify adapter versions
-        shell: pwsh
-        run: |
-          $legacy = [xml](Get-Content "$env:PLUGIN_DIR/PaintDotNetAi.csproj")
-          $modern = [xml](Get-Content "$env:PLUGIN_DIR/PaintDotNetAi.Modern.csproj")
-          $legacyVersion = $legacy.Project.PropertyGroup.Version | Select-Object -First 1
-          $modernVersion = $modern.Project.PropertyGroup.Version | Select-Object -First 1
-          if (-not $legacyVersion -or $legacyVersion -ne $modernVersion) {
-            throw "Adapter versions differ: legacy=$legacyVersion modern=$modernVersion"
-          }
-
-      - name: Download and cache verified Paint.NET SDKs
+      - name: Download and cache verified Paint.NET SDK
         uses: ./.github/actions/paintdotnet-sdk
 
       - name: Locate Paint.NET reference assemblies
         shell: pwsh
         run: |
-          $legacyProbe = Get-ChildItem "$env:RUNNER_TEMP/pdn51" -Recurse -Filter PaintDotNet.Data.dll | Select-Object -First 1
           $modernProbe = Get-ChildItem "$env:RUNNER_TEMP/pdn52" -Recurse -Filter PaintDotNet.Effects.Core.dll | Select-Object -First 1
-          if (-not $legacyProbe -or -not $modernProbe) { throw 'Paint.NET reference assemblies not found.' }
-          "PDN_51_DIR=$($legacyProbe.Directory.FullName)" >> $env:GITHUB_ENV
+          if (-not $modernProbe) { throw 'Paint.NET reference assemblies not found.' }
           "PDN_52_DIR=$($modernProbe.Directory.FullName)" >> $env:GITHUB_ENV
 
-      - name: Build both adapters
+      - name: Build plugin
         working-directory: ${{ env.PLUGIN_DIR }}
         shell: pwsh
         run: |
-          dotnet build .\PaintDotNetAi.csproj -c Release -p:PaintDotNetDir="$env:PDN_51_DIR" --nologo
           dotnet build .\PaintDotNetAi.Modern.csproj -c Release -p:PaintDotNetDir="$env:PDN_52_DIR" --nologo
 
       - name: Verify Windows ML DirectML payload
@@ -166,7 +147,7 @@ jobs:
         run: |
           $smoke = Join-Path $env:RUNNER_TEMP 'windows-ml-smoke'
           dotnet publish .\tests\ExecutionProviderSmoke\ExecutionProviderSmoke.csproj `
-            -c Release -f net9.0-windows10.0.18362.0 -r win-x64 --self-contained false `
+            -c Release -f net11.0-windows10.0.18362.0 -r win-x64 --self-contained false `
             -o $smoke --nologo
           if ($LASTEXITCODE -ne 0) { throw "Windows ML smoke publish failed with exit code $LASTEXITCODE" }
           dotnet (Join-Path $smoke 'ExecutionProviderSmoke.dll')
@@ -186,17 +167,17 @@ jobs:
       - name: Run model smoke test
         working-directory: ${{ env.PLUGIN_DIR }}
         shell: pwsh
-        run: dotnet run --project .\tests\ModelSmoke\ModelSmoke.csproj -c Release -f net9.0-windows10.0.18362.0 -- .\model\realesr-general-x4v3.onnx
+        run: dotnet run --project .\tests\ModelSmoke\ModelSmoke.csproj -c Release -f net11.0-windows10.0.18362.0 -- .\model\realesr-general-x4v3.onnx
 
       - name: Build restoration model smoke harness
         working-directory: ${{ env.PLUGIN_DIR }}
         shell: pwsh
-        run: dotnet build .\tests\ImageModelSmoke\ImageModelSmoke.csproj -c Release -f net9.0-windows10.0.18362.0 --nologo
+        run: dotnet build .\tests\ImageModelSmoke\ImageModelSmoke.csproj -c Release -f net11.0-windows10.0.18362.0 --nologo
 
       - name: Run restoration math smoke test
         working-directory: ${{ env.PLUGIN_DIR }}
         shell: pwsh
-        run: dotnet run --project .\tests\RestorationMathSmoke\RestorationMathSmoke.csproj -c Release -f net9.0-windows10.0.18362.0 --nologo
+        run: dotnet run --project .\tests\RestorationMathSmoke\RestorationMathSmoke.csproj -c Release -f net11.0-windows10.0.18362.0 --nologo
 
       - name: Download and verify restoration models
         working-directory: ${{ env.PLUGIN_DIR }}
@@ -224,7 +205,7 @@ jobs:
           )
           foreach ($case in $cases) {
             Write-Host "::group::Image model smoke: $($case.Kind)"
-            dotnet run --project .\tests\ImageModelSmoke\ImageModelSmoke.csproj -c Release -f net9.0-windows10.0.18362.0 -- $case.Kind $case.Model
+            dotnet run --project .\tests\ImageModelSmoke\ImageModelSmoke.csproj -c Release -f net11.0-windows10.0.18362.0 -- $case.Kind $case.Model
             $code = $LASTEXITCODE
             Write-Host "$($case.Kind) exit code: $code"
             Write-Host "::endgroup::"
@@ -240,8 +221,6 @@ jobs:
           if ((Get-FileHash $model -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:U2NETP_SHA256) {
             throw 'U2Net-p model checksum mismatch.'
           }
-          dotnet run --project ./tests/TransparencyModelSmoke/TransparencyModelSmoke.csproj -c Release -f net9.0-windows10.0.18362.0 -- $model
-          if ($LASTEXITCODE -ne 0) { throw "Transparency model smoke failed with exit code $LASTEXITCODE" }
           dotnet run --project ./tests/TransparencyModelSmoke/TransparencyModelSmoke.csproj -c Release -f net11.0-windows10.0.18362.0 -- $model
           if ($LASTEXITCODE -ne 0) { throw "Transparency .NET 11 model smoke failed with exit code $LASTEXITCODE" }
 
@@ -249,24 +228,20 @@ jobs:
         working-directory: ${{ env.PLUGIN_DIR }}
         shell: pwsh
         run: |
-          $legacyBuild = Join-Path $PWD 'bin/Release/net9.0-windows10.0.18362.0'
           $modernBuild = Join-Path $PWD 'bin/Release/net11.0-windows10.0.18362.0'
           $dist = Join-Path $PWD 'dist'
           $package = Join-Path $dist 'package'
           $common = Join-Path $package 'Common/AIEffects'
-          $legacyPackage = Join-Path $package 'Paint.NET-5.1'
           $modernPackage = Join-Path $package 'Paint.NET-5.2+'
-          New-Item -ItemType Directory -Force -Path $common, $legacyPackage, $modernPackage | Out-Null
+          New-Item -ItemType Directory -Force -Path $common, $modernPackage | Out-Null
 
-          foreach ($dll in @("$legacyBuild/AIEffects.Compat.dll", "$modernBuild/AIEffects.dll")) {
-            $description = (Get-Item $dll).VersionInfo.FileDescription
-            if ($description -ne 'C:\Program Files\paint.net\Effects\AIEffects') { throw "Missing install description: $dll" }
-          }
-          Copy-Item "$legacyBuild/AIEffects.Compat.dll" $legacyPackage
+          $dll = "$modernBuild/AIEffects.dll"
+          $description = (Get-Item $dll).VersionInfo.FileDescription
+          if ($description -ne 'C:\Program Files\paint.net\Effects\AIEffects') { throw "Missing install description: $dll" }
           Copy-Item "$modernBuild/AIEffects.dll" $modernPackage
-          Get-ChildItem $legacyBuild -Filter 'Microsoft.ML.OnnxRuntime*.dll' | Copy-Item -Destination $common
+          Get-ChildItem $modernBuild -Filter 'Microsoft.ML.OnnxRuntime*.dll' | Copy-Item -Destination $common
 
-          $native = Get-ChildItem $legacyBuild -Recurse -Filter onnxruntime.dll |
+          $native = Get-ChildItem $modernBuild -Recurse -Filter onnxruntime.dll |
             Where-Object { $_.FullName -match 'win-x64' } |
             Select-Object -First 1
           if (-not $native) { throw 'Windows x64 ONNX Runtime native library not found.' }
@@ -291,7 +266,7 @@ jobs:
 
           # Bundled companion CLI; same ONNX model, no second inference stack.
           $upscaleBuild = Join-Path $dist 'upscale-build'
-          dotnet publish ./tools/Upscale/Upscale.csproj -c Release -f net9.0-windows10.0.18362.0 -r win-x64 --self-contained false -o $upscaleBuild --nologo
+          dotnet publish ./tools/Upscale/Upscale.csproj -c Release -f net11.0-windows10.0.18362.0 -r win-x64 --self-contained false -o $upscaleBuild --nologo
           if ($LASTEXITCODE -ne 0) { throw "AI Upscale publish failed with exit code $LASTEXITCODE" }
           foreach ($item in @('TravnyAIUpscale.exe', 'TravnyAIUpscale.dll', 'TravnyAIUpscale.deps.json', 'TravnyAIUpscale.runtimeconfig.json')) {
             Copy-Item (Join-Path $upscaleBuild $item) $common
@@ -305,7 +280,6 @@ jobs:
           Copy-Item .\Install.bat "$package/Install.bat"
 
           foreach ($required in @(
-            "$legacyPackage/AIEffects.Compat.dll",
             "$modernPackage/AIEffects.dll",
             "$common/Microsoft.ML.OnnxRuntime.dll",
             "$common/Microsoft.Windows.AI.MachineLearning.dll",
@@ -323,37 +297,36 @@ jobs:
             if (-not (Test-Path $required -PathType Leaf)) { throw "Package file missing: $required" }
           }
 
-          foreach ($tfm in @('net9.0-windows10.0.18362.0', 'net11.0-windows10.0.18362.0')) {
-            $smoke = Join-Path $dist "runtime-smoke-$tfm"
-            dotnet publish .\tests\ModelSmoke\ModelSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
-            if ($LASTEXITCODE -ne 0) { throw "ModelSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
-            dotnet publish .\tests\ExecutionProviderSmoke\ExecutionProviderSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
-            if ($LASTEXITCODE -ne 0) { throw "ExecutionProviderSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
-            dotnet publish ./tests/TransparencyModelSmoke/TransparencyModelSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
-            if ($LASTEXITCODE -ne 0) { throw "TransparencyModelSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
+          $tfm = 'net11.0-windows10.0.18362.0'
+          $smoke = Join-Path $dist "runtime-smoke-$tfm"
+          dotnet publish .\tests\ModelSmoke\ModelSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
+          if ($LASTEXITCODE -ne 0) { throw "ModelSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
+          dotnet publish .\tests\ExecutionProviderSmoke\ExecutionProviderSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
+          if ($LASTEXITCODE -ne 0) { throw "ExecutionProviderSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
+          dotnet publish ./tests/TransparencyModelSmoke/TransparencyModelSmoke.csproj -c Release -f $tfm --no-self-contained -o $smoke --nologo
+          if ($LASTEXITCODE -ne 0) { throw "TransparencyModelSmoke publish failed for $tfm with exit code $LASTEXITCODE" }
 
-            Get-ChildItem $smoke -Recurse -File |
-              Where-Object {
-                $_.Name -like 'Microsoft.ML.OnnxRuntime*.dll' -or
-                $_.Name -like 'Microsoft.Windows.AI.MachineLearning*.dll' -or
-                $_.Name -like 'onnxruntime*.dll' -or
-                $_.Name -eq 'DirectML.dll'
-              } |
-              Remove-Item -Force
-            Remove-Item (Join-Path $smoke 'runtimes') -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $smoke -Recurse -File |
+            Where-Object {
+              $_.Name -like 'Microsoft.ML.OnnxRuntime*.dll' -or
+              $_.Name -like 'Microsoft.Windows.AI.MachineLearning*.dll' -or
+              $_.Name -like 'onnxruntime*.dll' -or
+              $_.Name -eq 'DirectML.dll'
+            } |
+            Remove-Item -Force
+          Remove-Item (Join-Path $smoke 'runtimes') -Recurse -Force -ErrorAction SilentlyContinue
 
-            Get-ChildItem $common -File -Filter '*.dll' | Copy-Item -Destination $smoke
-            New-Item -ItemType Directory -Force -Path (Join-Path $smoke 'model') | Out-Null
-            Copy-Item "$common/model/realesr-general-x4v3.onnx" (Join-Path $smoke 'model/realesr-general-x4v3.onnx')
-            Copy-Item "$common/model/u2netp.onnx" (Join-Path $smoke 'model/u2netp.onnx')
+          Get-ChildItem $common -File -Filter '*.dll' | Copy-Item -Destination $smoke
+          New-Item -ItemType Directory -Force -Path (Join-Path $smoke 'model') | Out-Null
+          Copy-Item "$common/model/realesr-general-x4v3.onnx" (Join-Path $smoke 'model/realesr-general-x4v3.onnx')
+          Copy-Item "$common/model/u2netp.onnx" (Join-Path $smoke 'model/u2netp.onnx')
 
-            dotnet (Join-Path $smoke 'ExecutionProviderSmoke.dll')
-            if ($LASTEXITCODE -ne 0) { throw "Packaged EP smoke failed for $tfm with exit code $LASTEXITCODE" }
-            dotnet (Join-Path $smoke 'ModelSmoke.dll') (Join-Path $smoke 'model/realesr-general-x4v3.onnx')
-            if ($LASTEXITCODE -ne 0) { throw "Packaged model smoke failed for $tfm with exit code $LASTEXITCODE" }
-            dotnet (Join-Path $smoke 'TransparencyModelSmoke.dll') (Join-Path $smoke 'model/u2netp.onnx')
-            if ($LASTEXITCODE -ne 0) { throw "Packaged transparency smoke failed for $tfm with exit code $LASTEXITCODE" }
-          }
+          dotnet (Join-Path $smoke 'ExecutionProviderSmoke.dll')
+          if ($LASTEXITCODE -ne 0) { throw "Packaged EP smoke failed for $tfm with exit code $LASTEXITCODE" }
+          dotnet (Join-Path $smoke 'ModelSmoke.dll') (Join-Path $smoke 'model/realesr-general-x4v3.onnx')
+          if ($LASTEXITCODE -ne 0) { throw "Packaged model smoke failed for $tfm with exit code $LASTEXITCODE" }
+          dotnet (Join-Path $smoke 'TransparencyModelSmoke.dll') (Join-Path $smoke 'model/u2netp.onnx')
+          if ($LASTEXITCODE -ne 0) { throw "Packaged transparency smoke failed for $tfm with exit code $LASTEXITCODE" }
 
           # End-to-end exported PNG dimensions and alpha from the bundled CLI.
           Add-Type -AssemblyName System.Drawing
@@ -426,14 +399,14 @@ jobs:
           @'
           Paint.NET AI Restore / DeJPEG / Denoise / Smart Transparency / Upscale 2x/4x
 
-          Run Install.bat and select the installation type and Paint.NET version. It combines the matching
+          Run Install.bat and select the installation type. Requires Paint.NET 5.2+. It combines the
           adapter with the shared ONNX Runtime, models and license files. Classic builds install
           to C:\Program Files\paint.net\Effects\AIEffects (admin required).
           Microsoft Store builds fall back to Documents\Paint.NET App Files\Effects.
 
           Portable users: create Effects\AIEffects, copy everything from
           Common\AIEffects into it, then add the matching adapter DLL from
-          Paint.NET-5.1 or Paint.NET-5.2+. Remove old Travny-prefixed adapter DLLs before manual installation. Restart Paint.NET.
+          Paint.NET-5.2+. Remove AIEffects.Compat.dll and old Travny-prefixed adapter DLLs before manual installation. Restart Paint.NET.
           '@ | Set-Content "$package/INSTALL.txt"
 
           Compress-Archive -Path "$package/*" -DestinationPath "$dist/paintdotnet-ai.zip" -CompressionLevel Optimal
@@ -477,44 +450,25 @@ jobs:
             throw 'Install.bat must be checked out with CRLF line endings.'
           }
 
-      - name: Set up .NET 9
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 9.0.x
-
       - name: Set up .NET 11 stable
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 11.0.x
 
-      - name: Verify adapter versions
-        shell: pwsh
-        run: |
-          $legacy = [xml](Get-Content "$env:PLUGIN_DIR/PaintDotNetIco.csproj")
-          $modern = [xml](Get-Content "$env:PLUGIN_DIR/PaintDotNetIco.Modern.csproj")
-          $legacyVersion = $legacy.Project.PropertyGroup.Version | Select-Object -First 1
-          $modernVersion = $modern.Project.PropertyGroup.Version | Select-Object -First 1
-          if (-not $legacyVersion -or $legacyVersion -ne $modernVersion) {
-            throw "Adapter versions differ: legacy=$legacyVersion modern=$modernVersion"
-          }
-
-      - name: Download and cache verified Paint.NET SDKs
+      - name: Download and cache verified Paint.NET SDK
         uses: ./.github/actions/paintdotnet-sdk
 
       - name: Locate Paint.NET reference assemblies
         shell: pwsh
         run: |
-          $legacyProbe = Get-ChildItem "$env:RUNNER_TEMP/pdn51" -Recurse -Filter PaintDotNet.Data.dll | Select-Object -First 1
           $modernProbe = Get-ChildItem "$env:RUNNER_TEMP/pdn52" -Recurse -Filter PaintDotNet.FileTypes.dll | Select-Object -First 1
-          if (-not $legacyProbe -or -not $modernProbe) { throw 'Paint.NET reference assemblies not found.' }
-          "PDN_51_DIR=$($legacyProbe.Directory.FullName)" >> $env:GITHUB_ENV
+          if (-not $modernProbe) { throw 'Paint.NET reference assemblies not found.' }
           "PDN_52_DIR=$($modernProbe.Directory.FullName)" >> $env:GITHUB_ENV
 
-      - name: Build both adapters
+      - name: Build plugin
         working-directory: ${{ env.PLUGIN_DIR }}
         shell: pwsh
         run: |
-          dotnet build .\PaintDotNetIco.csproj -c Release -p:PaintDotNetDir="$env:PDN_51_DIR" --nologo
           dotnet build .\PaintDotNetIco.Modern.csproj -c Release -p:PaintDotNetDir="$env:PDN_52_DIR" --nologo
 
       - name: Smoke test ICO codec
@@ -528,32 +482,25 @@ jobs:
         run: |
           $dist = Join-Path $PWD 'dist'
           $package = Join-Path $dist 'package'
-          New-Item "$package/Paint.NET-5.1" -ItemType Directory -Force | Out-Null
           New-Item "$package/Paint.NET-5.2+" -ItemType Directory -Force | Out-Null
-          $legacyDll = 'bin/Release/net9.0-windows/IcoFileType.Modern.Compat.dll'
           $modernDll = 'bin/Release/net11.0-windows/IcoFileType.Modern.dll'
-          foreach ($dll in @($legacyDll, $modernDll)) {
-            $description = (Get-Item $dll).VersionInfo.FileDescription
-            if ($description -ne 'C:\Program Files\paint.net\FileTypes') { throw "Missing install description: $dll" }
-          }
-          Copy-Item $legacyDll "$package/Paint.NET-5.1/"
+          $description = (Get-Item $modernDll).VersionInfo.FileDescription
+          if ($description -ne 'C:\Program Files\paint.net\FileTypes') { throw "Missing install description: $modernDll" }
           Copy-Item $modernDll "$package/Paint.NET-5.2+/"
           Copy-Item Install.bat "$package/Install.bat"
-          Copy-Item $legacyDll "$dist/IcoFileType.Modern.Compat.dll"
           Copy-Item $modernDll "$dist/IcoFileType.Modern.dll"
           @'
           Paint.NET ICO FileType
 
-          Run Install.bat and select the installation type and Paint.NET version. Classic builds install to
+          Run Install.bat and select the installation type. Requires Paint.NET 5.2+. Classic builds install to
           C:\Program Files\paint.net\FileTypes (admin required). Microsoft Store builds
           fall back to Documents\Paint.NET App Files\FileTypes.
 
-          Portable users: copy the matching DLL from Paint.NET-5.1 or Paint.NET-5.2+
-          to the portable Paint.NET\FileTypes folder. Remove old Travny-prefixed adapter DLLs first. Restart Paint.NET.
+          Portable users: copy the DLL from Paint.NET-5.2+
+          to the portable Paint.NET\FileTypes folder. Remove IcoFileType.Modern.Compat.dll and old Travny-prefixed adapter DLLs first. Restart Paint.NET.
           '@ | Set-Content "$package/INSTALL.txt"
           Compress-Archive -Path "$package/*" -DestinationPath "$dist/paintdotnet-ico.zip" -CompressionLevel Optimal
           $assets = @(
-            "$dist/IcoFileType.Modern.Compat.dll",
             "$dist/IcoFileType.Modern.dll",
             "$dist/paintdotnet-ico.zip"
           )
@@ -569,7 +516,6 @@ jobs:
         with:
           name: paintdotnet-ico-release
           path: |
-            addons/paintdotnet/ico/dist/IcoFileType.Modern.Compat.dll
             addons/paintdotnet/ico/dist/IcoFileType.Modern.dll
             addons/paintdotnet/ico/dist/paintdotnet-ico.zip
             addons/paintdotnet/ico/dist/SHA256SUMS

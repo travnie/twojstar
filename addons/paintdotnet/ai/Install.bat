@@ -47,19 +47,10 @@ if /I "%PDN_INSTALL_KIND%"=="classic-custom" if not defined PDN_CLASSIC_DIR (
 )
 
 echo.
-echo [1] Paint.NET 5.1.x
-echo [2] Paint.NET 5.2+
-choice /C 12 /N /M "Choose Paint.NET version [1/2]: "
-if errorlevel 2 goto modern
-set "AI_ADAPTER=%~dp0Paint.NET-5.1\AIEffects.Compat.dll"
-set "AI_OTHER=AIEffects.dll"
-goto install
-
-:modern
+echo Requires Paint.NET 5.2 or newer.
 set "AI_ADAPTER=%~dp0Paint.NET-5.2+\AIEffects.dll"
 set "AI_OTHER=AIEffects.Compat.dll"
 
-:install
 set "AI_COMMON=%~dp0Common\AIEffects"
 if not exist "%AI_ADAPTER%" goto :incomplete
 if not exist "%AI_COMMON%\Microsoft.ML.OnnxRuntime.dll" goto :incomplete
@@ -79,7 +70,7 @@ if errorlevel 1 (
 
 echo.
 echo Restart Paint.NET to load AI Restore, AI DeJPEG, and AI Denoise.
-echo Portable users: combine Common\AIEffects with the matching adapter DLL in Effects\AIEffects.
+echo Portable users: combine Common\AIEffects with AIEffects.dll in Effects\AIEffects.
 pause
 exit /b 0
 

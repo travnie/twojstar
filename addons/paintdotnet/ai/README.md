@@ -2,8 +2,8 @@
 
 [![paintdotnet-ci CI](https://github.com/travnie/twojstar/actions/workflows/paintdotnet-ci.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/paintdotnet-ci.yml) [![ONNX](https://img.shields.io/badge/ONNX-005CED?logo=onnx&logoColor=white&style=flat-square)](https://onnx.ai/) [![C Sharp](https://img.shields.io/badge/C_Sharp-512BD4?logo=dotnet&logoColor=white&style=flat-square)](https://dotnet.microsoft.com/)
 
-> **Agent entry:** Paint.NET effect adapters for 5.1 and 5.2+ plus one shared local ONNX Runtime/model payload.
-> **Validate / distribution:** [Paint.NET CI](../../../.github/workflows/paintdotnet-ci.yml) builds both adapters and model smoke tests; [release](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip).
+> **Agent entry:** Paint.NET effect plugin for 5.2+ plus one shared local ONNX Runtime/model payload.
+> **Validate / distribution:** [Paint.NET CI](../../../.github/workflows/paintdotnet-ci.yml) builds the plugin and model smoke tests; [release](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip).
 > **Boundary:** local inference only, no runtime model downloads/uploads; 1x restoration is shipped, document-resizing upscale remains a proposal.
 
 Local AI/restoration pack for Paint.NET. **AI Restore** stays the fast, small general default; **AI DeJPEG** and **AI Denoise** add stronger 1x restoration for compression artifacts and real-world noise without changing the canvas size.
@@ -49,7 +49,7 @@ True new-resolution PNG export, without pretending a Paint.NET effect can resize
 - Reuses the bundled Real-ESRGAN x4 model with 34 px receptive-field overlap and 128 px tiles. x2 is an area reduction of the native x4 result.
 - Alpha resampled separately. RGB computed from alpha-weighted source, then unpremultiplied before PNG export.
 - Output saved beside source by default; no overwrites. Cap 64 MP. Ctrl+C cancels; incomplete output never published.
-- Requires .NET 9 Desktop Runtime on Windows; processing stays local.
+- Requires .NET 11 Desktop Runtime on Windows; processing stays local.
 - Does not resize the active Paint.NET document. Direct one-click document enlargement awaits supported host API.
 
 ## Smart Transparency
@@ -87,31 +87,30 @@ Common/
     ├── TravnyAIUpscale.exe
     ├── Upscale-2x.cmd
     └── Upscale-4x.cmd
-Paint.NET-5.1/
 Paint.NET-5.2+/
 licenses/
 Install.bat
 ```
 
-The release stays one downloadable `paintdotnet-ai.zip`. The installer chooses the Paint.NET adapter and copies the complete shared runtime/model payload; there is no runtime model downloader.
+The release stays one downloadable `paintdotnet-ai.zip`. The installer installs the Paint.NET 5.2+ adapter and copies the complete shared runtime/model payload; there is no runtime model downloader.
 
-The package ships separate adapters for **Paint.NET 5.1.x** and **Paint.NET 5.2+**, while sharing one ONNX Runtime/model payload.
+Requires **Paint.NET 5.2+**. The 5.1 compatibility adapter is no longer maintained.
 
 ## Install
 
 [![Download AI ZIP](https://img.shields.io/badge/Download%20AI%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip)
 
-Use the release ZIP and run `Install.bat`, then choose the installation type and Paint.NET version. The installer distinguishes a standard Classic install, Microsoft Store, and a custom Classic folder. Classic targets request administrator permission and install the complete plugin folder to:
+Use the release ZIP and run `Install.bat`, then choose the installation type. The installer distinguishes a standard Classic install, Microsoft Store, and a custom Classic folder. Classic targets request administrator permission and install the complete plugin folder to:
 
 `C:\Program Files\paint.net\Effects\AIEffects`
 
 Microsoft Store builds fall back to `Documents\Paint.NET App Files\Effects\AIEffects`.
 
-Adapter: `AIEffects.dll` (5.2+) or `AIEffects.Compat.dll` (5.1).
+Adapter: `AIEffects.dll` (5.2+).
 
-Remove the old Travny.PaintDotNet.AI adapter DLLs before manual installation. Use Install.bat for automatic migration. Keep the full shared runtime and model directory.
+Remove `AIEffects.Compat.dll` and the old Travny.PaintDotNet.AI adapter DLLs before manual installation. Use Install.bat for automatic migration. Keep the full shared runtime and model directory.
 
-Portable Paint.NET users can create `Effects\AIEffects`, copy everything from `Common\AIEffects` into it, then add the matching adapter DLL from `Paint.NET-5.1` or `Paint.NET-5.2+`.
+Portable Paint.NET users can create `Effects\AIEffects`, copy everything from `Common\AIEffects` into it, then add `AIEffects.dll` from `Paint.NET-5.2+`.
 
 ## Model provenance
 
