@@ -494,11 +494,13 @@ public sealed partial class FeedClient
         {
             // Bound queueing and HTTP work with one deadline, independent of individual waiters.
             using var timeoutCts = new CancellationTokenSource(BodyTimeout);
-            // Optional discovery must leave capacity for primary feed downloads.
-            await IconSlots.WaitAsync(timeoutCts.Token);
+            // Optional discovery never queues ahead of headlines.
+            if (!await IconSlots.WaitAsync(0, timeoutCts.Token)) return null;
             try
             {
-                return await RunWithRefreshSlotAsync(token => DiscoverSiteIconCoreAsync(origin, token), timeoutCts.Token);
+                if (!await RefreshSlots.WaitAsync(0, timeoutCts.Token)) return null;
+                try { return await DiscoverSiteIconCoreAsync(origin, timeoutCts.Token); }
+                finally { RefreshSlots.Release(); }
             }
             finally { IconSlots.Release(); }
         }
