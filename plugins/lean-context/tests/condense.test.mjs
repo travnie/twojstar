@@ -214,3 +214,9 @@ test('a cut quoted block keeps its quote prefix', () => {
   const { output } = transform({ tool_name: 'mcp__a__search_openai_docs', tool_response: [{ type: 'text', text }] })
   assert.match(output[0].text, /\n> … \[code cut\]\n> ```\n/)
 })
+
+test('no cut leaves half a character', () => {
+  const emoji = 'a' + '😀'.repeat(1000)
+  assert.ok(condense(emoji, 200).isWellFormed())
+  assert.ok(condense(`<details><summary>S</summary>\n${emoji}\n</details>`, 5000).isWellFormed())
+})

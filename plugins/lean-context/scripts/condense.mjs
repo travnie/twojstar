@@ -38,6 +38,9 @@ function drop(s, re, to = '') {
   return s
 }
 
+/** `at`, moved back if it would cut one character in half. */
+const whole = (s, at) => (/[\ud800-\udbff]/.test(s[at - 1] ?? '') ? at - 1 : at)
+
 // ---- code protection ----
 
 /** Blockquote depth and the text after the last quote marker. */
@@ -124,7 +127,7 @@ function preview(line, blocks) {
   let length = 0
   for (const [i, part] of line.split(SLOT).entries()) {
     const size = i % 2 ? blocks[Number(part)].code.length : part.length
-    if (length + size > 160) return `${out}${i % 2 ? '' : part.slice(0, 160 - length)}…`
+    if (length + size > 160) return `${out}${i % 2 ? '' : part.slice(0, whole(part, 160 - length))}…`
     out += i % 2 ? `\u0000${part}\u0000` : part
     length += size
   }
@@ -162,7 +165,7 @@ function foldDetails(s, blocks) {
 function cap(text, max) {
   if (text.length <= max) return text
   let at = text.lastIndexOf('\n', max)
-  if (at < max / 2) at = max
+  if (at < max / 2) at = whole(text, max)
   const inside = blockAt(text, at)
   // Stopping before an early block would leave next to nothing, so keep it.
   if (inside) at = inside.end <= max * 2 || inside.start < max / 4 ? inside.end : inside.start
@@ -251,8 +254,7 @@ export function trimReviewJson(text) {
 function head(text, max) {
   if (text.length <= max) return text
   let at = text.lastIndexOf('\n', max)
-  if (at < max / 2) at = max
-  if (/[\ud800-\udbff]/.test(text[at - 1] ?? '')) at-- // not between the halves of one character
+  if (at < max / 2) at = whole(text, max)
   const inside = blockAt(text, at)
   const mark = inside && inside.block.lang !== 'inline' ? inside.block.mark : undefined
   if (inside && (!mark || inside.start >= max / 4)) at = inside.start
