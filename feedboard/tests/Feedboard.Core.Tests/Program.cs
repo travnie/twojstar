@@ -7,6 +7,8 @@ FeedDateTests.Run();
 FeedXmlTests.Run();
 ClassicCardTests.Run();
 await VerifyFirstHeadlinesAsync();
+VerifyHeadlineSelectionEquivalence();
+await VerifyTitleReuseAsync();
 
 static async Task VerifyFirstHeadlinesAsync()
 {
@@ -62,6 +64,43 @@ static async Task VerifyFirstHeadlinesAsync()
         _ => throw new InvalidOperationException("Rejected preview"), CancellationToken.None);
     if (afterRejection.Count != 1 || afterRejection[0].Id != first.Id)
         throw new InvalidOperationException("A rejected preview must not abort the final refresh.");
+}
+
+static void VerifyHeadlineSelectionEquivalence()
+{
+    var now = DateTimeOffset.UtcNow;
+    var random = new Random(42);
+    // Duplicate IDs, exact date/title ties, undated and scheduled items.
+    var input = Enumerable.Range(0, 15000).Select(index => new FeedArticle(
+        $"id-{random.Next(8000)}", random.Next(3) == 0 ? "feed" : "Feed",
+        $"Article {index}", $"https://example.test/{index}", null,
+        random.Next(4) == 0 ? null : now.AddMinutes(random.Next(-20, 10)), null, null)).ToArray();
+    var expected = input
+        .Where(article => article.Published is not { } date || date <= now.AddMinutes(5))
+        .GroupBy(article => article.Id, StringComparer.Ordinal)
+        .Select(group => group.OrderByDescending(article => article.Published ?? DateTimeOffset.MinValue).First())
+        .OrderByDescending(article => article.Published ?? DateTimeOffset.MinValue)
+        .ThenBy(article => article.FeedTitle, StringComparer.CurrentCultureIgnoreCase)
+        .Take(50).ToArray();
+    var actual = FeedClient.SelectHeadlines(input, now);
+    if (!actual.SequenceEqual(expected))
+        throw new InvalidOperationException("Allocation-light selection changed headline order or deduplication.");
+}
+
+static async Task VerifyTitleReuseAsync()
+{
+    var source = new FeedSource("https://example.test/feed", "Feed");
+    IReadOnlyList<FeedArticle> articles = new[] {
+        new FeedArticle("id", "Feed", "Title", source.Url, null, null, null, null)
+    };
+    IReadOnlyList<FeedArticle>? preview = null;
+    await FeedClient.PublishAndEnrichAsync(source, articles, items => preview = items, null, CancellationToken.None);
+    if (!ReferenceEquals(preview, articles))
+        throw new InvalidOperationException("Identical feed title should reuse the cached article list.");
+    await FeedClient.PublishAndEnrichAsync(source with { Title = "Custom" }, articles,
+        items => preview = items, null, CancellationToken.None);
+    if (preview is null || preview[0].FeedTitle != "Custom" || articles[0].FeedTitle != "Feed")
+        throw new InvalidOperationException("Custom feed title must not mutate cached articles.");
 }
 
 var directory = Directory.CreateTempSubdirectory("feedboard-test-");

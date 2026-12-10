@@ -71,7 +71,8 @@ public sealed partial class FeedClient
                 new ParallelOptions { MaxDegreeOfParallelism = MaxFeedConcurrency, CancellationToken = cancellationToken },
                 async (index, token) =>
                 {
-                    var articles = await load(enabled[index], publishPreview, token);
+                    var articles = await load(enabled[index],
+                        Volatile.Read(ref previewPublished) == 0 ? publishPreview : null, token);
                     results[index] = articles;
                     // Fallback when a failed feed returns cached headlines.
                     publishPreview?.Invoke(articles);
@@ -85,14 +86,28 @@ public sealed partial class FeedClient
         return SelectHeadlines(results.SelectMany(x => x), DateTimeOffset.UtcNow);
     }
 
-    internal static IReadOnlyList<FeedArticle> SelectHeadlines(IEnumerable<FeedArticle> articles, DateTimeOffset now) =>
-        articles.Where(article => IsPublished(article, now))
-            .GroupBy(x => x.Id, StringComparer.Ordinal)
-            .Select(group => group.OrderByDescending(x => x.Published ?? DateTimeOffset.MinValue).First())
-            .OrderByDescending(x => x.Published ?? DateTimeOffset.MinValue)
-            .ThenBy(x => x.FeedTitle, StringComparer.CurrentCultureIgnoreCase)
+    internal static IReadOnlyList<FeedArticle> SelectHeadlines(IEnumerable<FeedArticle> articles, DateTimeOffset now)
+    {
+        // One entry per ID instead of a grouping and backing array for every headline.
+        var newest = new Dictionary<string, (FeedArticle Article, int Order)>(StringComparer.Ordinal);
+        foreach (var article in articles)
+        {
+            if (!IsPublished(article, now)) continue;
+            if (!newest.TryGetValue(article.Id, out var previous))
+                newest.Add(article.Id, (article, newest.Count));
+            else if ((article.Published ?? DateTimeOffset.MinValue) >
+                     (previous.Article.Published ?? DateTimeOffset.MinValue))
+                newest[article.Id] = (article, previous.Order);
+        }
+
+        return newest.Values
+            .OrderByDescending(entry => entry.Article.Published ?? DateTimeOffset.MinValue)
+            .ThenBy(entry => entry.Article.FeedTitle, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(entry => entry.Order)
             .Take(50)
+            .Select(entry => entry.Article)
             .ToList();
+    }
 
     private static bool IsPublished(FeedArticle article, DateTimeOffset now) =>
         article.Published is not { } published || published <= now + PublicationClockSkew;
@@ -591,7 +606,11 @@ public sealed partial class FeedClient
     {
         if (string.IsNullOrWhiteSpace(source.Title)) return articles;
         var title = CleanText(source.Title, 120);
-        return articles.Select(article => article with { FeedTitle = title }).ToList();
+        if (articles.All(article => string.Equals(article.FeedTitle, title, StringComparison.Ordinal)))
+            return articles;
+        return articles.Select(article => string.Equals(article.FeedTitle, title, StringComparison.Ordinal)
+            ? article
+            : article with { FeedTitle = title }).ToList();
     }
 
     private static bool IsHttpUrl(string? value) =>
