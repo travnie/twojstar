@@ -37,14 +37,20 @@ User-agent: YandexFavicons
 User-agent: CCBot
 User-agent: SemanticScholarBot
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Disallow: /api/providers/
+Disallow: /api/catalog
+Disallow: /api/playlist
+Disallow: /api/relay
+Disallow: /api/radio-metadata
 Allow: /
-Disallow: /api/
-Disallow: /health
 
 User-agent: *
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Disallow: /api/providers/
+Disallow: /api/catalog
+Disallow: /api/playlist
+Disallow: /api/relay
+Disallow: /api/radio-metadata
 Allow: /
-Disallow: /api/
-Disallow: /health
 
 Sitemap: https://streambench.bartek.lol/sitemap.xml

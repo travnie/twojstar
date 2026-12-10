@@ -28,12 +28,16 @@ function portableApiRequest(request: Request, url: URL): Request {
 
 function portableApiResponse(request: Request, url: URL, response: Response): Response {
   const origin = portableOrigin(request, url);
-  if (!origin) return response;
+  const isApi = url.pathname.startsWith("/api/") || url.pathname === "/health";
+  if (!origin && !isApi) return response;
   const headers = new Headers(response.headers);
-  headers.set("access-control-allow-origin", origin);
-  // The one custom header the client reads; cross-origin scripts cannot see it otherwise.
-  headers.set("access-control-expose-headers", "x-streambench-source-count");
-  headers.set("vary", [headers.get("vary"), "Origin"].filter(Boolean).join(", "));
+  if (isApi) headers.set("x-robots-tag", "noindex");
+  if (origin) {
+    headers.set("access-control-allow-origin", origin);
+    // The one custom header the client reads; cross-origin scripts cannot see it otherwise.
+    headers.set("access-control-expose-headers", "x-streambench-source-count");
+    headers.set("vary", [headers.get("vary"), "Origin"].filter(Boolean).join(", "));
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

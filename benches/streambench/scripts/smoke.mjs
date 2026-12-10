@@ -35,6 +35,7 @@ function assert(condition, message) {
 
 async function checkJson(path, validate) {
   const response = await request(path, "application/json");
+  assert(response.headers.get("x-robots-tag")?.split(",").some(value => value.trim().toLowerCase() === "noindex"), `${path} must have x-robots-tag: noindex`);
   const body = await response.json();
   validate(body);
   console.log(`ok ${path}`);
