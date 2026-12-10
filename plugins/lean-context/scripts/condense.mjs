@@ -49,13 +49,14 @@ function container(line) {
   return { depth: quote.split('>').length - 1, rest: line.slice(quote.length) }
 }
 
-/** A line's quote depth and its text inside the quote. */
+/** A line's quote depth and its text inside the quote. A `>` four spaces in is code, not a quote. */
 function unquote(line) {
-  const { depth, rest } = container(line)
-  return { depth, rest: depth ? rest.replace(/^ /, '') : rest }
+  const quote = /^(?: {0,3}> ?)*/.exec(line)[0]
+  return { depth: quote.split('>').length - 1, rest: line.slice(quote.length) }
 }
 
-/** Indented code. Inside an open section an indented <details> tag is still markup, so sections pair up. */
+// Any line four spaces in is left alone, code block or not: telling them apart takes a Markdown parser.
+// Inside an open section an indented <details> tag is still markup, so sections pair up.
 function indented(line, open) {
   const { rest } = unquote(line)
   return /^(?: {4}|\t)\s*\S/.test(rest) && !(open > 0 && /^\s*<\/?(?:details|summary)\b/i.test(rest))
@@ -72,13 +73,6 @@ function indentEnd(lines, from, open) {
     else if (line.rest.trim()) break
   }
   return end
-}
-
-/** Four spaces count as code only at the start, after a blank line or on entering a quote. */
-function startsBlock(lines, i) {
-  if (i === 0) return true
-  const before = unquote(lines[i - 1])
-  return !before.rest.trim() || before.depth < unquote(lines[i]).depth
 }
 
 /** Index of the line closing the fence at `from`, or of the last line that belongs to it. */
@@ -111,7 +105,7 @@ function protect(text) {
     const open = FENCE.exec(lines[i])
     // ```x``` on one line is a code span, not a fence
     if (!open || (open[2][0] === '`' && open[4].includes('`'))) {
-      if (indented(lines[i], sections) && startsBlock(lines, i)) {
+      if (indented(lines[i], sections)) {
         const end = indentEnd(lines, i, sections)
         out.push(keep(lines.slice(i, end + 1).join('\n'), 'indented'))
         i = end
@@ -405,9 +399,11 @@ export function run(raw, dir = join(tmpdir(), `lean-context-${process.getuid?.()
   const path = save(dir, id, result.originals.join('\n\n----- next block -----\n\n')) // throws -> no trimming
   const note = `[lean-context: condensed; untouched original: ${path} — Read it when the full text matters]`
   let output = result.output
-  if (Array.isArray(output) && output.every(b => b?.type === 'text')) {
-    output = [{ type: 'text', text: note }, ...output] // its own block, so JSON blocks stay parseable
-  } else {
+  const blocks = v => Array.isArray(v) && v.some(b => b?.type === 'text')
+  const block = { type: 'text', text: note } // its own block, so JSON blocks stay parseable
+  if (blocks(output)) output = [block, ...output]
+  else if (blocks(output?.content)) output = { ...output, content: [block, ...output.content] }
+  else {
     let noted = false
     output = mapTexts(output, t => (noted ? t : ((noted = true), `${note}\n${t}`)))
   }

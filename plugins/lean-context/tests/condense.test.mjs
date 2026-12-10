@@ -234,3 +234,26 @@ test('quoted and literal-tag indented code stays untouched', () => {
   const sample = '    <details><summary>a</summary>b</details>'
   assert.ok(condense(`Markup:\n\n${sample}`, 5000).includes(sample))
 })
+
+test('any deeply indented line is left alone, wherever it sits', () => {
+  for (const body of [
+    `${fence}\nx\n${fence}\n    <b>after a fence</b>`,
+    '- item\n\n      <b>in a list</b>',
+    'Source:\n\n    > <b>quote-like</b>',
+  ]) {
+    assert.ok(condense(body, 5000).includes(body.split('\n').at(-1)), body)
+  }
+})
+
+test('the note is its own block in an envelope too', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lc-'))
+  try {
+    const event = docs(10, 3000)
+    event.tool_response = { content: event.tool_response }
+    const { updatedToolOutput } = JSON.parse(run(JSON.stringify(event), dir)).hookSpecificOutput
+    assert.equal(updatedToolOutput.content.length, 11)
+    assert.match(updatedToolOutput.content[0].text, /^\[lean-context:/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
