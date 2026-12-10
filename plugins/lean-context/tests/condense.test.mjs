@@ -220,3 +220,9 @@ test('no cut leaves half a character', () => {
   assert.ok(condense(emoji, 200).isWellFormed())
   assert.ok(condense(`<details><summary>S</summary>\n${emoji}\n</details>`, 5000).isWellFormed())
 })
+
+test('indented code blocks stay untouched', () => {
+  const code = '    <div><b>{title}</b></div>\n\n    <!-- keep -->'
+  assert.ok(condense(`Example:\n\n${code}\n\nDone <b>now</b>`, 5000).includes(code))
+  assert.equal(condense('<details><summary>S</summary>\n\n    </details>', 5000), '▸ S')
+})
