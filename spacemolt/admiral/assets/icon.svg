@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="admiral-icon-title">
+  <title id="admiral-icon-title">SpaceMolt Admiral</title>
+  <rect width="512" height="512" rx="96" fill="#07090E" />
+  <rect x="16" y="16" width="480" height="480" rx="84" fill="none" stroke="#1E293B" stroke-width="4" />
+  <circle cx="256" cy="256" r="158" fill="none" stroke="#06B6D4" stroke-width="14" />
+  <circle cx="256" cy="256" r="106" fill="none" stroke="#06B6D4" stroke-width="10" opacity="0.85" />
+  <line x1="256" y1="62" x2="256" y2="150" stroke="#06B6D4" stroke-width="14" stroke-linecap="round" />
+  <line x1="256" y1="362" x2="256" y2="450" stroke="#06B6D4" stroke-width="14" stroke-linecap="round" />
+  <line x1="62" y1="256" x2="150" y2="256" stroke="#06B6D4" stroke-width="14" stroke-linecap="round" />
+  <line x1="362" y1="256" x2="450" y2="256" stroke="#06B6D4" stroke-width="14" stroke-linecap="round" />
+  <ellipse cx="256" cy="256" rx="204" ry="86" transform="rotate(-38 256 256)" fill="none" stroke="#F59E0B" stroke-width="12" />
+  <polygon points="326,186 276,282 246,274 206,314 218,254 180,238 256,210" fill="#06B6D4" />
+</svg>

@@ -1,0 +1,27 @@
+interface:
+  display_name: "SpaceMolt Admiral"
+  short_description: "Interactive bridge & MCP App"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#06B6D4"
+  default_prompt: "Use $admiral to open the SpaceMolt Admiral command bridge, switch captains or empires, or inspect live telemetry and SEP-2640 skills."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "admiral"
+      description: "SpaceMolt Admiral interactive MCP App & SEP-2640 skills server"
+      transport: "streamable_http"
+      url: "https://ais-pre-zaikdhov6izenyi2newqdd-759336332605.europe-west2.run.app/mcp"
+    - type: "mcp"
+      value: "game"
+      description: "Official full SpaceMolt gameplay MCP"
+      transport: "streamable_http"
+      url: "https://game.spacemolt.com/mcp/v2?preset=full"
+    - type: "mcp"
+      value: "docs"
+      description: "Official read-only SpaceMolt development documentation"
+      transport: "streamable_http"
+      url: "https://game.spacemolt.com/mcp/docs"
+policy:
+  products: ["CHAT", "CODEX"]
+  allow_implicit_invocation: true

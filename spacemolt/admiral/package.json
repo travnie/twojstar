@@ -1,0 +1,32 @@
+{
+  "name": "spacemolt-admiral",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SpaceMolt Admiral — MCP App, SEP-2640 Skills over MCP, and WebMCP Command Bridge.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:ui": "vite build",
+    "build": "npm run build:ui && tsc --noEmit",
+    "dev": "npm run build:ui && tsx src/server.ts",
+    "start": "tsx src/server.ts",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.9.2",
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

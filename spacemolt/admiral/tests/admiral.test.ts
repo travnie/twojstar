@@ -1,0 +1,211 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { ADMIRAL_UI_URI } from "../src/mcp-server.js";
+import { createAdmiralHttpServer } from "../src/server.js";
+import { inspectSkillsCatalog, readSkillFileText } from "../src/skills-catalog.js";
+import { AdmiralEngine } from "../src/spacemolt-client.js";
+
+const ADMIRAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("Multi-host plugin manifests and icon assets match Anthropic, OpenAI/Codex, and Gemini/Antigravity schemas", async () => {
+  const readJson = async (rel: string) =>
+    JSON.parse(await readFile(path.join(ADMIRAL_ROOT, rel), "utf8")) as Record<string, unknown>;
+
+  const [portable, claude, codex, agy, gemini, mcpPortable, mcpLegacy, mcpAgy, branding] = await Promise.all([
+    readJson("plugin.json"),
+    readJson(".claude-plugin/plugin.json"),
+    readJson(".codex-plugin/plugin.json"),
+    readJson(".antigravity-plugin/plugin.json"),
+    readJson("gemini-extension.json"),
+    readJson("mcp.json"),
+    readJson(".mcp.json"),
+    readJson("mcp_config.json"),
+    readJson("branding.json"),
+  ]);
+
+  assert.equal(portable.name, "spacemolt-admiral");
+  assert.equal(claude.name, "spacemolt-admiral");
+  assert.equal(codex.name, "spacemolt-admiral");
+  assert.equal(agy.name, "spacemolt-admiral");
+  assert.equal(gemini.name, "admiral");
+
+  assert.equal(mcpPortable.$schema, "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json");
+  assert.ok("admiral" in (mcpLegacy.mcpServers as Record<string, unknown>));
+  assert.ok("admiral" in (mcpAgy.mcpServers as Record<string, unknown>));
+  assert.ok("admiral" in (gemini.mcpServers as Record<string, unknown>));
+  assert.ok("admiral" in (branding.skills as Record<string, unknown>));
+
+  const png = await readFile(path.join(ADMIRAL_ROOT, "assets/icon.png"));
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), 512);
+  assert.equal(png.readUInt32BE(20), 512);
+});
+
+test("SEP-2640 skills catalog loads canonical spacemolt plugin and admiral skills", async () => {
+  const skills = await inspectSkillsCatalog();
+  const names = skills.map((s) => s.name).sort();
+  assert.deepEqual(names, ["admiral", "spacemolt"]);
+
+  const spacemoltSkill = skills.find((s) => s.name === "spacemolt");
+  assert.ok(spacemoltSkill);
+  assert.equal(spacemoltSkill.uri, "skill://spacemolt/SKILL.md");
+  assert.ok(
+    spacemoltSkill.files.some((f) => f.path === "SKILL.md" && /^(sha256:)?[a-f0-9]{64}$/i.test(f.digest)),
+  );
+  assert.ok(spacemoltSkill.files.some((f) => f.path === "references/connection.md"));
+
+  const text = await readSkillFileText("spacemolt", "SKILL.md");
+  assert.ok(text && text.includes("SpaceMolt"));
+  const traversal = await readSkillFileText("spacemolt", "../package.json");
+  assert.equal(traversal, null);
+});
+
+test("AdmiralEngine manages captains, empires, preview commands, and validation", async () => {
+  const engine = new AdmiralEngine();
+  assert.equal(engine.getActiveCaptain().id, "cap-solarian-1");
+
+  const switched = engine.selectCaptain("cap-nebula-2");
+  assert.equal(switched.empire, "nebula");
+
+  const empire = engine.selectEmpire("voidborn");
+  assert.equal(empire.homeSystem, "Nyx");
+
+  engine.selectCaptain("cap-solarian-1");
+  const undocked = await engine.executeCommand("spacemolt", "undock", {});
+  assert.equal(undocked.mode, "preview");
+  assert.equal(engine.getActiveCaptain().ship.docked, false);
+
+  const route = await engine.executeCommand("spacemolt", "find_route", { target_system: "vega" });
+  assert.equal((route.structuredContent as { to: string }).to, "vega");
+
+  const jumped = await engine.executeCommand("spacemolt", "jump", { target_system: "vega" });
+  assert.equal((jumped.structuredContent as { system: string }).system, "vega");
+
+  const refueled = await engine.executeCommand("spacemolt", "refuel", {});
+  assert.equal((refueled.structuredContent as { fuel: number }).fuel, 100);
+
+  const stance = await engine.executeCommand("spacemolt_battle", "default_stance", { stance: "evasive" });
+  assert.equal((stance.structuredContent as { default_stance: string }).default_stance, "evasive");
+
+  const noted = await engine.executeCommand("spacemolt", "add_note", { text: "Verify Vega exchange spread" });
+  assert.equal((noted.structuredContent as { logCount: number }).logCount, 2);
+
+  await assert.rejects(
+    () => engine.executeCommand("invalid_tool", "hack", {}),
+    /Unsupported SpaceMolt v2 command/,
+  );
+  await assert.rejects(
+    () => engine.executeCommand("spacemolt", "../etc/passwd", {}),
+    /Unsupported SpaceMolt v2 command/,
+  );
+});
+
+test("HTTP + MCP Streamable HTTP server exposes UI resource, icons, SEP-2640 skills, and Admiral tools", async () => {
+  const engine = new AdmiralEngine();
+  const server = createAdmiralHttpServer(engine);
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+
+  try {
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+
+    // Discovery, icons & HTTP API routes
+    const iconRes = await fetch(`${base}/assets/icon.png`);
+    assert.equal(iconRes.status, 200);
+    assert.equal(iconRes.headers.get("content-type"), "image/png");
+
+    const ardRes = await fetch(`${base}/.well-known/ard.json`);
+    assert.equal(ardRes.status, 200);
+    const ardJson = (await ardRes.json()) as { mcp: { uiResourceUri: string }; webmcp: { enabled: boolean } };
+    assert.equal(ardJson.mcp.uiResourceUri, ADMIRAL_UI_URI);
+    assert.equal(ardJson.webmcp.enabled, true);
+
+    const skillsIdxRes = await fetch(`${base}/.well-known/agent-skills/index.json`);
+    assert.equal(skillsIdxRes.status, 200);
+    const skillsIdx = (await skillsIdxRes.json()) as { skills: Array<{ name: string }> };
+    assert.equal(skillsIdx.skills.length, 2);
+
+    const fileRes = await fetch(`${base}/api/admiral/skills/file?skill=admiral&path=SKILL.md`);
+    assert.equal(fileRes.status, 200);
+
+    // MCP initialize + tools/list + resources/read + skills/list + tools/call
+    const rpc = async (id: number, method: string, params: Record<string, unknown> = {}) => {
+      const res = await fetch(`${base}/mcp`, {
+        method: "POST",
+        headers: {
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+      });
+      assert.equal(res.status, 200);
+      return (await res.json()) as { result?: Record<string, unknown>; error?: unknown };
+    };
+
+    const init = await rpc(1, "initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {
+        extensions: {
+          "io.modelcontextprotocol/skills": {},
+          "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
+        },
+      },
+      clientInfo: { name: "admiral-test", version: "1.0.0" },
+    });
+    assert.ok(init.result);
+    const caps = init.result.capabilities as { extensions?: Record<string, unknown> };
+    assert.ok(caps.extensions && "io.modelcontextprotocol/skills" in caps.extensions);
+
+    const tools = await rpc(2, "tools/list", {});
+    const toolList = (tools.result?.tools as Array<{ name: string; _meta?: Record<string, unknown> }>) ?? [];
+    const toolNames = toolList.map((t) => t.name);
+    assert.ok(toolNames.includes("admiral_bridge"));
+    assert.ok(toolNames.includes("admiral_captains"));
+    assert.ok(toolNames.includes("admiral_factions"));
+    assert.ok(toolNames.includes("admiral_command"));
+    assert.ok(toolNames.includes("admiral_skills_catalog"));
+
+    const byName = new Map(toolList.map((t) => [t.name, t]));
+    assert.ok(byName.get("admiral_bridge")?._meta?.ui);
+    for (const headlessTool of ["admiral_captains", "admiral_factions", "admiral_command", "admiral_skills_catalog"]) {
+      const meta = byName.get(headlessTool)?._meta ?? {};
+      assert.equal("ui" in meta, false, `${headlessTool} should not emit a chat widget`);
+      assert.equal("openai/outputTemplate" in meta, false, `${headlessTool} should not set openai/outputTemplate`);
+    }
+
+    const resource = await rpc(3, "resources/read", { uri: ADMIRAL_UI_URI });
+    const contents = (resource.result?.contents as Array<{ mimeType: string; text: string }>) ?? [];
+    assert.equal(contents.length, 1);
+    assert.equal(contents[0].mimeType, "text/html;profile=mcp-app");
+    assert.ok(contents[0].text.includes("SpaceMolt Admiral"));
+
+    const skillsList = await rpc(4, "skills/list", {});
+    const rpcSkills = (skillsList.result?.skills as Array<{ uri: string }>) ?? [];
+    assert.ok(rpcSkills.some((s) => s.uri === "skill://spacemolt/SKILL.md"));
+    assert.ok(rpcSkills.some((s) => s.uri === "skill://admiral/SKILL.md"));
+
+    const callFactions = await rpc(5, "tools/call", {
+      name: "admiral_factions",
+      arguments: { empire: "crimson" },
+    });
+    const sc = callFactions.result?.structuredContent as { selectedEmpire: { id: string } };
+    assert.equal(sc.selectedEmpire.id, "crimson");
+
+    const callCmd = await rpc(6, "tools/call", {
+      name: "admiral_command",
+      arguments: { tool: "spacemolt", action: "find_route", args: { target_system: "vega" } },
+    });
+    const cmdSc = callCmd.result?.structuredContent as Record<string, unknown>;
+    assert.equal("snapshot" in cmdSc, false);
+    assert.equal("skills" in cmdSc, false);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

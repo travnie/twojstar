@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="admiral-skill-title">
+  <title id="admiral-skill-title">SpaceMolt Admiral Skill</title>
+  <rect width="512" height="512" rx="96" fill="#0E131D" />
+  <circle cx="256" cy="256" r="180" fill="none" stroke="#06B6D4" stroke-width="10" />
+  <circle cx="256" cy="256" r="138" fill="none" stroke="#06B6D4" stroke-width="8" stroke-dasharray="28 14" />
+  <circle cx="256" cy="256" r="92" fill="none" stroke="#06B6D4" stroke-width="8" />
+  <ellipse cx="256" cy="256" rx="170" ry="74" transform="rotate(-35 256 256)" fill="none" stroke="#06B6D4" stroke-width="6" opacity="0.85" />
+  <polygon points="256,164 274,238 348,256 274,274 256,348 238,274 164,256 238,238" fill="#F59E0B" />
+  <circle cx="256" cy="256" r="12" fill="#0E131D" />
+</svg>

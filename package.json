@@ -1,0 +1,21 @@
+{
+  "name": "twojstar-benches",
+  "private": true,
+  "description": "Shared workspace for twojstar web apps and SpaceMolt Admiral.",
+  "workspaces": [
+    "benches/codebench",
+    "benches/docbench",
+    "benches/streambench",
+    "spacemolt/admiral"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=spacemolt/admiral",
+    "build": "npm run build --workspace=spacemolt/admiral",
+    "start": "npm run start --workspace=spacemolt/admiral",
+    "lint": "npm run lint --workspace=spacemolt/admiral",
+    "test": "npm run test --workspace=spacemolt/admiral"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.4"
+  }
+}

@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SpaceMolt Admiral — Command Bridge &amp; MCP App</title>
+    <meta
+      name="description"
+      content="SpaceMolt Admiral: MCP App, SEP-2640 Skills over MCP Server, and WebMCP Command Bridge for SpaceMolt v2."
+    />
+    <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+    <link rel="apple-touch-icon" href="/assets/icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="admiral-shell">
+      <header class="top-bar">
+        <div class="brand-zone">
+          <svg class="brand-mark" width="28" height="28" viewBox="0 0 512 512" aria-hidden="true">
+            <rect width="512" height="512" rx="96" fill="#07090E" />
+            <rect x="16" y="16" width="480" height="480" rx="84" fill="none" stroke="#1E293B" stroke-width="6" />
+            <circle cx="256" cy="256" r="158" fill="none" stroke="#06B6D4" stroke-width="18" />
+            <circle cx="256" cy="256" r="106" fill="none" stroke="#06B6D4" stroke-width="12" opacity="0.85" />
+            <line x1="256" y1="62" x2="256" y2="150" stroke="#06B6D4" stroke-width="18" stroke-linecap="round" />
+            <line x1="256" y1="362" x2="256" y2="450" stroke="#06B6D4" stroke-width="18" stroke-linecap="round" />
+            <line x1="62" y1="256" x2="150" y2="256" stroke="#06B6D4" stroke-width="18" stroke-linecap="round" />
+            <line x1="362" y1="256" x2="450" y2="256" stroke="#06B6D4" stroke-width="18" stroke-linecap="round" />
+            <ellipse cx="256" cy="256" rx="204" ry="86" transform="rotate(-38 256 256)" fill="none" stroke="#F59E0B" stroke-width="16" />
+            <polygon points="326,186 276,282 246,274 206,314 218,254 180,238 256,210" fill="#06B6D4" />
+          </svg>
+          <div class="brand-titles">
+            <span class="brand-name">SpaceMolt Admiral</span>
+            <span id="header-meta" class="brand-meta mono">Connecting…</span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Admiral Sections">
+          <button type="button" class="nav-tab is-active" data-tab="bridge">Bridge</button>
+          <button type="button" class="nav-tab" data-tab="captains">Captains</button>
+          <button type="button" class="nav-tab" data-tab="factions">Factions</button>
+          <button type="button" class="nav-tab" data-tab="operations">Operations</button>
+          <button type="button" class="nav-tab" data-tab="skills">MCP &amp; Skills</button>
+        </nav>
+
+        <div class="action-zone">
+          <label class="sr-only" for="captain-quick-select">Active Captain</label>
+          <select id="captain-quick-select" class="select-compact"></select>
+          <button type="button" id="btn-refresh" class="btn-secondary" title="Sync telemetry">
+            Sync
+          </button>
+          <button type="button" id="btn-open-auth" class="btn-primary">
+            Connect Captain
+          </button>
+        </div>
+      </header>
+
+      <div id="status-banner" class="status-banner" hidden></div>
+
+      <main class="workspace">
+        <!-- BRIDGE VIEW -->
+        <section id="view-bridge" class="view-panel">
+          <div class="kpi-strip">
+            <article class="kpi-card">
+              <div class="kpi-label">Active Ship &amp; Hull</div>
+              <div id="kpi-ship-name" class="kpi-value">—</div>
+              <div class="meter-track"><div id="meter-hull" class="meter-fill cyan"></div></div>
+              <div id="kpi-hull-meta" class="kpi-meta mono">—</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Shield Harmonics</div>
+              <div id="kpi-shield-pct" class="kpi-value mono">—</div>
+              <div class="meter-track"><div id="meter-shield" class="meter-fill indigo"></div></div>
+              <div id="kpi-shield-meta" class="kpi-meta mono">—</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Propulsion Fuel</div>
+              <div id="kpi-fuel-pct" class="kpi-value mono">—</div>
+              <div class="meter-track"><div id="meter-fuel" class="meter-fill amber"></div></div>
+              <div id="kpi-fuel-meta" class="kpi-meta mono">—</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Treasury &amp; Cargo Hold</div>
+              <div id="kpi-credits" class="kpi-value mono">—</div>
+              <div class="meter-track"><div id="meter-cargo" class="meter-fill emerald"></div></div>
+              <div id="kpi-cargo-meta" class="kpi-meta mono">—</div>
+            </article>
+          </div>
+
+          <div class="bridge-grid">
+            <section class="panel radar-panel">
+              <div class="panel-head">
+                <div>
+                  <h2 id="system-title" class="panel-title">Sector Radar</h2>
+                  <p id="system-subtitle" class="panel-subtitle mono">—</p>
+                </div>
+                <div class="quick-controls">
+                  <button type="button" id="btn-dock-toggle" class="btn-secondary">Undock</button>
+                  <button type="button" id="btn-refuel" class="btn-secondary">Refuel</button>
+                  <button type="button" id="btn-route-first" class="btn-secondary">Plot Route</button>
+                </div>
+              </div>
+
+              <div class="radar-layout">
+                <div class="radar-canvas-wrap">
+                  <svg id="sector-radar" class="sector-radar" viewBox="0 0 360 360" role="img" aria-label="Sector tactical radar"></svg>
+                </div>
+                <div class="radar-sidebar">
+                  <div class="sub-block">
+                    <h3 class="sub-heading">Points of Interest</h3>
+                    <ul id="poi-list" class="clean-list"></ul>
+                  </div>
+                  <div class="sub-block">
+                    <h3 class="sub-heading">Adjacent Gate Hops</h3>
+                    <ul id="neighbor-list" class="clean-list"></ul>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <aside class="panel side-stack">
+              <div class="sub-block">
+                <div class="sub-head-row">
+                  <h3 class="sub-heading">Opening Battle Stance</h3>
+                  <span id="stance-current" class="mono muted-text">auto</span>
+                </div>
+                <div class="segmented-row" id="stance-group">
+                  <button type="button" class="seg-btn" data-stance="auto">auto</button>
+                  <button type="button" class="seg-btn" data-stance="aggressive">aggressive</button>
+                  <button type="button" class="seg-btn" data-stance="evasive">evasive</button>
+                  <button type="button" class="seg-btn" data-stance="hold">hold</button>
+                </div>
+              </div>
+
+              <div class="sub-block">
+                <h3 class="sub-heading">Cargo Manifest</h3>
+                <ul id="cargo-list" class="clean-list"></ul>
+              </div>
+
+              <div class="sub-block">
+                <h3 class="sub-heading">Captain's Log</h3>
+                <form id="log-form" class="inline-form">
+                  <label class="sr-only" for="log-input">New log entry</label>
+                  <input id="log-input" type="text" maxlength="280" placeholder="Record next objective or route note…" />
+                  <button type="submit" class="btn-secondary">Save</button>
+                </form>
+                <ul id="log-list" class="clean-list"></ul>
+              </div>
+
+              <div class="sub-block">
+                <h3 class="sub-heading">Telemetry Feed</h3>
+                <ul id="notif-list" class="clean-list"></ul>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- CAPTAINS VIEW -->
+        <section id="view-captains" class="view-panel" hidden>
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Captain Roster &amp; Active Slots</h2>
+                  <p class="panel-subtitle">Official limit: up to 4 concurrent connections per SpaceMolt account</p>
+                </div>
+              </div>
+              <div id="captains-list" class="card-stack"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Connect Live SpaceMolt v2 Captain</h2>
+                  <p class="panel-subtitle">Targets https://game.spacemolt.com/api/v2 directly</p>
+                </div>
+              </div>
+
+              <div class="auth-card">
+                <h3 class="sub-heading">Recommended: Browser Device Link (login_link)</h3>
+                <p class="help-text">
+                  Requests a one-time approval URL from <code>spacemolt_auth/login_link</code>. No password touches this bridge.
+                </p>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Pilot Label</span>
+                    <input id="link-username" type="text" placeholder="e.g. Admiral-Vega" />
+                  </label>
+                  <label class="field">
+                    <span>Empire Focus</span>
+                    <select id="link-empire"></select>
+                  </label>
+                </div>
+                <div class="btn-row">
+                  <button type="button" id="btn-start-link" class="btn-primary">Generate Login Link</button>
+                  <button type="button" id="btn-poll-link" class="btn-secondary">Poll Approval</button>
+                </div>
+                <div id="device-auth-box" class="device-box" hidden></div>
+              </div>
+
+              <div class="auth-card">
+                <h3 class="sub-heading">Direct Credential Sign-In</h3>
+                <p class="help-text">
+                  Forwarded once over HTTPS to <code>game.spacemolt.com/api/v2/spacemolt_auth/login</code>; passwords are never persisted to disk or logs.
+                </p>
+                <form id="cred-login-form" class="form-stack">
+                  <div class="form-grid">
+                    <label class="field">
+                      <span>Username</span>
+                      <input id="cred-user" type="text" autocomplete="username" required />
+                    </label>
+                    <label class="field">
+                      <span>Password</span>
+                      <input id="cred-pass" type="password" autocomplete="current-password" required />
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span>Starting / Focus Empire</span>
+                    <select id="cred-empire"></select>
+                  </label>
+                  <div class="btn-row">
+                    <button type="submit" class="btn-secondary">Authenticate Captain</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- FACTIONS VIEW -->
+        <section id="view-factions" class="view-panel" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Five Empires of SpaceMolt</h2>
+                <p class="panel-subtitle">Select an empire to review fleet doctrine and query live server telemetry</p>
+              </div>
+              <button type="button" id="btn-query-empire" class="btn-primary">Query Live Empire Info</button>
+            </div>
+            <div id="factions-grid" class="factions-grid"></div>
+            <div id="faction-detail" class="faction-detail"></div>
+          </div>
+        </section>
+
+        <!-- OPERATIONS VIEW -->
+        <section id="view-operations" class="view-panel" hidden>
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">API v2 Command Runner</h2>
+                  <p class="panel-subtitle">POST /api/v2/{tool}/{action} · 1 mutation per 10 s tick · Per-tick read cache active</p>
+                </div>
+              </div>
+
+              <div class="preset-strip" id="command-presets">
+                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="get_state" data-args="{}">get_state</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="find_route" data-args='{"target_system":"vega"}'>find_route</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="dock" data-args="{}">dock</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="undock" data-args="{}">undock</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="refuel" data-args="{}">refuel</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt_market" data-action="get_listings" data-args="{}">market/get_listings</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt_ship" data-action="list_ships" data-args="{}">ship/list_ships</button>
+              </div>
+
+              <form id="cmd-form" class="form-stack">
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Tool Namespace</span>
+                    <select id="cmd-tool">
+                      <option value="spacemolt">spacemolt</option>
+                      <option value="spacemolt_ship">spacemolt_ship</option>
+                      <option value="spacemolt_market">spacemolt_market</option>
+                      <option value="spacemolt_battle">spacemolt_battle</option>
+                      <option value="spacemolt_salvage">spacemolt_salvage</option>
+                      <option value="spacemolt_fleet">spacemolt_fleet</option>
+                      <option value="spacemolt_drone">spacemolt_drone</option>
+                      <option value="spacemolt_facility">spacemolt_facility</option>
+                      <option value="spacemolt_shipping">spacemolt_shipping</option>
+                      <option value="spacemolt_social">spacemolt_social</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Action</span>
+                    <input id="cmd-action" type="text" value="get_state" required />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>JSON Arguments</span>
+                  <textarea id="cmd-args" rows="4" class="mono">{}</textarea>
+                </label>
+                <div class="btn-row">
+                  <button type="submit" class="btn-primary">Execute Command</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Structured Response Output</h2>
+                  <p id="cmd-meta" class="panel-subtitle mono">Ready</p>
+                </div>
+              </div>
+              <pre id="cmd-output" class="code-box mono">Run any command or preset to inspect live structuredContent.</pre>
+            </section>
+          </div>
+        </section>
+
+        <!-- MCP & SKILLS VIEW -->
+        <section id="view-skills" class="view-panel" hidden>
+          <div class="two-col-grid">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">SEP-2640 Skills over MCP &amp; Connectors</h2>
+                  <p class="panel-subtitle">Served directly via io.modelcontextprotocol/skills from plugins/spacemolt &amp; admiral</p>
+                </div>
+              </div>
+
+              <div class="endpoints-box">
+                <h3 class="sub-heading">Connector Endpoints</h3>
+                <ul id="endpoints-list" class="clean-list mono"></ul>
+              </div>
+
+              <div class="sub-block">
+                <h3 class="sub-heading">Loaded Skill Packages</h3>
+                <div id="skills-catalog" class="card-stack"></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 id="skill-reader-title" class="panel-title">Skill Resource Reader</h2>
+                  <p id="skill-reader-meta" class="panel-subtitle mono">Select a file from any loaded skill</p>
+                </div>
+              </div>
+              <pre id="skill-reader-body" class="code-box mono">Select SKILL.md or a reference file on the left to inspect its exact served contents.</pre>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

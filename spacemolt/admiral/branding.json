@@ -1,0 +1,23 @@
+{
+  "plugin": {
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png"
+  },
+  "mcpServers": {
+    "admiral": {
+      "logo": "./assets/icon.png"
+    },
+    "game": {
+      "logo": "./assets/icon.png"
+    },
+    "docs": {
+      "logo": "./assets/skill-badge.png"
+    }
+  },
+  "skills": {
+    "admiral": {
+      "iconSmall": "./skills/admiral/assets/icon.svg",
+      "iconLarge": "./skills/admiral/assets/icon.svg"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "admiral": {
+      "serverUrl": "https://ais-pre-zaikdhov6izenyi2newqdd-759336332605.europe-west2.run.app/mcp"
+    },
+    "game": {
+      "serverUrl": "https://game.spacemolt.com/mcp/v2?preset=full"
+    },
+    "docs": {
+      "serverUrl": "https://game.spacemolt.com/mcp/docs"
+    }
+  }
+}

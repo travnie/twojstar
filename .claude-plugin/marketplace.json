@@ -15,6 +15,14 @@
       "category": "Entertainment"
     },
     {
+      "name": "spacemolt-admiral",
+      "source": "./spacemolt/admiral",
+      "description": "SpaceMolt Admiral command bridge: MCP App widgets, SEP-2640 skills over MCP, multi-captain switcher, five-empire console, and official SpaceMolt v2 API & Docs connectors.",
+      "version": "0.1.0",
+      "displayName": "SpaceMolt Admiral",
+      "category": "Entertainment"
+    },
+    {
       "name": "docbench",
       "source": "./benches/docbench/plugin",
       "description": "Local-first document and PDF workflow guidance for Docbench.",

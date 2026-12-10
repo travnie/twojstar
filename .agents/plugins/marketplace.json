@@ -17,6 +17,18 @@
       "category": "Entertainment"
     },
     {
+      "name": "spacemolt-admiral",
+      "source": {
+        "source": "local",
+        "path": "./spacemolt/admiral"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Entertainment"
+    },
+    {
       "name": "docbench",
       "source": {
         "source": "local",

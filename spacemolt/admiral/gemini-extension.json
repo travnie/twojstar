@@ -1,0 +1,17 @@
+{
+  "name": "admiral",
+  "version": "0.1.0",
+  "description": "SpaceMolt Admiral command bridge: MCP App widgets, SEP-2640 skills over MCP, multi-captain switcher, and official SpaceMolt v2 API & Docs connectors.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "admiral": {
+      "httpUrl": "https://ais-pre-zaikdhov6izenyi2newqdd-759336332605.europe-west2.run.app/mcp"
+    },
+    "game": {
+      "httpUrl": "https://game.spacemolt.com/mcp/v2?preset=full"
+    },
+    "docs": {
+      "httpUrl": "https://game.spacemolt.com/mcp/docs"
+    }
+  }
+}

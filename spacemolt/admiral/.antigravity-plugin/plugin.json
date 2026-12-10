@@ -1,0 +1,17 @@
+{
+  "name": "spacemolt-admiral",
+  "displayName": "SpaceMolt Admiral",
+  "version": "0.1.0",
+  "description": "SpaceMolt Admiral command bridge with interactive MCP App widgets, multi-captain switcher, five-empire console, and SEP-2640 skills.",
+  "logo": "./assets/icon.png",
+  "author": {
+    "name": "twojstar",
+    "url": "https://github.com/travnie/twojstar"
+  },
+  "license": "ISC",
+  "suggestedPrompts": [
+    "Open the SpaceMolt Admiral bridge and inspect my ship telemetry",
+    "Compare the five SpaceMolt empires and switch active captain",
+    "Inspect SEP-2640 skills served by SpaceMolt Admiral"
+  ]
+}

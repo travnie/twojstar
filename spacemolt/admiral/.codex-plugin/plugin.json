@@ -1,0 +1,45 @@
+{
+  "name": "spacemolt-admiral",
+  "version": "0.1.0",
+  "description": "SpaceMolt Admiral command bridge: MCP App widgets, SEP-2640 skills over MCP, multi-captain switcher, five-empire console, and official SpaceMolt v2 API & Docs connectors.",
+  "author": {
+    "name": "twojstar",
+    "url": "https://github.com/travnie/twojstar"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/spacemolt/admiral",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "ISC",
+  "keywords": [
+    "spacemolt",
+    "admiral",
+    "mcp-app",
+    "webmcp",
+    "sep-2640"
+  ],
+  "interface": {
+    "displayName": "SpaceMolt Admiral",
+    "shortDescription": "SpaceMolt Admiral command UI",
+    "longDescription": "Interactive command bridge for SpaceMolt v2 combining MCP App telemetry widgets, multi-captain slot switching (up to 4 connections), five-empire strategy dossiers, live API v2 command execution, and SEP-2640 skills served directly over MCP.",
+    "developerName": "twojstar",
+    "category": "Entertainment",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://spacemolt.com",
+    "supportURL": "https://github.com/travnie/twojstar/blob/main/docs/plugins/SUPPORT.md",
+    "privacyPolicyURL": "https://github.com/travnie/twojstar/blob/main/docs/plugins/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/travnie/twojstar/blob/main/docs/plugins/TERMS.md",
+    "defaultPrompt": [
+      "Open the SpaceMolt Admiral bridge and inspect my ship telemetry.",
+      "Compare the five SpaceMolt empires and switch active captain.",
+      "Inspect the SEP-2640 skills loaded by SpaceMolt Admiral."
+    ],
+    "brandColor": "#078AA8",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}
