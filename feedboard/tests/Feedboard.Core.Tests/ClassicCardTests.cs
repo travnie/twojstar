@@ -54,6 +54,18 @@ internal static class ClassicCardTests
                         throw new InvalidOperationException($"Unexpected image policy: {size}");
                     if (showDetails && rows[0].GetProperty("selectAction").GetProperty("verb").GetString() != "open:id-1")
                         throw new InvalidOperationException("Expanded article must remain first.");
+                    var expectedSummaryLines = size switch
+                    {
+                        WidgetSize.Small => 1,
+                        WidgetSize.Large => 4,
+                        _ => 3
+                    };
+                    var firstItems = rows[0].GetProperty("items");
+                    if (showDetails && (firstItems.GetArrayLength() != 2 ||
+                        firstItems[1].GetProperty("maxLines").GetInt32() != expectedSummaryLines))
+                        throw new InvalidOperationException($"Unexpected expanded summary budget: {size}");
+                    if (!showDetails && firstItems.GetArrayLength() != 1)
+                        throw new InvalidOperationException($"Unexpected collapsed summary: {size}");
                     if (hasErrors && size == WidgetSize.Large && body[^1].GetProperty("type").GetString() != "TextBlock")
                         throw new InvalidOperationException("Retry footer missing.");
                 }
