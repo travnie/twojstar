@@ -55,12 +55,18 @@ assert(robots.includes("Content-Signal: ai-train=yes, search=yes, ai-input=yes")
 const crawlerGroups = robots.split(/\r?\n\s*\r?\n/).filter(group => /^User-agent:/im.test(group));
 assert(crawlerGroups.some(group => /^User-agent:\s*\*\s*$/im.test(group)), "wildcard crawler group missing");
 assert(crawlerGroups.some(group => /^User-agent:\s*Googlebot\s*$/im.test(group)), "Googlebot crawler group missing");
+const expectedRules = [
+  "Allow: /",
+  "Disallow: /api/catalog",
+  "Disallow: /api/playlist",
+  "Disallow: /api/providers/",
+  "Disallow: /api/radio-metadata",
+  "Disallow: /api/relay",
+].sort().join("\n");
 for (const group of crawlerGroups) {
-  const rules = new Set(group.split(/\r?\n/).map(line => line.trim()));
-  assert(rules.has("Allow: /api/providers"), "public provider manifest is blocked");
-  assert(rules.has("Disallow: /api/providers/"), "legacy provider API crawler guard is missing");
-  assert(!rules.has("Disallow: /health"), "public health is blocked");
-  assert(rules.has("Disallow: /api/"), "expensive API crawler guard is missing");
+  const rules = group.split(/\r?\n/).map(line => line.trim())
+    .filter(line => /^(?:allow|disallow):/i.test(line)).sort().join("\n");
+  assert(rules === expectedRules, "unexpected Streambench crawler policy");
 }
 assert(sitemap.includes(`<loc>${origin}/</loc>`), "sitemap application URL is missing");
 assert(llms.includes("# Streambench"), "llms.txt title is missing");
