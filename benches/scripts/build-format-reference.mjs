@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
 const { guide } = await import(pathToFileURL(resolve("format-reference.mjs")));
-const { app, origin, path, title, description, action, entries } = guide;
+const { app, origin, path, title, description, action, entries, socialImage } = guide;
 const indexUrl = origin + path;
 const escape = (value) => value.replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -26,6 +26,9 @@ function page({ url, name, summary, schema, content, parent = "" }) {
 <meta property="og:title" content="${escape(name)} | ${app}">
 <meta property="og:description" content="${escape(summary)}">
 <meta property="og:url" content="${url}">
+${socialImage ? `<meta property="og:image" content="${origin + socialImage}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${origin + socialImage}">` : ""}
 <script type="application/ld+json">${json({
   "@context": "https://schema.org", name, description: summary, url, inLanguage: "en",
   isPartOf: { "@type": "WebSite", name: app, url: origin + "/" },

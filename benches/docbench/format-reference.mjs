@@ -64,6 +64,7 @@ const files = {
 export const guide = {
   app: "Docbench",
   origin: "https://docbench.bartek.lol",
+  socialImage: "/og.png",
   path: "/formats/",
   title: "File format guide",
   description: "Learn how text, document, archive and media formats work, and see what Docbench can validate, inspect, preview or convert locally.",
