@@ -9,11 +9,12 @@ require skills.
 
 | Result | Change |
 | --- | --- |
-| `ReadNotifications`, `*__pull_request_read` comments/reviews | Bot bodies of 800+ chars (edited status comments: any size): badges, HTML and comments dropped, each `<details>` folded to one line unless it holds a `diff`/`suggestion`, then capped |
-| Docs searches (Claude, OpenAI, Google, Microsoft, Cloudflare) over 8,000 chars | Each hit cut to a share of that budget; title and link survive |
+| `ReadNotifications`, `*__pull_request_read` comments/reviews | Bot bodies of 800+ chars (edited status comments: any size): HTML and comments dropped, badges reduced to their label, then capped. A `<details>` folds to one line, unless it holds a `diff`/`suggestion` or nests further ones |
+| Docs searches (Claude, OpenAI, Google, Microsoft, Cloudflare) over 8,000 chars | Hits are shortened towards that budget; each keeps its title and link, so many hits can exceed it |
 
-Humans, `claudiusz69`, CI events, page fetches and every other tool pass untouched. Fenced and inline code is never
-rewritten. A trimmed result names a file in the OS temp dir with the original; any hook error leaves the result as it was.
+Humans, `claudiusz69`, CI events, page fetches and every other tool pass untouched. Code is never rewritten: it stays as
+it was, or leaves together with the folded section or cut tail that held it. A trimmed result names a file with the
+original, in a per-user directory under the OS temp dir, kept for 7 days. Any hook error leaves the result as it was.
 
 ## Package
 
@@ -21,5 +22,5 @@ Zip the contents of this folder without `tests/`, then add it at claude.ai → C
 `.claude-plugin/plugin.json` on every change.
 
 ```sh
-node --test plugins/lean-context/tests/
+node --test plugins/lean-context/tests/*.test.mjs
 ```

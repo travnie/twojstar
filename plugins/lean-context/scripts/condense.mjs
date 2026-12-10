@@ -1,6 +1,6 @@
 // PostToolUse hook: condense noisy tool results, keep the untouched original in a file.
 // Fails open: any error means no output, so the result reaches the model unchanged.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -9,7 +9,9 @@ const MIN_BODY = 800 // shorter bot bodies pass whole
 const MAX_BODY = 1200
 const MAX_EDITED = 600 // edited bot status comments
 const DOCS_TOTAL = 8000 // docs search results at or under this pass whole
-const DOCS_MIN_BLOCK = 600
+const DOCS_MIN_BLOCK = 300
+const FIELD_CAPS = [600, 300, 150, 80] // JSON string fields, tightened until the budget fits
+const KEEP_MS = 7 * 24 * 3600 * 1000 // saved originals older than this are removed
 const BOT =
   /\[bot\]$|^(coderabbitai|kanarek-companion|sourcery-ai|chatgpt-codex-connector|mergify|github-actions|dependabot|copilot-pull-request-reviewer|gemini-code-assist|deepsource-io|sonarqubecloud|codecov)$/i
 const OWN = /^claudiusz69/i
@@ -17,38 +19,69 @@ const COMMENT_METHODS = new Set(['get_review_comments', 'get_comments', 'get_rev
 const PR_READ = /__pull_request_read$/
 // Search tools only. Page fetches stay whole: the model asked for that page.
 const DOCS =
-  /__(search_claude_code_docs|search_claude_ai_documentation|search_openai_docs|search_cloudflare_documentation|microsoft_docs_search)$|google[_-]developer\w*__search_documents$|cloudflare__docs$/i
-const HTML_TAGS =
-  /<\/?(?:details|summary|dl|dd|dt|sup|sub|br|blockquote|p|div|span|strong|em|b|i|table|thead|tbody|tr|td|th|ul|ol|li|h[1-6]|source|hr)\b[^>]*>/gi
+  /__(search_claude_code_docs|search_claude_ai_documentation|search_openai_docs|search_cloudflare_documentation|microsoft_docs_search)$|google[_-]developer[\w-]*__search_documents$|cloudflare__docs$/i
+const BLOCK_TAGS = /<\/?(?:details|summary|dl|dd|dt|br|blockquote|p|div|table|thead|tbody|tr|ul|ol|li|h[1-6]|source|hr)\b[^>]*>/gi
+const CELL_TAGS = /<\/?(?:td|th)\b[^>]*>/gi
+const INLINE_TAGS = /<\/?(?:sup|sub|span|strong|em|b|i)\b[^>]*>/gi
+const FENCE = /^((?:[ \t]*(?:>|[-*+] |\d+[.)] ))*[ \t]*)(`{3,}|~{3,})[ \t]*([^`\s]*)(.*)$/
+// A span may wrap lines but never crosses a blank one or a fenced block.
+const SPAN = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[^\u0000])*?(?<!`)\1(?!`)/g
+const SLOT = /\u0000(\d+)\u0000/g
+
+/** Replaces until nothing matches, so removals cannot splice a new match together. */
+function drop(s, re, to = '') {
+  let prev
+  do {
+    prev = s
+    s = s.replace(re, to)
+  } while (s !== prev)
+  return s
+}
 
 // ---- code protection ----
+
+function closes(line, mark) {
+  const rest = line.replace(/^(?:[ \t]*>)*[ \t]*/, '').trimEnd()
+  return rest.length >= mark.length && [...rest].every(c => c === mark[0])
+}
 
 /** Swaps fenced blocks and inline code for placeholders so no cleanup touches code. */
 function protect(text) {
   const blocks = []
-  const keep = (code, lang) => `\u0000${blocks.push({ code, lang }) - 1}\u0000`
+  const keep = (code, lang, mark) => `\u0000${blocks.push({ code, lang, mark }) - 1}\u0000`
   const lines = text.split('\n')
   const out = []
   for (let i = 0; i < lines.length; i++) {
-    const open = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})[ \t]*([^`\s]*)/.exec(lines[i])
-    if (!open) {
+    const open = FENCE.exec(lines[i])
+    // ```x``` on one line is a code span, not a fence
+    if (!open || (open[2][0] === '`' && open[4].includes('`'))) {
       out.push(lines[i])
       continue
     }
     const [, , mark, lang] = open
-    const close = new RegExp(`^(?:[ \\t]*>)*[ \\t]*${mark[0]}{${mark.length},}[ \\t]*\\r?$`)
     let j = i + 1
-    while (j < lines.length && !close.test(lines[j])) j++
-    out.push(keep(lines.slice(i, j + 1).join('\n'), lang.toLowerCase()))
+    while (j < lines.length && !closes(lines[j], mark)) j++
+    out.push(keep(lines.slice(i, j + 1).join('\n'), lang.toLowerCase(), mark))
     i = j
   }
-  const masked = out.join('\n').replace(/(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/g, m => keep(m, 'inline'))
+  const masked = out.join('\n').replace(SPAN, m => keep(m, 'inline'))
   return { masked, blocks }
 }
 
-function restore(text, blocks) {
-  // inline spans can sit inside nothing else, so one pass is enough
-  return text.replace(/\u0000(\d+)\u0000/g, (_, n) => blocks[Number(n)].code)
+const restore = (text, blocks) => text.replace(SLOT, (_, n) => blocks[Number(n)].code)
+
+/** Where the block holding offset `at` of the original text starts and ends. */
+function blockAt(text, at) {
+  const { masked, blocks } = protect(text)
+  let shift = 0
+  for (const m of masked.matchAll(SLOT)) {
+    const block = blocks[Number(m[1])]
+    const start = m.index + shift
+    const end = start + block.code.length
+    shift += block.code.length - m[0].length
+    if (at > start && at < end) return { start, end, block }
+  }
+  return undefined
 }
 
 // ---- <details> ----
@@ -69,7 +102,20 @@ function findDetails(s, from) {
   return undefined
 }
 
-const plain = s => s.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+const plain = s => drop(drop(s, /<!--[\s\S]*?-->/g), /<[^<>]+>/g).replace(/\s+/g, ' ').trim()
+
+/** First 160 characters, counting code spans at full length and never splitting one. */
+function preview(line, blocks) {
+  let out = ''
+  let length = 0
+  for (const [i, part] of line.split(SLOT).entries()) {
+    const size = i % 2 ? blocks[Number(part)].code.length : part.length
+    if (length + size > 160) return `${out}${i % 2 ? '' : part.slice(0, 160 - length)}…`
+    out += i % 2 ? `\u0000${part}\u0000` : part
+    length += size
+  }
+  return out
+}
 
 /** Blocks holding a diff/suggestion stay open; every other one folds to one line. */
 function foldDetails(s, blocks) {
@@ -79,7 +125,7 @@ function foldDetails(s, blocks) {
     out += s.slice(i, d.start)
     i = d.end
     let inner = s.slice(d.innerStart, d.innerEnd)
-    const hasFix = [...inner.matchAll(/\u0000(\d+)\u0000/g)].some(m => /^(diff|suggestion)/.test(blocks[Number(m[1])].lang))
+    const hasFix = [...inner.matchAll(SLOT)].some(m => /^(diff|suggestion)/.test(blocks[Number(m[1])].lang))
     const nested = /<details\b/i.test(inner)
     const summary = /<summary>([\s\S]*?)<\/summary>/i.exec(inner)
     const title = (summary && plain(summary[1])) || 'details'
@@ -87,9 +133,10 @@ function foldDetails(s, blocks) {
     if (hasFix || nested) {
       out += `▸ ${title}\n${foldDetails(inner, blocks).trim()}\n`
     } else {
-      const first = inner.split('\n').map(plain).find(Boolean) ?? ''
-      const short = restore(first, blocks).replace(/\s+/g, ' ')
-      out += `▸ ${title}${short ? ` — ${short.length > 160 ? `${short.slice(0, 160)}…` : short}` : ''}\n`
+      // A fenced block never becomes the preview: it is folded away whole.
+      const fenced = line => /^\u0000(\d+)\u0000$/.test(line) && blocks[Number(line.slice(1, -1))].lang !== 'inline'
+      const first = inner.split('\n').map(plain).find(line => line && !fenced(line)) ?? ''
+      out += `▸ ${title}${first ? ` — ${preview(first, blocks)}` : ''}\n`
     }
   }
   return out + s.slice(i)
@@ -97,36 +144,31 @@ function foldDetails(s, blocks) {
 
 // ---- bot comments ----
 
-/** Never cuts inside a fenced block: keeps it whole if small enough, else drops it. */
+/** Never cuts inside code: keeps the block whole, or stops before it. */
 function cap(text, max) {
   if (text.length <= max) return text
   let at = text.lastIndexOf('\n', max)
   if (at < max / 2) at = max
-  const { masked, blocks } = protect(text)
-  let shift = 0
-  for (const m of masked.matchAll(/\u0000(\d+)\u0000/g)) {
-    const start = m.index + shift
-    const end = start + blocks[Number(m[1])].code.length
-    shift += blocks[Number(m[1])].code.length - m[0].length
-    if (at > start && at < end) {
-      at = end <= max * 2 ? end : start
-      break
-    }
-  }
+  const inside = blockAt(text, at)
+  // Stopping before an early block would leave next to nothing, so keep it.
+  if (inside) at = inside.end <= max * 2 || inside.start < max / 4 ? inside.end : inside.start
   if (at >= text.length) return text
   return `${text.slice(0, at).trimEnd()}\n… [+${text.length - at} chars]`
 }
 
 export function condense(body, max = MAX_BODY) {
   const { masked, blocks } = protect(body.replace(/\r\n/g, '\n'))
-  let s = masked.replace(/<!--[\s\S]*?-->/g, '')
-  s = foldDetails(s, blocks)
+  let s = foldDetails(drop(masked, /<!--[\s\S]*?-->/g), blocks)
+  s = drop(s, /<picture>[\s\S]*?<\/picture>/gi)
+  s = drop(s, /<img\b[^<>]*>/gi)
+  s = drop(s, /<a\b[^<>]*>([\s\S]*?)<\/a>/gi, '$1')
+  s = drop(s, BLOCK_TAGS, '\n')
+  s = drop(s, CELL_TAGS, ' ')
+  s = drop(s, INLINE_TAGS)
   s = s
-    .replace(/<picture>[\s\S]*?<\/picture>/gi, '')
-    .replace(/<img\b[^>]*>/gi, '')
-    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
-    .replace(HTML_TAGS, '')
-    .replace(/^>\s*\[!(?:IMPORTANT|NOTE|TIP|WARNING|CAUTION)\][^\n]*\n(?:>[^\n]*\n?)*/gim, '')
+    .replace(/!\[([^\]]*)\]\([^()\s]*\)/g, '$1') // badges keep their label
+    .replace(/^>[ \t]*(?:\[!IMPORTANT\]|\*\*IMPORTANT\*\*)[ \t]*\n>[^\n]*Carefully review the code[^\n]*\n?/gim, '')
+    .replace(/^>[ \t]*\[!(?:IMPORTANT|NOTE|TIP|WARNING|CAUTION)\][ \t]*\n/gim, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -159,8 +201,7 @@ export function trimNotifications(text) {
       if (!edited && data.comment.length < MIN_BODY) return whole
       const next = condense(data.comment, edited ? MAX_EDITED : MAX_BODY)
       if (next.length >= data.comment.length) return whole
-      data.comment = next
-      const json = JSON.stringify(data)
+      const json = JSON.stringify({ ...data, comment: next })
       lines[idx] = lines[idx].replace(/\S[\s\S]*$/, () => json)
       return open + lines.join('\n') + close
     },
@@ -179,17 +220,13 @@ export function trimReviewJson(text) {
   const walk = v => {
     if (Array.isArray(v)) return v.map(walk)
     if (!v || typeof v !== 'object') return v
-    const o = { ...v }
+    const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'body' ? x : walk(x)]))
     const who = o.author ?? o.user?.login
-    if (typeof o.body === 'string' && o.body.length >= MIN_BODY && isBot(who, o.user?.type)) {
-      const next = condense(o.body)
-      if (next.length < o.body.length) {
-        o.body = next
-        count++
-      }
-    }
-    for (const k of Object.keys(o)) if (k !== 'body') o[k] = walk(o[k])
-    return o
+    if (typeof o.body !== 'string' || o.body.length < MIN_BODY || !isBot(who, o.user?.type)) return o
+    const next = condense(o.body)
+    if (next.length >= o.body.length) return o
+    count++
+    return { ...o, body: next }
   }
   const out = walk(parsed)
   return count ? JSON.stringify(out) : text
@@ -201,9 +238,29 @@ function head(text, max) {
   if (text.length <= max) return text
   let at = text.lastIndexOf('\n', max)
   if (at < max / 2) at = max
+  const inside = blockAt(text, at)
+  const mark = inside && inside.block.lang !== 'inline' ? inside.block.mark : undefined
+  if (inside && (!mark || inside.start >= max / 4)) at = inside.start
   let out = text.slice(0, at).trimEnd()
-  if ((out.match(/^[ \t]*```/gm) ?? []).length % 2) out += '\n```'
+  // A cut block says so before it is closed, so it cannot pass for complete code.
+  if (mark && at > inside.start) out += `\n… [code cut]\n${mark}`
   return `${out}\n… [+${text.length - at} chars]`
+}
+
+/** Stays valid JSON with every hit: only long string fields get shorter. */
+function trimJson(parsed, budget) {
+  const walk = (v, key, max) => {
+    if (typeof v === 'string') return v.length <= max || /url|link|href/i.test(key) ? v : `${v.slice(0, max)}…`
+    if (Array.isArray(v)) return v.map(x => walk(x, key, max))
+    if (!v || typeof v !== 'object') return v
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k, max)]))
+  }
+  let out
+  for (const max of FIELD_CAPS) {
+    out = JSON.stringify(walk(parsed, '', max))
+    if (out.length <= budget) break
+  }
+  return out
 }
 
 /** One hit per block keeps its title and link, which come first. */
@@ -214,14 +271,7 @@ export function trimDocsText(text, budget) {
   } catch {
     return head(text, budget)
   }
-  if (!parsed || typeof parsed !== 'object') return head(text, budget)
-  const walk = (v, key) => {
-    if (typeof v === 'string') return /url|link|href/i.test(key) ? v : head(v, DOCS_MIN_BLOCK)
-    if (Array.isArray(v)) return v.map(x => walk(x, key))
-    if (!v || typeof v !== 'object') return v
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]))
-  }
-  return head(JSON.stringify(walk(parsed, '')), budget * 3)
+  return parsed && typeof parsed === 'object' ? trimJson(parsed, budget) : head(text, budget)
 }
 
 // ---- response shapes ----
@@ -261,17 +311,42 @@ export function transform({ tool_name: tool, tool_input: input, tool_response: r
   return originals.length ? { output, originals } : undefined
 }
 
-export function run(raw, dir = join(tmpdir(), 'lean-context')) {
+// ---- saved originals ----
+
+/** Writes into a directory only this user can read, and expires what it left there before. */
+function save(dir, name, text) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const info = lstatSync(dir)
+  const uid = process.getuid?.()
+  if (!info.isDirectory() || (uid !== undefined && info.uid !== uid)) throw new Error(`unsafe directory: ${dir}`)
+  if (uid !== undefined) chmodSync(dir, 0o700)
+  for (const old of readdirSync(dir)) {
+    try {
+      const file = join(dir, old)
+      if (old.endsWith('.txt') && Date.now() - lstatSync(file).mtimeMs > KEEP_MS) unlinkSync(file)
+    } catch {
+      // another session removed it first
+    }
+  }
+  const path = join(dir, `${name}.txt`)
+  writeFileSync(path, text, { mode: 0o600, flag: 'wx' }) // never follows or overwrites an existing file
+  return path.replace(/\\/g, '/')
+}
+
+export function run(raw, dir = join(tmpdir(), `lean-context-${process.getuid?.() ?? 'user'}`)) {
   const event = JSON.parse(raw)
   const result = transform(event)
   if (!result) return ''
   const id = String(event.tool_use_id ?? Date.now()).replace(/[^\w-]/g, '_')
-  const path = join(dir, `${id}.txt`).replace(/\\/g, '/')
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(path, result.originals.join('\n\n----- next block -----\n\n')) // throws -> no trimming
-  const note = `[lean-context: condensed; untouched original: ${path} — Read it when the full text matters]\n`
-  let noted = false
-  const output = mapTexts(result.output, t => (noted ? t : ((noted = true), note + t)))
+  const path = save(dir, id, result.originals.join('\n\n----- next block -----\n\n')) // throws -> no trimming
+  const note = `[lean-context: condensed; untouched original: ${path} — Read it when the full text matters]`
+  let output = result.output
+  if (Array.isArray(output) && output.every(b => b?.type === 'text')) {
+    output = [{ type: 'text', text: note }, ...output] // its own block, so JSON blocks stay parseable
+  } else {
+    let noted = false
+    output = mapTexts(output, t => (noted ? t : ((noted = true), `${note}\n${t}`)))
+  }
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: output } })
 }
 

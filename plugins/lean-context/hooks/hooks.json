@@ -2,7 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "ReadNotifications|mcp__.*(__pull_request_read|__search_claude_code_docs|__search_claude_ai_documentation|__search_openai_docs|__search_documents|__microsoft_docs_search|__search_cloudflare_documentation|cloudflare__docs)",
+        "matcher": "ReadNotifications|mcp__.*(__pull_request_read|__search_claude_code_docs|__search_claude_ai_documentation|__search_openai_docs|__microsoft_docs_search|__search_cloudflare_documentation|cloudflare__docs)|mcp__.*[Gg]oogle.*__search_documents",
         "hooks": [
           {
             "type": "command",

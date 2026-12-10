@@ -123,11 +123,57 @@ test('run saves the untouched original and names it', () => {
   try {
     const event = docs(10, 3000)
     const out = JSON.parse(run(JSON.stringify(event), dir)).hookSpecificOutput
-    const note = out.updatedToolOutput[0].text.split('\n')[0]
-    const path = /original: (.+?) — /.exec(note)[1]
+    assert.equal(out.updatedToolOutput.length, 11)
+    const path = /original: (.+?) — /.exec(out.updatedToolOutput[0].text)[1]
     assert.ok(readFileSync(path, 'utf8').includes(event.tool_response[9].text))
-    assert.ok(!out.updatedToolOutput[1].text.startsWith('[lean-context'))
+    assert.equal(run(JSON.stringify(docs(2, 1000)), dir), '')
+    assert.throws(() => run(JSON.stringify(event), dir)) // never overwrites; the hook then changes nothing
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a folded section never rewrites or flattens code', () => {
+  const body = `<details><summary>Example</summary>\n\n${fence}ts\nconst a  =  '<b>'\n${fence}\nCall \`render(<b>)\` first.\n</details>`
+  assert.equal(condense(body, 5000), '▸ Example — Call `render(<b>)` first.')
+})
+
+test('code under a list marker or wrapped over lines stays untouched', () => {
+  const listed = `- ${fence}html\n  <p>hi</p>\n  ${fence}`
+  assert.ok(condense(listed, 5000).includes(listed))
+  assert.ok(condense('use `<div>\n<b>` here', 5000).includes('`<div>\n<b>`'))
+})
+
+test('a leading oversized block is kept, not replaced by a marker', () => {
+  const block = `${fence}suggestion\n${'x = 1\n'.repeat(100)}${fence}`
+  assert.ok(condense(`${block}\n${filler}`, 200).startsWith(block))
+})
+
+test('block tags separate text, alerts keep their words, badges keep labels', () => {
+  const out = condense('<p>Keep</p><p>delete</p>\n> [!WARNING]\n> Data loss ahead.\n![P2 Badge](https://x.test/p2)', 5000)
+  assert.doesNotMatch(out, /Keepdelete/)
+  assert.match(out, /> Data loss ahead\./)
+  assert.match(out, /P2 Badge/)
+  assert.doesNotMatch(out, /x\.test|\[!WARNING\]/)
+})
+
+test('many JSON hits stay valid JSON with every link', () => {
+  const blob = Array.from({ length: 60 }, (_, i) => ({ url: `https://e.com/${i}`, title: `T${i}`, content: filler }))
+  const { output } = transform({
+    tool_name: 'mcp__openai__search_openai_docs',
+    tool_response: [{ type: 'text', text: JSON.stringify(blob) }],
+  })
+  assert.equal(JSON.parse(output[0].text)[59].url, 'https://e.com/59')
+})
+
+test('a cut docs code block is marked and closed with its own fence', () => {
+  const text = `Title: x\n~~~~sh\n${'echo hello\n'.repeat(1000)}~~~~`
+  const { output } = transform({ tool_name: 'mcp__a__search_openai_docs', tool_response: [{ type: 'text', text }] })
+  assert.match(output[0].text, /… \[code cut\]\n~~~~\n… \[\+\d+ chars\]$/)
+})
+
+test('the Google plugin server name matches', () => {
+  const event = docs(10, 3000)
+  event.tool_name = 'mcp__plugin_google_google-developer-knowledge__search_documents'
+  assert.ok(transform(event))
 })
