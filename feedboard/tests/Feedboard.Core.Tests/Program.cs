@@ -72,7 +72,7 @@ static void VerifyHeadlineSelectionEquivalence()
     var random = new Random(42);
     // Duplicate IDs, exact date/title ties, undated and scheduled items.
     var input = Enumerable.Range(0, 15000).Select(index => new FeedArticle(
-        $"id-{random.Next(8000)}", random.Next(3) == 0 ? "feed" : "Feed",
+        $"id-{random.Next(8000)}", new[] { "Zulu", "alpha", "Alpha", "Beta" }[random.Next(4)],
         $"Article {index}", $"https://example.test/{index}", null,
         random.Next(4) == 0 ? null : now.AddMinutes(random.Next(-20, 10)), null, null)).ToArray();
     var expected = input
