@@ -43,23 +43,42 @@ const whole = (s, at) => (/[\ud800-\udbff]/.test(s[at - 1] ?? '') ? at - 1 : at)
 
 // ---- code protection ----
 
-// A <details> tag stays visible however it is indented, so sections still pair up.
-const indented = line => /^(?: {4}|\t)\s*\S/.test(line) && !/^\s*<\/?(?:details|summary)\b/i.test(line)
-
-/** Last line of the indented code block starting at `from`. */
-function indentEnd(lines, from) {
-  let end = from
-  for (let j = from + 1; j < lines.length; j++) {
-    if (indented(lines[j])) end = j
-    else if (lines[j].trim()) break
-  }
-  return end
-}
-
 /** Blockquote depth and the text after the last quote marker. */
 function container(line) {
   const quote = /^(?:[ \t]*>)*/.exec(line)[0]
   return { depth: quote.split('>').length - 1, rest: line.slice(quote.length) }
+}
+
+/** A line's quote depth and its text inside the quote. */
+function unquote(line) {
+  const { depth, rest } = container(line)
+  return { depth, rest: depth ? rest.replace(/^ /, '') : rest }
+}
+
+/** Indented code. Inside an open section an indented <details> tag is still markup, so sections pair up. */
+function indented(line, open) {
+  const { rest } = unquote(line)
+  return /^(?: {4}|\t)\s*\S/.test(rest) && !(open > 0 && /^\s*<\/?(?:details|summary)\b/i.test(rest))
+}
+
+/** Last line of the indented code block starting at `from`. */
+function indentEnd(lines, from, open) {
+  const { depth } = unquote(lines[from])
+  let end = from
+  for (let j = from + 1; j < lines.length; j++) {
+    const line = unquote(lines[j])
+    if (line.depth !== depth) break
+    if (indented(lines[j], open)) end = j
+    else if (line.rest.trim()) break
+  }
+  return end
+}
+
+/** Four spaces count as code only at the start, after a blank line or on entering a quote. */
+function startsBlock(lines, i) {
+  if (i === 0) return true
+  const before = unquote(lines[i - 1])
+  return !before.rest.trim() || before.depth < unquote(lines[i]).depth
 }
 
 /** Index of the line closing the fence at `from`, or of the last line that belongs to it. */
@@ -82,16 +101,21 @@ function protect(text) {
   const keep = (code, lang, mark, prefix) => `\u0000${blocks.push({ code, lang, mark, prefix }) - 1}\u0000`
   const lines = text.split('\n')
   const out = []
+  let sections = 0 // <details> currently open
+  const pass = line => {
+    const text = line.replace(/`[^`]*`/g, '')
+    sections += (text.match(/<details\b/gi)?.length ?? 0) - (text.match(/<\/details>/gi)?.length ?? 0)
+    out.push(line)
+  }
   for (let i = 0; i < lines.length; i++) {
     const open = FENCE.exec(lines[i])
     // ```x``` on one line is a code span, not a fence
     if (!open || (open[2][0] === '`' && open[4].includes('`'))) {
-      // four spaces after a blank line is code too
-      if (indented(lines[i]) && !lines[i - 1]?.trim()) {
-        const end = indentEnd(lines, i)
+      if (indented(lines[i], sections) && startsBlock(lines, i)) {
+        const end = indentEnd(lines, i, sections)
         out.push(keep(lines.slice(i, end + 1).join('\n'), 'indented'))
         i = end
-      } else out.push(lines[i])
+      } else pass(lines[i])
       continue
     }
     const [, prefix, mark, lang] = open

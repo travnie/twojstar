@@ -226,3 +226,11 @@ test('indented code blocks stay untouched', () => {
   assert.ok(condense(`Example:\n\n${code}\n\nDone <b>now</b>`, 5000).includes(code))
   assert.equal(condense('<details><summary>S</summary>\n\n    </details>', 5000), '▸ S')
 })
+
+test('quoted and literal-tag indented code stays untouched', () => {
+  const quoted = '>     <b>x</b>\n>     <!-- y -->'
+  assert.ok(condense(`> Example:\n>\n${quoted}`, 5000).includes(quoted))
+  assert.ok(condense(`text\n${quoted}`, 5000).includes(quoted))
+  const sample = '    <details><summary>a</summary>b</details>'
+  assert.ok(condense(`Markup:\n\n${sample}`, 5000).includes(sample))
+})
