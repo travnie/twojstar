@@ -56,10 +56,11 @@ const crawlerGroups = robots.split(/\r?\n\s*\r?\n/).filter(group => /^User-agent
 assert(crawlerGroups.some(group => /^User-agent:\s*\*\s*$/im.test(group)), "wildcard crawler group missing");
 assert(crawlerGroups.some(group => /^User-agent:\s*Googlebot\s*$/im.test(group)), "Googlebot crawler group missing");
 for (const group of crawlerGroups) {
-  assert(/^Allow: \/api\/providers$/m.test(group), "public provider manifest is blocked");
-  assert(group.includes("Disallow: /api/providers/"), "legacy provider API crawler guard is missing");
-  assert(!group.includes("Disallow: /health"), "public health is blocked");
-  assert(group.includes("Disallow: /api/"), "expensive API crawler guard is missing");
+  const rules = new Set(group.split(/\r?\n/).map(line => line.trim()));
+  assert(rules.has("Allow: /api/providers"), "public provider manifest is blocked");
+  assert(rules.has("Disallow: /api/providers/"), "legacy provider API crawler guard is missing");
+  assert(!rules.has("Disallow: /health"), "public health is blocked");
+  assert(rules.has("Disallow: /api/"), "expensive API crawler guard is missing");
 }
 assert(sitemap.includes(`<loc>${origin}/</loc>`), "sitemap application URL is missing");
 assert(llms.includes("# Streambench"), "llms.txt title is missing");
