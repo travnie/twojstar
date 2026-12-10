@@ -7,6 +7,8 @@ FeedDateTests.Run();
 FeedXmlTests.Run();
 ClassicCardTests.Run();
 await VerifyFirstHeadlinesAsync();
+await VerifySharedRefreshBudgetAsync();
+VerifyOverlappingRefreshCache();
 VerifyHeadlineSelectionEquivalence();
 await VerifyTitleReuseAsync();
 
@@ -101,6 +103,90 @@ static async Task VerifyTitleReuseAsync()
         items => preview = items, null, CancellationToken.None);
     if (preview is null || preview[0].FeedTitle != "Custom" || articles[0].FeedTitle != "Feed")
         throw new InvalidOperationException("Custom feed title must not mutate cached articles.");
+}
+
+static async Task VerifySharedRefreshBudgetAsync()
+{
+    var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    int entered = 0;
+    int active = 0;
+    int peak = 0;
+    Task<int> Queue(CancellationToken cancellationToken = default) =>
+        FeedClient.RunWithRefreshSlotAsync(async token =>
+        {
+            Interlocked.Increment(ref entered);
+            var count = Interlocked.Increment(ref active);
+            int previous = 0;
+            do
+            {
+                previous = Volatile.Read(ref peak);
+            } while (count > previous && Interlocked.CompareExchange(ref peak, count, previous) != previous);
+            try
+            {
+                await release.Task.WaitAsync(token);
+                return 1;
+            }
+            finally { Interlocked.Decrement(ref active); }
+        }, cancellationToken);
+
+    var firstBatch = Enumerable.Range(0, 8).Select(_ => Queue()).ToArray();
+    var secondBatch = Enumerable.Range(0, 8).Select(_ => Queue()).ToArray();
+    using var canceled = new CancellationTokenSource();
+    var waiting = Queue(canceled.Token);
+    try
+    {
+        if (Volatile.Read(ref entered) != 8 || Volatile.Read(ref peak) != 8)
+            throw new InvalidOperationException("Concurrent batches must share eight refresh slots.");
+        canceled.Cancel();
+        try
+        {
+            await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+            throw new InvalidOperationException("Canceled waiter entered the refresh budget.");
+        }
+        catch (OperationCanceledException) when (canceled.IsCancellationRequested) { }
+    }
+    finally { release.TrySetResult(true); }
+    await Task.WhenAll(firstBatch.Concat(secondBatch)).WaitAsync(TimeSpan.FromSeconds(5));
+    if (entered != 16 || peak != 8 || active != 0)
+        throw new InvalidOperationException("Shared refresh slots leaked or exceeded the limit.");
+
+    try
+    {
+        await FeedClient.RunWithRefreshSlotAsync<int>(
+            _ => throw new FormatException("Synthetic failure"), CancellationToken.None);
+        throw new InvalidOperationException("Expected synthetic failure.");
+    }
+    catch (FormatException) { }
+    // Saturate again: every slot must be available after cancellation and failure.
+    var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    int resumed = 0;
+    var resumedTasks = Enumerable.Range(0, 8).Select(_ =>
+        FeedClient.RunWithRefreshSlotAsync(async token =>
+        {
+            Interlocked.Increment(ref resumed);
+            await hold.Task.WaitAsync(token);
+            return true;
+        }, CancellationToken.None)).ToArray();
+    try
+    {
+        if (resumed != 8) throw new InvalidOperationException("Refresh slot leaked after failure.");
+    }
+    finally { hold.TrySetResult(true); }
+    await Task.WhenAll(resumedTasks).WaitAsync(TimeSpan.FromSeconds(5));
+}
+
+static void VerifyOverlappingRefreshCache()
+{
+    var batch = DateTimeOffset.UtcNow;
+    var now = batch.AddMinutes(1);
+    var success = batch.AddSeconds(1);
+    if (!FeedClient.CanReuseCachedEntry(success, null, null, batch, now) ||
+        FeedClient.CanReuseCachedEntry(batch.AddSeconds(-1), null, null, batch, now) ||
+        FeedClient.CanReuseCachedEntry(success, null, now, batch, now) ||
+        !FeedClient.CanReuseCachedEntry(success, now.AddMinutes(1), now, batch, now) ||
+        FeedClient.CanReuseCachedEntry(null, now, null, batch, now) ||
+        FeedClient.CanReuseCachedEntry(success, now, null, batch, now))
+        throw new InvalidOperationException("Overlap reuse must preserve publication deadlines and failure backoff.");
 }
 
 var directory = Directory.CreateTempSubdirectory("feedboard-test-");

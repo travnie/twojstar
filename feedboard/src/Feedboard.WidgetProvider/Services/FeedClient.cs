@@ -24,6 +24,7 @@ public sealed partial class FeedClient
     private static readonly TimeSpan BodyTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan SiteIconCacheTtl = TimeSpan.FromHours(24);
     private static readonly HttpClient Http = CreateHttpClient();
+    private static readonly SemaphoreSlim RefreshSlots = new(MaxFeedConcurrency, MaxFeedConcurrency);
     private static readonly ConcurrentDictionary<string, FeedCacheEntry> FeedCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> FeedRefreshLocks = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, SiteIconCacheEntry> SiteIconCache = new(StringComparer.OrdinalIgnoreCase);
@@ -34,9 +35,10 @@ public sealed partial class FeedClient
     public Task<IReadOnlyList<FeedArticle>> LoadAsync(IEnumerable<FeedSource> sources,
         Action<IReadOnlyList<FeedArticle>>? onFirstHeadlines, CancellationToken cancellationToken)
     {
+        var batchStartedAt = DateTimeOffset.UtcNow;
         var enabled = sources.Where(x => x.Enabled).ToList();
         var discoverRichIcons = enabled.Count <= MaxFeedsWithRichIconDiscovery;
-        return LoadEnabledAsync(enabled, (source, preview, token) => LoadSingleSafeAsync(source, discoverRichIcons, preview, token),
+        return LoadEnabledAsync(enabled, (source, preview, token) => LoadSingleSafeAsync(source, batchStartedAt, discoverRichIcons, preview, token),
             onFirstHeadlines, cancellationToken);
     }
 
@@ -135,22 +137,24 @@ public sealed partial class FeedClient
 
     private static async Task<IReadOnlyList<FeedArticle>> LoadSingleSafeAsync(
         FeedSource source,
+        DateTimeOffset batchStartedAt,
         bool discoverRichIcon,
         Action<IReadOnlyList<FeedArticle>>? publishPreview,
         CancellationToken cancellationToken)
     {
-        var requestStartedAt = DateTimeOffset.UtcNow;
         var refreshLock = FeedRefreshLocks.GetOrAdd(source.Url, _ => new SemaphoreSlim(1, 1));
         await refreshLock.WaitAsync(cancellationToken);
         try
         {
             FeedCache.TryGetValue(source.Url, out var cached);
-            if (ShouldUseCachedEntry(cached, requestStartedAt))
-                return await UseCachedArticlesAsync(source, cached!, discoverRichIcon, publishPreview, cancellationToken);
+            var now = DateTimeOffset.UtcNow;
+            if (cached is not null && CanReuseCachedEntry(
+                cached.LastSuccessAt, cached.RetryAfter, cached.NextScheduledRefreshAt, batchStartedAt, now))
+                return await UseCachedArticlesAsync(source, cached, discoverRichIcon, publishPreview, cancellationToken);
 
             try
             {
-                return await RefreshFeedAsync(source, cached, requestStartedAt, discoverRichIcon, publishPreview, cancellationToken);
+                return await RefreshFeedAsync(source, cached, now, discoverRichIcon, publishPreview, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -159,7 +163,7 @@ public sealed partial class FeedClient
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or JsonException or FormatException)
             {
                 Trace.TraceWarning($"Feedboard feed refresh failed for {source.Url}: {ex.Message}");
-                return ApplyCustomTitle(source, RegisterFeedFailure(source.Url, requestStartedAt));
+                return ApplyCustomTitle(source, RegisterFeedFailure(source.Url, now));
             }
         }
         finally
@@ -168,10 +172,22 @@ public sealed partial class FeedClient
         }
     }
 
-    private static bool ShouldUseCachedEntry(FeedCacheEntry? cached, DateTimeOffset requestStartedAt) =>
-        cached is not null &&
-        ((cached.LastSuccessAt is { } lastSuccess && lastSuccess >= requestStartedAt) ||
-         (cached.RetryAfter is { } retryAfter && retryAfter > DateTimeOffset.UtcNow));
+    internal static async Task<T> RunWithRefreshSlotAsync<T>(
+        Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    {
+        await RefreshSlots.WaitAsync(cancellationToken);
+        try { return await work(cancellationToken); }
+        finally { RefreshSlots.Release(); }
+    }
+
+    // Batch start, not worker start: reuse results from overlapping refreshes,
+    // even when a feed reaches the queue long after another pin fetched it.
+    internal static bool CanReuseCachedEntry(DateTimeOffset? lastSuccessAt, DateTimeOffset? retryAfter,
+        DateTimeOffset? nextScheduledRefreshAt, DateTimeOffset batchStartedAt, DateTimeOffset now) =>
+        retryAfter is { } retry
+            ? retry > now
+            : lastSuccessAt is { } success && success >= batchStartedAt &&
+              (nextScheduledRefreshAt is null || nextScheduledRefreshAt > now);
 
     private static async Task<IReadOnlyList<FeedArticle>> UseCachedArticlesAsync(
         FeedSource source,
@@ -181,7 +197,7 @@ public sealed partial class FeedClient
         CancellationToken cancellationToken)
     {
         var articles = await PublishAndEnrichAsync(source, cached.Articles, publishPreview,
-            discoverRichIcon ? (items, token) => EnrichFallbackIconsAsync(source.Url, items, token) : null,
+            discoverRichIcon ? (items, token) => EnrichFallbackIconsAsync(cached.IconSourceUrl ?? source.Url, items, token) : null,
             cancellationToken);
         if (!ReferenceEquals(articles, cached.Articles))
             FeedCache[source.Url] = cached with { Articles = articles };
@@ -196,24 +212,33 @@ public sealed partial class FeedClient
         Action<IReadOnlyList<FeedArticle>>? publishPreview,
         CancellationToken cancellationToken)
     {
+        var fetched = await RunWithRefreshSlotAsync(token =>
+            FetchFeedEntryAsync(source, cached, requestStartedAt, token), cancellationToken);
+        // Release the feed slot before icon enrichment; the icon task owns a separate slot.
+        return await UseCachedArticlesAsync(source, fetched, discoverRichIcon, publishPreview, cancellationToken);
+    }
+
+    private static async Task<FeedCacheEntry> FetchFeedEntryAsync(
+        FeedSource source, FeedCacheEntry? cached, DateTimeOffset requestStartedAt,
+        CancellationToken cancellationToken)
+    {
         using var response = await SendFeedRequestAsync(source, cached, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotModified && cached is not null)
         {
-            var updated = FeedCache.AddOrUpdate(
+            return FeedCache.AddOrUpdate(
                 source.Url,
                 cached with { FailureCount = 0, RetryAfter = null, LastSuccessAt = DateTimeOffset.UtcNow },
                 (_, current) => current with { FailureCount = 0, RetryAfter = null, LastSuccessAt = DateTimeOffset.UtcNow });
-            return await UseCachedArticlesAsync(source, updated, discoverRichIcon, publishPreview, cancellationToken);
         }
 
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is > MaxFeedBytes)
-            return ApplyCustomTitle(source, RegisterFeedFailure(source.Url, requestStartedAt));
+            return RegisterFailedEntry(source.Url, requestStartedAt);
 
         using var bodyCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         bodyCts.CancelAfter(BodyTimeout);
         using var buffer = await ReadFeedBodyAsync(response, bodyCts.Token);
-        if (buffer is null) return ApplyCustomTitle(source, RegisterFeedFailure(source.Url, requestStartedAt));
+        if (buffer is null) return RegisterFailedEntry(source.Url, requestStartedAt);
 
         var finalUrl = response.RequestMessage?.RequestUri?.ToString() ?? source.Url;
         var parseSource = source with { Url = finalUrl, Title = null };
@@ -222,19 +247,18 @@ public sealed partial class FeedClient
         parsed = DeduplicateForCache(parsed, now);
         var articles = TrimCachedArticles(parsed, now);
         var nextScheduledRefreshAt = NextScheduledRefresh(parsed, articles, now);
-        articles = await PublishAndEnrichAsync(source, articles, publishPreview,
-            discoverRichIcon ? (items, token) => EnrichFallbackIconsAsync(parseSource.Url, items, token) : null,
-            cancellationToken);
 
-        FeedCache[source.Url] = new FeedCacheEntry(
+        var entry = new FeedCacheEntry(
             articles,
             response.Headers.ETag?.ToString(),
             response.Content.Headers.LastModified,
             FailureCount: 0,
             RetryAfter: null,
             LastSuccessAt: DateTimeOffset.UtcNow,
-            NextScheduledRefreshAt: nextScheduledRefreshAt);
-        return ApplyCustomTitle(source, articles);
+            NextScheduledRefreshAt: nextScheduledRefreshAt,
+            IconSourceUrl: finalUrl);
+        FeedCache[source.Url] = entry;
+        return entry;
     }
 
     internal static async Task<IReadOnlyList<FeedArticle>> PublishAndEnrichAsync(
@@ -361,22 +385,25 @@ public sealed partial class FeedClient
     private static bool IsForbiddenXmlControl(byte value) =>
         value is >= 1 and <= 8 or 11 or 12 or >= 14 and <= 31;
 
-    private static IReadOnlyList<FeedArticle> RegisterFeedFailure(string feedUrl, DateTimeOffset requestStartedAt)
+    private static IReadOnlyList<FeedArticle> RegisterFeedFailure(string feedUrl, DateTimeOffset requestStartedAt) =>
+        RegisterFailedEntry(feedUrl, requestStartedAt).Articles;
+
+    private static FeedCacheEntry RegisterFailedEntry(string feedUrl, DateTimeOffset requestStartedAt)
     {
-        var updated = FeedCache.AddOrUpdate(
+        return FeedCache.AddOrUpdate(
             feedUrl,
             _ => FailedEntry(Array.Empty<FeedArticle>(), 1),
             (_, current) => current.LastSuccessAt is { } success && success > requestStartedAt
                 ? current
                 : FailedEntry(current.Articles, Math.Min(current.FailureCount + 1, 5), current));
-        return updated.Articles;
+
     }
 
     private static FeedCacheEntry FailedEntry(IReadOnlyList<FeedArticle> articles, int failures, FeedCacheEntry? current = null)
     {
         var delayMinutes = Math.Min(5 * (1 << (failures - 1)), 60);
         return new FeedCacheEntry(articles, current?.ETag, current?.LastModified, failures,
-            DateTimeOffset.UtcNow.AddMinutes(delayMinutes), current?.LastSuccessAt, current?.NextScheduledRefreshAt);
+            DateTimeOffset.UtcNow.AddMinutes(delayMinutes), current?.LastSuccessAt, current?.NextScheduledRefreshAt, current?.IconSourceUrl);
     }
 
     internal static IReadOnlyList<FeedArticle> DeduplicateForCache(IEnumerable<FeedArticle> articles, DateTimeOffset now) =>
@@ -436,6 +463,7 @@ public sealed partial class FeedClient
 
     private static async Task<string?> GetSiteIconAsync(string feedUrl, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Uri.TryCreate(feedUrl, UriKind.Absolute, out var feedUri)) return null;
         var origin = feedUri.GetLeftPart(UriPartial.Authority) + "/";
         var now = DateTimeOffset.UtcNow;
@@ -447,7 +475,8 @@ public sealed partial class FeedClient
             }
 
             var replacement = new SiteIconCacheEntry(
-                new Lazy<Task<string?>>(() => DiscoverSiteIconAsync(origin), LazyThreadSafetyMode.ExecutionAndPublication),
+                new Lazy<Task<string?>>(() => DiscoverSiteIconAsync(origin),
+                    LazyThreadSafetyMode.ExecutionAndPublication),
                 now + SiteIconCacheTtl);
             if (cached is null)
             {
@@ -464,38 +493,9 @@ public sealed partial class FeedClient
     {
         try
         {
+            // Bound queueing and HTTP work with one deadline, independent of individual waiters.
             using var timeoutCts = new CancellationTokenSource(BodyTimeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, origin);
-            request.Headers.Accept.Clear();
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
-            using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > MaxSiteHtmlBytes) return null;
-
-            await using var stream = await response.Content.ReadAsStreamAsync(timeoutCts.Token);
-            using var raw = new MemoryStream();
-            var chunk = new byte[16 * 1024];
-            while (true)
-            {
-                var read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), timeoutCts.Token);
-                if (read == 0) break;
-                if (raw.Length + read > MaxSiteHtmlBytes) return null;
-                await raw.WriteAsync(chunk.AsMemory(0, read), timeoutCts.Token);
-            }
-
-            raw.Position = 0;
-            using var reader = new StreamReader(raw, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: false);
-            var html = await reader.ReadToEndAsync(timeoutCts.Token);
-
-            // This deliberately uses a bounded lightweight tokenizer rather than a full HTML DOM parser.
-            foreach (Match tag in LinkTagRegex().Matches(html))
-            {
-                var value = tag.Value;
-                var rel = AttributeValue(value, "rel");
-                if (rel is null || !rel.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(token => token.Equals("icon", StringComparison.OrdinalIgnoreCase))) continue;
-                var href = AttributeValue(value, "href");
-                var resolved = ResolveUrl(response.RequestMessage?.RequestUri?.ToString() ?? origin, WebUtility.HtmlDecode(href));
-                if (!string.IsNullOrWhiteSpace(resolved)) return resolved;
-            }
+            return await RunWithRefreshSlotAsync(token => DiscoverSiteIconCoreAsync(origin, token), timeoutCts.Token);
         }
         catch (OperationCanceledException ex)
         {
@@ -510,6 +510,42 @@ public sealed partial class FeedClient
             Trace.TraceWarning($"Feedboard site icon discovery I/O failed for {origin}: {ex.Message}");
         }
 
+        return null;
+    }
+
+    private static async Task<string?> DiscoverSiteIconCoreAsync(string origin, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, origin);
+        request.Headers.Accept.Clear();
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > MaxSiteHtmlBytes) return null;
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var raw = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        while (true)
+        {
+            var read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken);
+            if (read == 0) break;
+            if (raw.Length + read > MaxSiteHtmlBytes) return null;
+            await raw.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
+        }
+
+        raw.Position = 0;
+        using var reader = new StreamReader(raw, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: false);
+        var html = await reader.ReadToEndAsync(cancellationToken);
+
+        // This deliberately uses a bounded lightweight tokenizer rather than a full HTML DOM parser.
+        foreach (Match tag in LinkTagRegex().Matches(html))
+        {
+            var value = tag.Value;
+            var rel = AttributeValue(value, "rel");
+            if (rel is null || !rel.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(token => token.Equals("icon", StringComparison.OrdinalIgnoreCase))) continue;
+            var href = AttributeValue(value, "href");
+            var resolved = ResolveUrl(response.RequestMessage?.RequestUri?.ToString() ?? origin, WebUtility.HtmlDecode(href));
+            if (!string.IsNullOrWhiteSpace(resolved)) return resolved;
+        }
         return null;
     }
 
@@ -663,7 +699,8 @@ public sealed partial class FeedClient
         int FailureCount,
         DateTimeOffset? RetryAfter,
         DateTimeOffset? LastSuccessAt,
-        DateTimeOffset? NextScheduledRefreshAt);
+        DateTimeOffset? NextScheduledRefreshAt,
+        string? IconSourceUrl = null);
     private sealed record SiteIconCacheEntry(Lazy<Task<string?>> Value, DateTimeOffset ExpiresAt);
 
     [GeneratedRegex("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex LinkTagRegex();
