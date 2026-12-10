@@ -1,7 +1,8 @@
 # lean-context
 
-Trims noisy tool results before the model reads them. A `PostToolUse` command hook (needs `node` on PATH), so it runs in
-Claude Code (terminal, desktop, cloud) and Cowork. Chat ignores hooks.
+Trims noisy tool results before the model reads them. A `PostToolUse` command hook (needs `node` on PATH). Command hooks
+are documented to load in Claude Code (terminal, desktop, cloud) and Cowork; only the terminal has been tested. Chat
+ignores hooks.
 
 Claude-only: hand-written manifest, deliberately outside the ChatGPT/Codex registry and the generated marketplace, which
 require skills.
