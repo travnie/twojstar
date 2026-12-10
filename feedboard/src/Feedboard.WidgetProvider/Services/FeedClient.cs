@@ -23,8 +23,10 @@ public sealed partial class FeedClient
     private const int MaxFeedsWithRichIconDiscovery = 32;
     private static readonly TimeSpan BodyTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan SiteIconCacheTtl = TimeSpan.FromHours(24);
+    private static readonly TimeSpan SiteIconRetryTtl = TimeSpan.FromMinutes(5);
     private static readonly HttpClient Http = CreateHttpClient();
     private static readonly SemaphoreSlim RefreshSlots = new(MaxFeedConcurrency, MaxFeedConcurrency);
+    private static readonly SemaphoreSlim IconSlots = new(2, 2);
     private static readonly ConcurrentDictionary<string, FeedCacheEntry> FeedCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> FeedRefreshLocks = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, SiteIconCacheEntry> SiteIconCache = new(StringComparer.OrdinalIgnoreCase);
@@ -474,10 +476,7 @@ public sealed partial class FeedClient
                 return await cached.Value.Value.WaitAsync(cancellationToken);
             }
 
-            var replacement = new SiteIconCacheEntry(
-                new Lazy<Task<string?>>(() => DiscoverSiteIconAsync(origin),
-                    LazyThreadSafetyMode.ExecutionAndPublication),
-                now + SiteIconCacheTtl);
+            var replacement = new SiteIconCacheEntry(origin, now);
             if (cached is null)
             {
                 if (SiteIconCache.TryAdd(origin, replacement)) return await replacement.Value.Value.WaitAsync(cancellationToken);
@@ -495,7 +494,13 @@ public sealed partial class FeedClient
         {
             // Bound queueing and HTTP work with one deadline, independent of individual waiters.
             using var timeoutCts = new CancellationTokenSource(BodyTimeout);
-            return await RunWithRefreshSlotAsync(token => DiscoverSiteIconCoreAsync(origin, token), timeoutCts.Token);
+            // Optional discovery must leave capacity for primary feed downloads.
+            await IconSlots.WaitAsync(timeoutCts.Token);
+            try
+            {
+                return await RunWithRefreshSlotAsync(token => DiscoverSiteIconCoreAsync(origin, token), timeoutCts.Token);
+            }
+            finally { IconSlots.Release(); }
         }
         catch (OperationCanceledException ex)
         {
@@ -508,6 +513,10 @@ public sealed partial class FeedClient
         catch (IOException ex)
         {
             Trace.TraceWarning($"Feedboard site icon discovery I/O failed for {origin}: {ex.Message}");
+        }
+        catch (RegexMatchTimeoutException ex)
+        {
+            Trace.TraceWarning($"Feedboard site icon markup parsing timed out for {origin}: {ex.Message}");
         }
 
         return null;
@@ -539,20 +548,22 @@ public sealed partial class FeedClient
         // This deliberately uses a bounded lightweight tokenizer rather than a full HTML DOM parser.
         foreach (Match tag in LinkTagRegex().Matches(html))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var value = tag.Value;
-            var rel = AttributeValue(value, "rel");
+            var rel = AttributeValue(value, "rel", cancellationToken);
             if (rel is null || !rel.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(token => token.Equals("icon", StringComparison.OrdinalIgnoreCase))) continue;
-            var href = AttributeValue(value, "href");
+            var href = AttributeValue(value, "href", cancellationToken);
             var resolved = ResolveUrl(response.RequestMessage?.RequestUri?.ToString() ?? origin, WebUtility.HtmlDecode(href));
             if (!string.IsNullOrWhiteSpace(resolved)) return resolved;
         }
         return null;
     }
 
-    private static string? AttributeValue(string tag, string name)
+    private static string? AttributeValue(string tag, string name, CancellationToken cancellationToken)
     {
         foreach (Match match in HtmlAttributeRegex().Matches(tag))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!match.Groups[1].Value.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
             if (match.Groups[3].Success) return match.Groups[3].Value;
             if (match.Groups[4].Success) return match.Groups[4].Value;
@@ -701,10 +712,27 @@ public sealed partial class FeedClient
         DateTimeOffset? LastSuccessAt,
         DateTimeOffset? NextScheduledRefreshAt,
         string? IconSourceUrl = null);
-    private sealed record SiteIconCacheEntry(Lazy<Task<string?>> Value, DateTimeOffset ExpiresAt);
+    private sealed class SiteIconCacheEntry
+    {
+        private long _expiresAtTicks;
+        public DateTimeOffset ExpiresAt => new(Interlocked.Read(ref _expiresAtTicks), TimeSpan.Zero);
+        public Lazy<Task<string?>> Value { get; }
 
-    [GeneratedRegex("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex LinkTagRegex();
-    [GeneratedRegex("([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:((?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex HtmlAttributeRegex();
+        public SiteIconCacheEntry(string origin, DateTimeOffset now)
+        {
+            _expiresAtTicks = (now + SiteIconCacheTtl).UtcTicks;
+            Value = new Lazy<Task<string?>>(async () =>
+            {
+                var icon = await DiscoverSiteIconAsync(origin);
+                var ttl = icon is null ? SiteIconRetryTtl : SiteIconCacheTtl;
+                Interlocked.Exchange(ref _expiresAtTicks, (DateTimeOffset.UtcNow + ttl).UtcTicks);
+                return icon;
+            }, LazyThreadSafetyMode.ExecutionAndPublication);
+        }
+    }
+
+    [GeneratedRegex("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)] private static partial Regex LinkTagRegex();
+    [GeneratedRegex("([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:((?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)] private static partial Regex HtmlAttributeRegex();
     [GeneratedRegex("<img[^>]+src=[\\\"']([^\\\"']+)[\\\"']", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex ImgSrcRegex();
     [GeneratedRegex("<[^>]+>")] private static partial Regex HtmlTagRegex();
     [GeneratedRegex("\\s+")] private static partial Regex WhitespaceRegex();
