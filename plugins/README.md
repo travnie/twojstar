@@ -34,4 +34,6 @@ From [Plugin Packages runs on main](https://github.com/travnie/twojstar/actions/
 
 [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins) · [Private App binding rules](https://developers.openai.com/plugins/deploy/submission-errors) · [Claude marketplace setup](CLAUDE_MARKETPLACE.md).
 
+[lean-context](lean-context/) is a Claude-only hook plugin, outside the registry and the generated marketplace.
+
 [SpaceMolt plugin](spacemolt/) owns its packaged skill; its CLI/gateway live in [`../spacemolt/`](../spacemolt/). Legacy `spacemolt/plugin` symlink is compatibility only; on Windows use `plugins/spacemolt/`.

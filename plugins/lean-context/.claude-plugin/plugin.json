@@ -1,0 +1,12 @@
+{
+  "name": "lean-context",
+  "version": "0.2.0",
+  "description": "Condenses long bot comments (CodeRabbit, Kanarek, Codex, Mergify...) in PR notifications and GitHub MCP review reads, and oversized docs search results. Code blocks stay intact; the untouched original is saved to a file named in the result.",
+  "author": {
+    "name": "twojstar",
+    "url": "https://github.com/travnie/twojstar"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/plugins/lean-context",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "ISC"
+}
