@@ -52,7 +52,12 @@ assert(index.includes('application/ld+json'), "JSON-LD is missing");
 
 assert(robots.includes(`Sitemap: ${origin}/sitemap.xml`), "robots sitemap URL is missing");
 assert(robots.includes("Content-Signal: ai-train=yes, search=yes, ai-input=yes"), "robots Content-Signal policy is missing");
-assert(robots.includes("Disallow: /api/"), "API crawler rule is missing");
+const crawlerGroups = robots.split(/\r?\n\s*\r?\n/).filter(group => group.includes("User-agent:"));
+for (const group of crawlerGroups) {
+  assert(group.includes("Allow: /api/providers$"), "public provider manifest is blocked");
+  assert(!group.includes("Disallow: /health"), "public health is blocked");
+  assert(group.includes("Disallow: /api/"), "expensive API crawler guard is missing");
+}
 assert(sitemap.includes(`<loc>${origin}/</loc>`), "sitemap application URL is missing");
 assert(llms.includes("# Streambench"), "llms.txt title is missing");
 const durable = "https://streambench.bartek.lol";

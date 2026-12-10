@@ -39,6 +39,7 @@ function json(body: unknown, status = 200, cacheControl = "no-store"): Response 
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": cacheControl,
+      "x-robots-tag": "noindex",
     },
   });
 }
