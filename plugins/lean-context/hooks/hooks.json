@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "ReadNotifications|mcp__.*(__pull_request_read|__search_claude_code_docs|__search_claude_ai_documentation|__search_openai_docs|__search_documents|__microsoft_docs_search|__search_cloudflare_documentation|cloudflare__docs)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/condense.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

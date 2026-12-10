@@ -1,0 +1,27 @@
+name: lean-context
+
+on:
+  pull_request:
+    paths:
+      - plugins/lean-context/**
+      - .github/workflows/lean-context.yml
+  push:
+    branches: [main]
+    paths:
+      - plugins/lean-context/**
+      - .github/workflows/lean-context.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: node --test plugins/lean-context/tests/*.test.mjs
