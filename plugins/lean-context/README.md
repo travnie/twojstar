@@ -14,7 +14,7 @@ require skills.
 
 Humans, `claudiusz69`, CI events, page fetches and every other tool pass untouched. Code is never rewritten: it stays as
 it was, or leaves together with the folded section or cut tail that held it. A trimmed result names a file with the
-original, in a per-user directory under the OS temp dir, kept for 7 days. Any hook error leaves the result as it was.
+original, in a per-user directory under the OS temp dir; files older than 7 days are removed on the next save. Any hook error leaves the result as it was.
 
 ## Package
 

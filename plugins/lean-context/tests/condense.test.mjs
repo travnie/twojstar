@@ -177,3 +177,40 @@ test('the Google plugin server name matches', () => {
   event.tool_name = 'mcp__plugin_google_google-developer-knowledge__search_documents'
   assert.ok(transform(event))
 })
+
+test('short bot comments and own bot pass; edited status comments are trimmed', () => {
+  const event = (kind, author, comment) => ({
+    tool_name: 'ReadNotifications',
+    tool_response: `<event kind="${kind}">\n${JSON.stringify({ author, author_type: 'Bot', comment })}\n</event>`,
+  })
+  const long = filler.repeat(3)
+  assert.equal(transform(event('pr.review_comment', 'x[bot]', 'a'.repeat(700))), undefined)
+  assert.equal(transform(event('pr.review_comment', 'claudiusz69[bot]', long)), undefined)
+  const { output } = transform(event('pr.comment.edited', 'x[bot]', '<!-- ' + long + ' -->ok'))
+  assert.ok(output.endsWith('</event>'))
+  assert.deepEqual(JSON.parse(output.split('\n')[1]), { author: 'x[bot]', author_type: 'Bot', comment: 'ok' })
+})
+
+test('a fence closes only inside its own container', () => {
+  const deep = `${fence}md\n    ${fence}\n> ${fence}\n<b>x</b>\n${fence}`
+  assert.ok(condense(deep, 5000).includes(deep))
+  assert.match(condense(`> ${fence}\n> code\n<b>after</b>`, 5000), /\nafter$/)
+})
+
+test('JSON hits keep ids and never carry unmarked half code', () => {
+  const hit = { parent: 'documents/' + 'p'.repeat(700), content: `${fence}sh\n${'echo 😀\n'.repeat(2000)}${fence}` }
+  const { output } = transform({
+    tool_name: 'mcp__claude_ai_Google_Developer__search_documents',
+    tool_response: [{ type: 'text', text: JSON.stringify({ results: [hit] }) }],
+  })
+  const [out] = JSON.parse(output[0].text).results
+  assert.equal(out.parent, hit.parent)
+  assert.match(out.content, /\[code cut\]\n```\n… \[\+\d+ chars\]$/)
+  assert.ok(out.content.isWellFormed())
+})
+
+test('a cut quoted block keeps its quote prefix', () => {
+  const text = `Title: x\n> ${fence}sh\n${'> echo hello\n'.repeat(1000)}> ${fence}`
+  const { output } = transform({ tool_name: 'mcp__a__search_openai_docs', tool_response: [{ type: 'text', text }] })
+  assert.match(output[0].text, /\n> … \[code cut\]\n> ```\n/)
+})

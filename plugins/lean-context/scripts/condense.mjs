@@ -40,15 +40,30 @@ function drop(s, re, to = '') {
 
 // ---- code protection ----
 
-function closes(line, mark) {
-  const rest = line.replace(/^(?:[ \t]*>)*[ \t]*/, '').trimEnd()
-  return rest.length >= mark.length && [...rest].every(c => c === mark[0])
+/** Blockquote depth and the text after the last quote marker. */
+function container(line) {
+  const quote = /^(?:[ \t]*>)*/.exec(line)[0]
+  return { depth: quote.split('>').length - 1, rest: line.slice(quote.length) }
+}
+
+/** Index of the line closing the fence at `from`, or of the last line that belongs to it. */
+function fenceEnd(lines, from, prefix, mark) {
+  const open = { depth: prefix.split('>').length - 1, indent: prefix.length - prefix.lastIndexOf('>') - 1 }
+  for (let j = from + 1; j < lines.length; j++) {
+    const { depth, rest } = container(lines[j])
+    if (depth < open.depth) return j - 1 // the quote ended, and the block with it
+    const code = rest.trim()
+    const indent = rest.length - rest.trimStart().length
+    const bare = code.length >= mark.length && [...code].every(c => c === mark[0])
+    if (bare && depth === open.depth && indent <= open.indent + 3) return j
+  }
+  return lines.length - 1
 }
 
 /** Swaps fenced blocks and inline code for placeholders so no cleanup touches code. */
 function protect(text) {
   const blocks = []
-  const keep = (code, lang, mark) => `\u0000${blocks.push({ code, lang, mark }) - 1}\u0000`
+  const keep = (code, lang, mark, prefix) => `\u0000${blocks.push({ code, lang, mark, prefix }) - 1}\u0000`
   const lines = text.split('\n')
   const out = []
   for (let i = 0; i < lines.length; i++) {
@@ -58,10 +73,9 @@ function protect(text) {
       out.push(lines[i])
       continue
     }
-    const [, , mark, lang] = open
-    let j = i + 1
-    while (j < lines.length && !closes(lines[j], mark)) j++
-    out.push(keep(lines.slice(i, j + 1).join('\n'), lang.toLowerCase(), mark))
+    const [, prefix, mark, lang] = open
+    const j = fenceEnd(lines, i, prefix, mark)
+    out.push(keep(lines.slice(i, j + 1).join('\n'), lang.toLowerCase(), mark, prefix))
     i = j
   }
   const masked = out.join('\n').replace(SPAN, m => keep(m, 'inline'))
@@ -238,19 +252,25 @@ function head(text, max) {
   if (text.length <= max) return text
   let at = text.lastIndexOf('\n', max)
   if (at < max / 2) at = max
+  if (/[\ud800-\udbff]/.test(text[at - 1] ?? '')) at-- // not between the halves of one character
   const inside = blockAt(text, at)
   const mark = inside && inside.block.lang !== 'inline' ? inside.block.mark : undefined
   if (inside && (!mark || inside.start >= max / 4)) at = inside.start
   let out = text.slice(0, at).trimEnd()
   // A cut block says so before it is closed, so it cannot pass for complete code.
-  if (mark && at > inside.start) out += `\n… [code cut]\n${mark}`
+  if (mark && at > inside.start) {
+    // same quote or list indentation as the opener, without starting a new list item
+    const lead = inside.block.prefix.replace(/[-*+]|\d+[.)]/g, m => ' '.repeat(m.length))
+    out += `\n${lead}… [code cut]\n${lead}${mark}`
+  }
   return `${out}\n… [+${text.length - at} chars]`
 }
 
 /** Stays valid JSON with every hit: only long string fields get shorter. */
 function trimJson(parsed, budget) {
   const walk = (v, key, max) => {
-    if (typeof v === 'string') return v.length <= max || /url|link|href/i.test(key) ? v : `${v.slice(0, max)}…`
+    // links and ids (Google's `parent`) are what a follow-up fetch needs
+    if (typeof v === 'string') return /url|link|href|^(parent|id|name)$/i.test(key) ? v : head(v, max)
     if (Array.isArray(v)) return v.map(x => walk(x, key, max))
     if (!v || typeof v !== 'object') return v
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k, max)]))
