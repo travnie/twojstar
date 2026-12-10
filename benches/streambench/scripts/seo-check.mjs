@@ -52,9 +52,12 @@ assert(index.includes('application/ld+json'), "JSON-LD is missing");
 
 assert(robots.includes(`Sitemap: ${origin}/sitemap.xml`), "robots sitemap URL is missing");
 assert(robots.includes("Content-Signal: ai-train=yes, search=yes, ai-input=yes"), "robots Content-Signal policy is missing");
-const crawlerGroups = robots.split(/\r?\n\s*\r?\n/).filter(group => group.includes("User-agent:"));
+const crawlerGroups = robots.split(/\r?\n\s*\r?\n/).filter(group => /^User-agent:/im.test(group));
+assert(crawlerGroups.some(group => /^User-agent:\s*\*\s*$/im.test(group)), "wildcard crawler group missing");
+assert(crawlerGroups.some(group => /^User-agent:\s*Googlebot\s*$/im.test(group)), "Googlebot crawler group missing");
 for (const group of crawlerGroups) {
-  assert(group.includes("Allow: /api/providers$"), "public provider manifest is blocked");
+  assert(/^Allow: \/api\/providers$/m.test(group), "public provider manifest is blocked");
+  assert(group.includes("Disallow: /api/providers/"), "legacy provider API crawler guard is missing");
   assert(!group.includes("Disallow: /health"), "public health is blocked");
   assert(group.includes("Disallow: /api/"), "expensive API crawler guard is missing");
 }

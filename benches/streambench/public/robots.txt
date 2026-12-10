@@ -38,13 +38,15 @@ User-agent: CCBot
 User-agent: SemanticScholarBot
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 Allow: /
-Allow: /api/providers$
+Allow: /api/providers
+Disallow: /api/providers/
 Disallow: /api/
 
 User-agent: *
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 Allow: /
-Allow: /api/providers$
+Allow: /api/providers
+Disallow: /api/providers/
 Disallow: /api/
 
 Sitemap: https://streambench.bartek.lol/sitemap.xml
