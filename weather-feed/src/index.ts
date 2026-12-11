@@ -89,11 +89,7 @@ The dashboard combines several weather sources instead of presenting a single-pr
 - [TRAVNY hub](https://bartek.lol/)
 `;
 
-const LLMS = `# Pogoda Chrzanów · Kościelec
-
-> Multi-source local weather dashboard with air quality, pollen and IMGW warnings.
-
-## Resources
+const LLMS_RESOURCES = `## Resources
 
 - [Dashboard](${SITE_ORIGIN}/index.md): Markdown description of the local weather dashboard.
 - [Current state JSON](${SITE_ORIGIN}/state.json): machine-readable current ensemble.
@@ -101,9 +97,16 @@ const LLMS = `# Pogoda Chrzanów · Kościelec
 - [IMGW warnings feed](${SITE_ORIGIN}/warnings.atom): warning-only Atom feed.
 - [Full LLM guide](${SITE_ORIGIN}/llms-full.txt): complete weather-service guide in one file.
 - [API catalog](${SITE_ORIGIN}/.well-known/api-catalog): RFC 9727 read-only weather API discovery.
+- [OpenAPI](${SITE_ORIGIN}/openapi.json): weather endpoints, output formats and health.
 - [Agent Skills](${SITE_ORIGIN}/.well-known/agent-skills/index.json): verified read-only weather skill.
 - WebMCP: read_weather_state exposes the current published state on supporting browser hosts.
-- [TRAVNY hub](https://bartek.lol/): related tools and services.
+- [TRAVNY hub](https://bartek.lol/): related tools and services.`;
+
+const LLMS = `# Pogoda Chrzanów · Kościelec
+
+> Multi-source local weather dashboard with air quality, pollen and IMGW warnings.
+
+${LLMS_RESOURCES}
 `;
 
 const LLMS_FULL = `# Pogoda Chrzanów · Kościelec full documentation
@@ -116,21 +119,14 @@ Description: Complete LLM-oriented guide to the TRAVNY multi-source weather serv
 
 The service combines Open-Meteo, OpenWeather, Visual Crossing, Vaisala Xweather, Pirate Weather and IMGW data where available. The dashboard presents an ensemble rather than pretending one provider is authoritative. It includes current temperature, feels-like temperature, humidity, wind, conditions, air quality, pollen and active IMGW warnings.
 
-## Public data
-
-- [Current state JSON](${SITE_ORIGIN}/state.json): current machine-readable ensemble.
-- [Weather changes Atom feed](${SITE_ORIGIN}/feed.atom): meaningful condition and forecast changes.
-- [IMGW warnings Atom feed](${SITE_ORIGIN}/warnings.atom): active warning changes.
-- [Markdown dashboard page](${SITE_ORIGIN}/index.md): concise page description.
-- WebMCP tool: read_weather_state reads the same public state through the visible page on supporting browser hosts.
+${LLMS_RESOURCES}
 
 ## Freshness
 
 Current observations are refreshed on the Worker schedule and health status tracks staleness. Consumers should prefer timestamps published in JSON/feed payloads over assuming a successful HTTP response is fresh.
 
-## Related
+## Source
 
-- [TRAVNY hub](https://bartek.lol/)
 - [Source](https://github.com/travnie/twojstar/tree/main/weather-feed)
 `;
 
