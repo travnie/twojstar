@@ -32,11 +32,24 @@ The normal application keeps user payloads in browser state. A portable build is
 
 On browser hosts that implement WebMCP, the application exposes `read_code_state`, `set_qr_code`, `set_barcode` and `export_code`. Tool calls operate on the visible UI state.
 
-### Public resources
+### Agent discovery
 
+- [ARD manifest](https://codebench.bartek.lol/.well-known/ard.json): truthful browser WebMCP capabilities.
+- [Agent Skill index](https://codebench.bartek.lol/.well-known/agent-skills/index.json): browser-use instructions with content hash.
+- Browser tools require the active page and a WebMCP-capable browser; no remote MCP or user-upload API.
+
+## Public resources
+
+- [Concise LLM guide](https://codebench.bartek.lol/llms.txt)
 - [Markdown application page](https://codebench.bartek.lol/index.md)
 - [Application](https://codebench.bartek.lol/)
 - [Source](https://github.com/travnie/twojstar/tree/main/benches/codebench)
 - [TRAVNY hub](https://bartek.lol/)
 
 Website icons: optional direct /favicon.ico lookup; CORS required.
+
+## Related TRAVNY tools
+
+- [Streambench](https://streambench.bartek.lol/): IPTV, radio, HLS and playlist workshop.
+- [Doc Bench](https://docbench.bartek.lol/): local-first document and PDF studio.
+- [Weather](https://weather.travny.workers.dev/): local weather ensemble.

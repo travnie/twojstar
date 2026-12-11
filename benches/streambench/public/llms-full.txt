@@ -25,11 +25,26 @@ The Worker exposes constrained provider catalog/playlist APIs used by the UI. `/
 
 On browser hosts implementing WebMCP, Streambench exposes `read_stream_state`, `search_streams`, `start_stream_playback` and `stop_stream_playback`. Tools operate on the existing UI state and loaded playlist.
 
+## Agent discovery
+
+- [ARD manifest](https://streambench.bartek.lol/.well-known/ard.json): truthful browser WebMCP capabilities.
+- [Agent Skill index](https://streambench.bartek.lol/.well-known/agent-skills/index.json): browser-use instructions with content hash.
+- [RFC 9727 API catalog](https://streambench.bartek.lol/.well-known/api-catalog): public provider API description and health.
+
 ## Public resources
 
+- [Concise LLM guide](https://streambench.bartek.lol/llms.txt)
 - [Markdown application page](https://streambench.bartek.lol/index.md)
 - [Application](https://streambench.bartek.lol/)
 - [Provider manifest](https://streambench.bartek.lol/api/providers)
 - [Health](https://streambench.bartek.lol/health)
 - [Source](https://github.com/travnie/twojstar/tree/main/benches/streambench)
 - [TRAVNY hub](https://bartek.lol/)
+
+## Related TRAVNY tools
+
+- [TVP IPTV](https://bartek.lol/tv/playlist.m3u): fresh TVP playlist endpoint.
+- [Codebench](https://codebench.bartek.lol/): QR and code utility.
+- [Doc Bench](https://docbench.bartek.lol/): local-first document and PDF studio.
+- [Weather](https://weather.travny.workers.dev/): local weather ensemble.
+- [Feeds](https://trvny.github.io/feedseek/): feed directory and generated RSS/Atom feeds.
