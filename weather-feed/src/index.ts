@@ -69,8 +69,6 @@ Sitemap: ${SITE_ORIGIN}/sitemap.xml
 const SITEMAP = `<?xml version="1.0" encoding="utf-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE_ORIGIN}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>
-  <url><loc>${SITE_ORIGIN}/feed.atom</loc><changefreq>hourly</changefreq></url>
-  <url><loc>${SITE_ORIGIN}/warnings.atom</loc><changefreq>hourly</changefreq></url>
 </urlset>
 `;
 const INDEX_MD = `# Pogoda Chrzanów · Kościelec
@@ -86,6 +84,7 @@ The dashboard combines several weather sources instead of presenting a single-pr
 - [IMGW warnings Atom feed](${SITE_ORIGIN}/warnings.atom)
 - [Concise LLM guide](${SITE_ORIGIN}/llms.txt)
 - [Full LLM guide](${SITE_ORIGIN}/llms-full.txt)
+- [API catalog](${SITE_ORIGIN}/.well-known/api-catalog)
 - [TRAVNY hub](https://bartek.lol/)
 `;
 
@@ -95,6 +94,7 @@ const LLMS_RESOURCES = `## Resources
 - [Current state JSON](${SITE_ORIGIN}/state.json): machine-readable current ensemble.
 - [Weather changes feed](${SITE_ORIGIN}/feed.atom): Atom feed of meaningful changes.
 - [IMGW warnings feed](${SITE_ORIGIN}/warnings.atom): warning-only Atom feed.
+- [ARD manifest](${SITE_ORIGIN}/.well-known/ard.json): public agent resources.
 - [API catalog](${SITE_ORIGIN}/.well-known/api-catalog): RFC 9727 read-only weather API discovery.
 - [OpenAPI](${SITE_ORIGIN}/openapi.json): weather endpoints, output formats and health.
 - [Agent Skills](${SITE_ORIGIN}/.well-known/agent-skills/index.json): verified read-only weather skill.

@@ -400,7 +400,7 @@ test("weather discovery routes do not require storage", async () => {
   const expected = {
     "/robots.txt": "https://weather.bartek.lol/sitemap.xml",
     "/webmcp.js": "read_weather_state",
-    "/sitemap.xml": "https://weather.bartek.lol/feed.atom",
+    "/sitemap.xml": "<loc>https://weather.bartek.lol/</loc>",
     "/index.md": "https://weather.bartek.lol/state.json",
     "/llms.txt": "https://weather.bartek.lol/index.md",
     "/llms-full.txt": "https://weather.bartek.lol/state.json",
@@ -414,6 +414,15 @@ test("weather discovery routes do not require storage", async () => {
     assert.equal(response.status, 200);
     const body = await response.text();
     assert.ok(body.includes(expectedUrl));
+    if (path === "/sitemap.xml") {
+      assert.equal((body.match(/<loc>/g) ?? []).length, 1);
+      assert.doesNotMatch(body, /feed\.atom|warnings\.atom|state\.json|\.well-known/);
+    }
+    if (path === "/llms.txt" || path === "/llms-full.txt") {
+      assert.ok(body.includes("/.well-known/ard.json"));
+      assert.ok(body.includes("/feed.atom"));
+      assert.ok(body.includes("/warnings.atom"));
+    }
     if (path === "/robots.txt") {
       assert.match(body, /Content-Signal: ai-train=yes, search=yes, ai-input=yes/);
       assert.match(body, /User-agent: OAI-SearchBot/);
