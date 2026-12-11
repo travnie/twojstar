@@ -27,6 +27,12 @@ Doc Bench edits arbitrary UTF-8 text and recognizes TXT/Markdown, JSON-family, Y
 
 PDF operations run locally in the browser. The application can convert DOCX to PDF in WebAssembly and export the current PDF state to DOCX locally. PDF→DOCX keeps the current page order, extracts text, inserts page breaks, and maps the edited PDF bookmark hierarchy to Word Heading 1–6 styles plus Word bookmarks; it is structure-first rather than a pixel-perfect layout clone. The PDF workspace can also preview and merge PDFs, reorder or delete pages, inspect and edit nested bookmark trees, preserve or remap bookmark destinations after page operations, optimize PDFs losslessly, optionally recompress images, enable Fast Web View and verify rebuilt output before download.
 
+## Additional document tools
+
+- Undo and redo through toolbar controls or keyboard shortcuts. History is local to the active document.
+- Smart merge JSON and JSONC in the document workspace. Convert JSON, JSONC, JSON5 and JSONL.
+- Recognize dotfiles and common Linux/Android config files with conservative content detection for unknown extensions.
+
 ## Privacy and portability
 
 User files are not uploaded to a Doc Bench backend. The application has no telemetry. A portable single-file build is published in the Benches rolling release for offline/local use.
@@ -41,8 +47,15 @@ In the open Files workspace, call `read_file_workspace` for local file IDs.
 returns groups with IDs, sizes and SHA-256 digests. Results omit names, paths
 and file bytes.
 
+## Agent discovery
+
+- [ARD manifest](https://docbench.bartek.lol/.well-known/ard.json): truthful browser WebMCP capabilities.
+- [Agent Skill index](https://docbench.bartek.lol/.well-known/agent-skills/index.json): browser-use instructions with content hash.
+- Browser tools require the active page and a WebMCP-capable browser; no remote MCP or user-upload API.
+
 ## Public resources
 
+- [Concise LLM guide](https://docbench.bartek.lol/llms.txt)
 - [Markdown application page](https://docbench.bartek.lol/index.md)
 - [Application](https://docbench.bartek.lol/)
 - [Source](https://github.com/travnie/twojstar/tree/main/benches/docbench)
@@ -56,3 +69,10 @@ JSON and JSONC files can be merged locally. Object roots are merged recursively;
 ## JSON conversion
 
 JSON tools are part of the text editor and appear for JSON, JSONC, JSON5 and JSONL. Conversion maps JSONL records to an array and requires an array for JSONL output. Comments are removed. JSON numeric lexemes are preserved; unsupported JSON5 numeric conversions are rejected rather than silently losing precision. Undo restores the previous document.
+
+## Related TRAVNY tools
+
+- [Streambench](https://streambench.bartek.lol/): IPTV, radio, HLS, M3U and XMLTV workshop.
+- [Codebench](https://codebench.bartek.lol/): local QR and barcode studio.
+- [Weather](https://weather.travny.workers.dev/): local weather ensemble.
+- [Feeds](https://trvny.github.io/feedseek/): feed directory and generated RSS/Atom feeds.
