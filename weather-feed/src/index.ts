@@ -95,7 +95,6 @@ const LLMS_RESOURCES = `## Resources
 - [Current state JSON](${SITE_ORIGIN}/state.json): machine-readable current ensemble.
 - [Weather changes feed](${SITE_ORIGIN}/feed.atom): Atom feed of meaningful changes.
 - [IMGW warnings feed](${SITE_ORIGIN}/warnings.atom): warning-only Atom feed.
-- [Full LLM guide](${SITE_ORIGIN}/llms-full.txt): complete weather-service guide in one file.
 - [API catalog](${SITE_ORIGIN}/.well-known/api-catalog): RFC 9727 read-only weather API discovery.
 - [OpenAPI](${SITE_ORIGIN}/openapi.json): weather endpoints, output formats and health.
 - [Agent Skills](${SITE_ORIGIN}/.well-known/agent-skills/index.json): verified read-only weather skill.
@@ -107,6 +106,7 @@ const LLMS = `# Pogoda Chrzanów · Kościelec
 > Multi-source local weather dashboard with air quality, pollen and IMGW warnings.
 
 ${LLMS_RESOURCES}
+- [Full LLM guide](${SITE_ORIGIN}/llms-full.txt): complete weather-service guide in one file.
 `;
 
 const LLMS_FULL = `# Pogoda Chrzanów · Kościelec full documentation
@@ -120,6 +120,7 @@ Description: Complete LLM-oriented guide to the TRAVNY multi-source weather serv
 The service combines Open-Meteo, OpenWeather, Visual Crossing, Vaisala Xweather, Pirate Weather and IMGW data where available. The dashboard presents an ensemble rather than pretending one provider is authoritative. It includes current temperature, feels-like temperature, humidity, wind, conditions, air quality, pollen and active IMGW warnings.
 
 ${LLMS_RESOURCES}
+- [Concise LLM guide](${SITE_ORIGIN}/llms.txt)
 
 ## Freshness
 
