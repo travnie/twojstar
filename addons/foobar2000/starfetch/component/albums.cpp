@@ -98,8 +98,9 @@ std::vector<LocalTrack> local_tracks(const AlbumGroup& group) {
         t.disc = text::parse_number_of(meta(info, "discnumber")).number;
         t.number = text::parse_number_of(meta(info, "tracknumber")).number;
         t.length_ms = static_cast<int>(info.get_length() * 1000);
-        // A file name says something only when the file holds a single track.
-        if (per_path[handle->get_path()] == 1) {
+        // A file name says something only when the file holds a single track: CUE and
+        // chapter tracks have their own subsong index, even if just one is selected.
+        if (handle->get_subsong_index() == 0 && per_path[handle->get_path()] == 1) {
             const auto stem = pfc::string_filename(handle->get_path());
             fill_from_filename(t, stem.c_str());
         }

@@ -47,14 +47,15 @@ bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<L
         return sources::musicbrainz::parse_release_lookup(*json);
     };
 
-    // An ID in the tags names the edition. If its tracks don't line up, another edition
-    // must not be written next to that ID, so stop there.
+    // An ID in the tags names the edition and stays in the file. Fields from any other
+    // edition must not end up next to it, so this release or nothing.
     if (!album.mb_album_id.empty()) {
-        if (auto release = musicbrainz(album.mb_album_id)) {
-            if (fits(std::move(release), local, out)) return true;
-            notes.push_back("tracks do not match the MusicBrainz release in the tags");
-            return false;
-        }
+        auto release = musicbrainz(album.mb_album_id);
+        const bool fetched = release.has_value();
+        if (fits(std::move(release), local, out)) return true;
+        notes.push_back(fetched ? "tracks do not match the MusicBrainz release in the tags"
+                                : "the MusicBrainz release in the tags could not be fetched");
+        return false;
     }
 
     bool mismatch = false;

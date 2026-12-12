@@ -135,6 +135,7 @@ void test_field_policy() {
 
     CHECK(plan_changes(current, fetched, FieldPolicy{{}, false}).empty());
 
+    CHECK_EQ(only_known({"ARTIST", "DISCOGS_RELEASE_ID", "DATE"}), (std::vector<std::string>{"ARTIST", "DATE"}));
     const auto parsed = parse_fields(" artist;ALBUM;;artist; date ");
     CHECK_EQ(parsed.size(), size_t{3});
     CHECK_EQ(serialize_fields(parsed), std::string("ARTIST;ALBUM;DATE"));
@@ -360,6 +361,16 @@ void test_map_tracks() {
     // More files than tracks, or a wrong disc.
     CHECK(map_tracks({{"Aerodynamic", 0, 2, 0}, {"Aerodynamic", 0, 2, 0}}, remote).empty());
     CHECK(map_tracks({{"", 2, 1, 320000}}, remote).empty());
+
+    // An exact title wins over a near-namesake sitting at the file's track number.
+    const std::vector<TrackInfo> parts = {
+        {"Song Part 1", "", "", "", "", "", 1, 1, 2, 200000},
+        {"Song Part 2", "", "", "", "", "", 1, 2, 2, 200000},
+    };
+    CHECK_EQ(map_tracks({{"Song Part 1", 0, 2, 0}, {"Song Part 2", 0, 1, 0}}, parts), (std::vector<int>{0, 1}));
+    // A fuzzy title must not take the track another file names exactly.
+    CHECK_EQ(map_tracks({{"Song Part 3", 0, 1, 200000}, {"Song Part 1", 0, 0, 0}}, parts),
+             (std::vector<int>{1, 0}));
 
     LocalTrack named;
     fill_from_filename(named, "03 - Digital Love");

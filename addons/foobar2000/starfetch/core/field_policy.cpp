@@ -65,6 +65,14 @@ std::vector<std::string> default_fields() {
     return out;
 }
 
+std::vector<std::string> only_known(std::vector<std::string> fields) {
+    const auto& known = known_fields();
+    std::erase_if(fields, [&](const std::string& field) {
+        return std::none_of(known.begin(), known.end(), [&](const FieldInfo& f) { return field == f.name; });
+    });
+    return fields;
+}
+
 bool has_value(const TagMap& tags, const std::string& field) {
     const auto it = tags.find(field);
     if (it == tags.end()) return false;

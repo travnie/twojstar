@@ -24,7 +24,8 @@ FieldPolicy default_policy() { return {default_fields(), true}; }
 FieldPolicy load_policy() {
     const pfc::string8 stored = g_fields.get();
     FieldPolicy policy;
-    policy.enabled = std::strcmp(stored.get_ptr(), kUseDefaults) == 0 ? default_fields() : parse_fields(stored.get_ptr());
+    const bool unset = std::strcmp(stored.get_ptr(), kUseDefaults) == 0;
+    policy.enabled = unset ? default_fields() : only_known(parse_fields(stored.get_ptr()));
     policy.skip_existing = g_skip_existing.get();
     return policy;
 }

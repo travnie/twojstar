@@ -4,6 +4,7 @@
 
 #include <cctype>
 #include <cstdlib>
+#include <tuple>
 
 namespace starfetch {
 
@@ -47,25 +48,29 @@ std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vec
         used[r] = true;
     };
 
-    // Titles first, so renumbered files still land on the right track. Equal titles
-    // ("Intro", reprises) are told apart by position, then length.
-    for (size_t l = 0; l < local.size(); ++l) {
-        if (text::trim(local[l].title).empty()) continue;
-        int best = -1;
-        double best_rank = 0;
-        for (size_t r = 0; r < remote.size(); ++r) {
-            if (used[r]) continue;
-            const double title = text::similarity(local[l].title, remote[r].title);
-            if (title < kSameTitle) continue;
-            const int gap = length_gap(local[l], remote[r]);
-            const double rank = title + (same_position(local[l], remote[r]) ? 1.0 : 0.0) +
-                                (gap >= 0 && gap <= kLengthSlackMs ? 0.5 : 0.0);
-            if (rank > best_rank) {
-                best_rank = rank;
-                best = static_cast<int>(r);
+    // Titles first, so renumbered files still land on the right track. Exact titles are
+    // taken before close ones ("Song Part 1" / "Song Part 2"); position and length only
+    // tell apart equally good titles ("Intro", reprises).
+    for (const bool exact : {true, false}) {
+        for (size_t l = 0; l < local.size(); ++l) {
+            const std::string wanted = text::normalize(local[l].title);
+            if (map[l] >= 0 || wanted.empty()) continue;
+            int best = -1;
+            std::tuple<double, bool, bool> best_rank;
+            for (size_t r = 0; r < remote.size(); ++r) {
+                if (used[r]) continue;
+                if (exact && text::normalize(remote[r].title) != wanted) continue;
+                const double title = text::similarity(local[l].title, remote[r].title);
+                if (title < kSameTitle) continue;
+                const int gap = length_gap(local[l], remote[r]);
+                const std::tuple rank{title, same_position(local[l], remote[r]), gap >= 0 && gap <= kLengthSlackMs};
+                if (best < 0 || rank > best_rank) {
+                    best_rank = rank;
+                    best = static_cast<int>(r);
+                }
             }
+            if (best >= 0) take(l, static_cast<size_t>(best));
         }
-        if (best >= 0) take(l, static_cast<size_t>(best));
     }
 
     // Then position, confirmed by length or a similar title.

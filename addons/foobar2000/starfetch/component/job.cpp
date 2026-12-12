@@ -68,7 +68,7 @@ private:
 
 class Job : public threaded_process_callback {
 public:
-    Job(metadb_handle_list_cref tracks, unsigned what) : what_(what), policy_(load_policy()) { tracks_ = tracks; }
+    Job(metadb_handle_list_cref tracks, unsigned what) : what_(what), policy_(load_policy()), tracks_(tracks) {}
 
     void run(threaded_process_status& status, abort_callback& abort) override {
         const win::ComScope com;

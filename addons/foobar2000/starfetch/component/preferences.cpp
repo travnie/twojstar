@@ -41,7 +41,7 @@ public:
 
     t_uint32 get_state() override {
         t_uint32 state = preferences_state::resettable | preferences_state::dark_mode_supported;
-        const FieldPolicy shown = read(), saved = load_policy();
+        const FieldPolicy shown = ticked(), saved = load_policy();
         if (shown.skip_existing != saved.skip_existing || sorted(shown.enabled) != sorted(saved.enabled)) {
             state |= preferences_state::changed;
         }
@@ -51,7 +51,7 @@ public:
     fb2k::hwnd_t get_wnd() override { return window_; }
 
     void apply() override {
-        save_policy(read());
+        save_policy(ticked());
         callback_->on_state_changed();
     }
 
@@ -137,7 +137,7 @@ private:
         SendMessageW(skip_, BM_SETCHECK, policy.skip_existing ? BST_CHECKED : BST_UNCHECKED, 0);
     }
 
-    FieldPolicy read() const {
+    FieldPolicy ticked() const {
         FieldPolicy policy;
         const auto& fields = known_fields();
         for (size_t i = 0; i < boxes_.size(); ++i) {
