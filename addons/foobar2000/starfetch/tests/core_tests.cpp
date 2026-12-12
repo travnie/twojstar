@@ -366,6 +366,8 @@ void test_retagged() {
     CHECK(names_another_release(tagged, "b"));
     CHECK(names_another_release(tagged, ""));  // Tagged only after the picker looked.
     CHECK(!names_another_release({}, "a"));
+    CHECK(!names_another_release({{"MUSICBRAINZ_ALBUMID", {" a ", ""}}}, "a"));
+    CHECK(names_another_release({{"MUSICBRAINZ_ALBUMID", {"a", "b"}}}, "a"));
 }
 
 void test_map_tracks() {
