@@ -101,6 +101,7 @@ public:
     ~Picker() {
         link_->closed = true;
         link_->ui = nullptr;
+        if (small_font_) DeleteObject(small_font_);
         for (auto& [key, bitmap] : thumbs_) {
             if (bitmap) DeleteObject(bitmap);
         }
@@ -121,11 +122,16 @@ public:
         monitor.cbSize = sizeof(monitor);
         GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &monitor);
         const RECT& work = monitor.rcWork;
-        RECT rc{0, 0, px(kWidth), px(kHeight)};
-        AdjustWindowRectExForDpi(&rc, style, FALSE, WS_EX_CONTROLPARENT, static_cast<UINT>(dpi_));
-        const int over = (rc.bottom - rc.top) - (work.bottom - work.top);
-        if (over > 0) cut_ = std::min(kMaxCut, MulDiv(over, 96, dpi_) + 1);
-        const int w = rc.right - rc.left, h = rc.bottom - rc.top - px(cut_);
+        RECT frame{};
+        AdjustWindowRectExForDpi(&frame, style, FALSE, WS_EX_CONTROLPARENT, static_cast<UINT>(dpi_));
+        const int frame_w = frame.right - frame.left, frame_h = frame.bottom - frame.top;
+        const int room_w = work.right - work.left - frame_w, room_h = work.bottom - work.top - frame_h;
+        // A short screen costs the release list its height first. What still does not fit is
+        // laid out at a smaller scale.
+        screen_dpi_ = dpi_;
+        dpi_ = std::max(48, std::min({dpi_, room_w * 96 / kWidth, room_h * 96 / (kHeight - kMaxCut)}));
+        cut_ = std::clamp(kHeight - room_h * 96 / dpi_, 0, kMaxCut);
+        const int w = px(kWidth) + frame_w, h = px(kHeight - cut_) + frame_h;
         RECT main{};
         GetWindowRect(owner, &main);
         // Centred on the main window, kept on its monitor.
@@ -190,6 +196,12 @@ private:
 
     void create_controls(HINSTANCE instance, HWND owner) {
         font_ = dialog_font(owner);
+        LOGFONTW face{};
+        if (dpi_ < screen_dpi_ && GetObjectW(font_, sizeof(face), &face)) {
+            face.lfHeight = MulDiv(face.lfHeight, dpi_, screen_dpi_);
+            small_font_ = CreateFontIndirectW(&face);
+            if (small_font_) font_ = small_font_;
+        }
         const auto add = [&](const wchar_t* type, const wchar_t* text, DWORD style, int id, int x, int y, int w, int h) {
             // Everything here sits below the release list and moves up with it.
             return add_control(window_, instance, font_, type, text, style, id, px(x), px(y - cut_), px(w), px(h));
@@ -550,10 +562,12 @@ private:
     bool searching_ = false;
 
     fb2k::CCoreDarkModeHooks dark_;
-    int dpi_ = 96;
+    int dpi_ = 96;         // Scale of the layout, at most the screen's.
+    int screen_dpi_ = 96;
     int cut_ = 0;  // Height taken from the release list, in 96 dpi units.
     HWND window_ = nullptr;
     HFONT font_ = nullptr;
+    HFONT small_font_ = nullptr;  // Owned; only when the layout is scaled down.
     HWND releases_ = nullptr;
     HWND preview_ = nullptr;
     HWND tracks_ = nullptr;
