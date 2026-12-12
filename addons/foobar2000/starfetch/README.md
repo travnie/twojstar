@@ -50,6 +50,7 @@ Downloaded art that already fits both caps is stored byte-for-byte. Anything els
 *Choose release...* lists the editions MusicBrainz, iTunes and Deezer return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
 
 - Tags are written only when every file maps to a track.
+- Cover art comes from the chosen release, whatever release ID the tags carry: the pick is explicit, unlike the automatic commands.
 - *Only fill empty fields* starts as set in Preferences.
 - *Replace existing cover* also embeds into files that already have art, or sit next to a folder image.
 - Files tagged with another release ID get no tags unless *Replace edition fields* is ticked. The ticked edition fields (release, release group and track IDs, date, label, catalog number, barcode, country, media) then take the chosen release's values, and are removed where it has none, even if not enabled in Preferences.
