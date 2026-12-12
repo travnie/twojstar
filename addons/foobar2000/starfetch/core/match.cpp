@@ -51,8 +51,19 @@ std::vector<ScoredCandidate> rank_releases(const LocalAlbum& local, std::vector<
         const double s = match_score(local, c);
         out.push_back({std::move(c), s});
     }
-    std::stable_sort(out.begin(), out.end(), [](const ScoredCandidate& a, const ScoredCandidate& b) {
-        return a.score > b.score;
+    // Many editions tie. Prefer the year the files already state, then the earliest release
+    // (the original, not whichever reissue the server listed first).
+    const auto other_year = [&](const ScoredCandidate& c) {
+        return !local.year.empty() && text::year_of(c.release.date) != local.year;
+    };
+    const auto date_key = [](const std::string& date) {
+        if (date.empty()) return std::string("9999");  // Undated last.
+        return date.size() < 10 ? date + "-99" : date;  // "2001" after "2001-02-26".
+    };
+    std::stable_sort(out.begin(), out.end(), [&](const ScoredCandidate& a, const ScoredCandidate& b) {
+        if (a.score != b.score) return a.score > b.score;
+        if (other_year(a) != other_year(b)) return other_year(b);
+        return date_key(a.release.date) < date_key(b.release.date);
     });
     return out;
 }

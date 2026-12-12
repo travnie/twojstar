@@ -1,0 +1,94 @@
+#include "lookup.h"
+
+#include "get_json.h"
+#include "match.h"
+
+#include <functional>
+#include <optional>
+
+namespace starfetch::win {
+
+namespace {
+
+constexpr int kSearchLimit = 10;
+constexpr int kReleasesPerSource = 3;  // Editions whose track lists are compared.
+
+using Fetch = std::function<std::optional<ReleaseCandidate>(const ReleaseCandidate&)>;
+
+bool fits(std::optional<ReleaseCandidate> release, const std::vector<LocalTrack>& local, ReleaseMatch& out) {
+    if (!release) return false;
+    std::vector<int> map = map_tracks(local, release->tracks);
+    if (map.empty()) return false;
+    out.release = std::move(*release);
+    out.tracks = std::move(map);
+    return true;
+}
+
+bool best_of(HttpClient& http, const LocalAlbum& album, std::vector<ReleaseCandidate> found,
+             const std::vector<LocalTrack>& local, const Fetch& details, ReleaseMatch& out, bool& mismatch) {
+    int tried = 0;
+    for (const auto& c : rank_releases(album, std::move(found))) {
+        if (c.score < kAutoAcceptScore || tried == kReleasesPerSource || http.is_cancelled()) break;
+        ++tried;
+        std::optional<ReleaseCandidate> release = details(c.release);
+        if (release) mismatch = true;
+        if (fits(std::move(release), local, out)) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<LocalTrack>& local, ReleaseMatch& out,
+                  std::vector<std::string>& notes) {
+    auto musicbrainz = [&](const std::string& mbid) -> std::optional<ReleaseCandidate> {
+        const auto json = get_json(http, sources::musicbrainz::release_lookup_url(mbid), notes);
+        if (!json) return std::nullopt;
+        return sources::musicbrainz::parse_release_lookup(*json);
+    };
+
+    // An ID in the tags names the edition. If its tracks don't line up, another edition
+    // must not be written next to that ID, so stop there.
+    if (!album.mb_album_id.empty()) {
+        if (auto release = musicbrainz(album.mb_album_id)) {
+            if (fits(std::move(release), local, out)) return true;
+            notes.push_back("tracks do not match the MusicBrainz release in the tags");
+            return false;
+        }
+    }
+
+    bool mismatch = false;
+    if (const auto found = get_json(http, sources::musicbrainz::release_search_url(album, kSearchLimit), notes)) {
+        const Fetch details = [&](const ReleaseCandidate& c) { return musicbrainz(c.id); };
+        if (best_of(http, album, sources::musicbrainz::parse_release_search(*found), local, details, out, mismatch))
+            return true;
+    }
+    if (http.is_cancelled()) return false;
+
+    if (const auto found = get_json(http, sources::itunes::album_search_url(album, kSearchLimit), notes)) {
+        const Fetch details = [&](const ReleaseCandidate& c) -> std::optional<ReleaseCandidate> {
+            const auto json = get_json(http, sources::itunes::lookup_url(c.id), notes);
+            if (!json) return std::nullopt;
+            return sources::itunes::parse_lookup(*json);
+        };
+        if (best_of(http, album, sources::itunes::parse_album_search(*found, 0, 1), local, details, out, mismatch))
+            return true;
+    }
+    if (http.is_cancelled()) return false;
+
+    if (const auto found = get_json(http, sources::deezer::album_search_url(album, kSearchLimit), notes)) {
+        const Fetch details = [&](const ReleaseCandidate& c) -> std::optional<ReleaseCandidate> {
+            const auto info = get_json(http, sources::deezer::album_url(c.id), notes);
+            if (!info) return std::nullopt;
+            const auto tracks = get_json(http, sources::deezer::tracks_url(c.id), notes);
+            if (!tracks) return std::nullopt;
+            return sources::deezer::parse_album(*info, *tracks);
+        };
+        if (best_of(http, album, sources::deezer::parse_album_search(*found, 0, 2), local, details, out, mismatch))
+            return true;
+    }
+    if (mismatch) notes.push_back("no edition's track list matches these files");
+    return false;
+}
+
+}  // namespace starfetch::win

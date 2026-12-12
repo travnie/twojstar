@@ -4,6 +4,7 @@
 #include "json.h"
 #include "model.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +26,9 @@ std::string prefer_https(std::string_view url);
 namespace musicbrainz {
 std::string release_search_url(const LocalAlbum& album, int limit);
 std::vector<ReleaseCandidate> parse_release_search(const json::Value& root);
+// One release with its media, tracks and genres.
+std::string release_lookup_url(std::string_view mbid);
+std::optional<ReleaseCandidate> parse_release_lookup(const json::Value& root);
 }  // namespace musicbrainz
 
 namespace caa {
@@ -37,6 +41,9 @@ namespace itunes {
 std::string album_search_url(const LocalAlbum& album, int limit);
 // side > 0 adds an art candidate at side×side.
 std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int art_side, int source_rank);
+// Album and its songs by collection ID.
+std::string lookup_url(std::string_view id);
+std::optional<ReleaseCandidate> parse_lookup(const json::Value& root);
 // ".../100x100bb.jpg" -> ".../720x720bb.jpg"; unchanged when the pattern is missing.
 std::string resize_art_url(std::string_view url, int side);
 }  // namespace itunes
@@ -45,6 +52,10 @@ namespace deezer {
 std::string album_search_url(const LocalAlbum& album, int limit);
 // art_side > 0 adds a candidate rendered by the CDN at exactly side×side.
 std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int art_side, int source_rank);
+std::string album_url(std::string_view id);
+std::string tracks_url(std::string_view id);
+// Album details plus its track list (two requests); nullopt on an API error object.
+std::optional<ReleaseCandidate> parse_album(const json::Value& album, const json::Value& tracks);
 }  // namespace deezer
 
 }  // namespace starfetch::sources

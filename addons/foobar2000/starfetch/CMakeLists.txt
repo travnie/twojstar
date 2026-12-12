@@ -11,6 +11,7 @@ add_library(starfetch_core STATIC
     core/json.cpp
     core/match.cpp
     core/sources.cpp
+    core/tagging.cpp
     core/text.cpp
 )
 target_include_directories(starfetch_core PUBLIC core)

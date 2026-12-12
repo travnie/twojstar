@@ -26,10 +26,10 @@ const std::vector<FieldInfo>& known_fields() {
         {"MEDIA", "Media format", false},
         {"ISRC", "ISRC", false},
         {"MUSICBRAINZ_ALBUMID", "MusicBrainz release ID", false},
+        {"MUSICBRAINZ_ALBUMARTISTID", "MusicBrainz album artist ID", false},
         {"MUSICBRAINZ_RELEASEGROUPID", "MusicBrainz release group ID", false},
         {"MUSICBRAINZ_TRACKID", "MusicBrainz recording ID", false},
         {"MUSICBRAINZ_ARTISTID", "MusicBrainz artist ID", false},
-        {"DISCOGS_RELEASE_ID", "Discogs release ID", false},
     };
     return fields;
 }
