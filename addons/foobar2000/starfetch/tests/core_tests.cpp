@@ -194,20 +194,15 @@ void test_art_policy() {
 
 }  // namespace
 
-// Runs one test; true when none of its checks failed.
-bool passes(const std::function<void()>& test) {
-    const int before = g_failed;
-    test();
-    return g_failed == before;
-}
-
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy},
     };
     for (const auto& [name, fn] : tests) {
-        std::printf("%-14s %s\n", name, passes(fn) ? "ok" : "FAILED");
+        std::printf("%s\n", name);
+        std::fflush(stdout);
+        fn();
     }
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
