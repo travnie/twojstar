@@ -13,8 +13,8 @@ std::string url_encode(std::string_view in);
 // Escapes Lucene special characters for MusicBrainz search queries.
 std::string lucene_escape(std::string_view in);
 
-// Comparison key: lowercase, common Latin diacritics folded, punctuation -> space,
-// "&" -> "and", spaces collapsed, leading "the " dropped.
+// Comparison key: ASCII, Latin, Greek and Cyrillic lowercased, Latin diacritics folded,
+// punctuation -> space, "&" -> "and", spaces collapsed, leading "the " dropped.
 std::string normalize(std::string_view in);
 
 // Drops trailing bracketed qualifiers: "Album (Remastered 2011) [Deluxe]" -> "Album".

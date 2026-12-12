@@ -14,11 +14,13 @@ namespace {
 
 int g_failed = 0;
 int g_checks = 0;
+int g_failed_in_test = 0;
 
 void check(bool ok, const char* expr, const char* file, int line) {
     ++g_checks;
     if (!ok) {
         ++g_failed;
+        ++g_failed_in_test;
         std::fprintf(stderr, "FAIL %s:%d: %s\n", file, line, expr);
     }
 }
@@ -71,7 +73,15 @@ void test_text() {
     CHECK(text::similarity("Discovery", "discovery (Deluxe Edition)") > 0.99);
     CHECK(text::similarity("Daft Punk", "Daft Punk") > 0.99);
     CHECK(text::similarity("Daft Punk", "Justice") < 0.5);
-    CHECK(text::similarity("", "") > 0.99);
+    CHECK(text::similarity("", "") < 0.01);
+    CHECK(text::similarity("!!!", "...") < 0.01);
+    CHECK(text::similarity("!!!", "!!!") > 0.99);
+    CHECK_EQ(text::strip_qualifiers("Album (Live at Wembley (1986))"), std::string("Album"));
+    CHECK_EQ(text::normalize("КИНО"), std::string("кино"));
+    CHECK(json::parse(R"(01)").value == std::nullopt);
+    CHECK(json::parse("1e400").value == std::nullopt);
+    CHECK_EQ(json::parse("0.1").value->as_text(), std::string("0.1"));
+    CHECK_EQ(json::parse(R"("\ud800🎵")").value->string, std::string("\xEF\xBF\xBD\xF0\x9F\x8E\xB5"));
     CHECK_EQ(text::year_of("2001-03-12T08:00:00Z"), std::string("2001"));
     CHECK_EQ(text::year_of("n/a"), std::string());
     CHECK_EQ(text::parse_number_of("3/12").number, 3);
@@ -164,7 +174,17 @@ void test_art_policy() {
     CHECK_EQ(ranked[4].url, std::string("u4"));  // Unknown.
     CHECK_EQ(ranked[5].url, std::string("u5"));  // Too small.
 
-    for (float q : jpeg_quality_steps()) CHECK(q > 0.0f && q <= 1.0f);
+    const auto& steps = jpeg_quality_steps();
+    CHECK(!steps.empty());
+    for (size_t i = 0; i < steps.size(); ++i) {
+        CHECK(steps[i] > 0.0f && steps[i] <= 1.0f);
+        if (i > 0) CHECK(steps[i] < steps[i - 1]);  // Tried in order: strictly descending.
+    }
+    CHECK(!plan_scale(0, 10, 1, lim).valid);
+    CHECK(plan_scale(10, 10, 1, lim).valid);
+    // Cropping leaves only the shorter side: a wide strip counts as too small.
+    const auto cropped = rank_candidates({{"a", "wide", "", 1000, 400, 0}, {"b", "square", "", 500, 500, 1}}, sq);
+    CHECK_EQ(cropped[0].url, std::string("square"));
 }
 
 }  // namespace
@@ -175,9 +195,9 @@ int main() {
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy},
     };
     for (const auto& [name, fn] : tests) {
-        const int before = g_failed;
+        g_failed_in_test = 0;
         fn();
-        std::printf("%-14s %s\n", name, g_failed == before ? "ok" : "FAILED");
+        std::printf("%-14s %s\n", name, g_failed_in_test == 0 ? "ok" : "FAILED");
     }
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;

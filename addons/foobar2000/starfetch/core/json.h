@@ -25,9 +25,12 @@ public:
     bool is_object() const { return type == Type::Object; }
     bool is_array() const { return type == Type::Array; }
 
+    // get(), list() and path() return pointers/references into this tree: keep the owning
+    // Value (or ParseResult) alive while using them.
     // Object member or nullptr. First match wins on duplicate keys.
     const Value* get(std::string_view key) const;
-    // Member as text: strings as-is, numbers without trailing ".0", else fallback.
+    // Member as text: strings as-is, numbers without trailing ".0", booleans "true"/"false";
+    // fallback for missing, null, array and object members.
     std::string text(std::string_view key, std::string_view fallback = {}) const;
     double num(std::string_view key, double fallback = 0.0) const;
     // Array member elements, or empty when missing / not an array.

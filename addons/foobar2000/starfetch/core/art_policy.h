@@ -28,7 +28,8 @@ bool fits(int width, int height, size_t bytes, const ArtLimits& limits);
 struct ScalePlan {
     int crop_x = 0, crop_y = 0, crop_w = 0, crop_h = 0;  // Source rectangle.
     int out_w = 0, out_h = 0;
-    bool reencode = false;  // False = keep the original bytes untouched.
+    bool valid = false;     // False = dimensions unknown; do not store the image.
+    bool reencode = false;  // False (and valid) = keep the original bytes untouched.
 };
 
 // Never upscales. Keeps aspect unless crop_square.

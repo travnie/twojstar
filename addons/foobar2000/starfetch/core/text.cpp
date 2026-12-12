@@ -96,6 +96,14 @@ const char* fold(char32_t cp) {
     return nullptr;
 }
 
+// Basic Greek and Cyrillic capitals; other scripts are compared as written.
+char32_t lower_greek_cyrillic(char32_t c) {
+    if (c >= 0x0391 && c <= 0x03A9 && c != 0x03A2) return c + 32;
+    if (c >= 0x0410 && c <= 0x042F) return c + 32;
+    if (c >= 0x0400 && c <= 0x040F) return c + 80;
+    return c;
+}
+
 bool is_ascii_alnum(char32_t c) {
     return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') || (c >= U'0' && c <= U'9');
 }
@@ -147,7 +155,7 @@ std::u32string normalize32(std::string_view in) {
             }
             continue;
         }
-        out += c;
+        out += lower_greek_cyrillic(c);
         space = false;
     }
     while (!out.empty() && out.back() == U' ') out.pop_back();
@@ -155,12 +163,12 @@ std::u32string normalize32(std::string_view in) {
     return out;
 }
 
-double levenshtein_ratio(const std::u32string& a, const std::u32string& b) {
-    constexpr size_t kCap = 256;
-    const std::u32string x = a.substr(0, kCap);
-    const std::u32string y = b.substr(0, kCap);
-    if (x.empty() && y.empty()) return 1.0;
+double levenshtein_ratio(const std::u32string& x, const std::u32string& y) {
+    // No evidence either way: blank or punctuation-only input never counts as a match.
     if (x.empty() || y.empty()) return 0.0;
+    // Bound the O(n*m) table; titles and artist names are far shorter than this.
+    constexpr size_t kCap = 2048;
+    if (x.size() > kCap || y.size() > kCap) return x == y ? 1.0 : 0.0;
     std::vector<size_t> prev(y.size() + 1), cur(y.size() + 1);
     for (size_t j = 0; j <= y.size(); ++j) prev[j] = j;
     for (size_t i = 1; i <= x.size(); ++i) {
@@ -219,7 +227,17 @@ std::string strip_qualifiers(std::string_view in) {
         const char last = s.back();
         const char open = last == ')' ? '(' : last == ']' ? '[' : '\0';
         if (!open) return s;
-        const size_t pos = s.rfind(open);
+        // Walk back to the bracket that balances the final one: "A (Live (1986))" -> "A".
+        size_t pos = std::string::npos;
+        int depth = 0;
+        for (size_t i = s.size(); i-- > 0;) {
+            if (s[i] == last) {
+                ++depth;
+            } else if (s[i] == open && --depth == 0) {
+                pos = i;
+                break;
+            }
+        }
         if (pos == std::string::npos || pos == 0) return s;
         std::string rest = trim(std::string_view(s).substr(0, pos));
         if (rest.empty()) return s;
@@ -228,7 +246,14 @@ std::string strip_qualifiers(std::string_view in) {
 }
 
 double similarity(std::string_view a, std::string_view b) {
-    const double raw = levenshtein_ratio(normalize32(a), normalize32(b));
+    const std::u32string na = normalize32(a);
+    const std::u32string nb = normalize32(b);
+    // Names made only of punctuation ("!!!") normalize to nothing: compare them literally.
+    if (na.empty() && nb.empty()) {
+        const std::string ta = trim(a);
+        return !ta.empty() && ta == trim(b) ? 1.0 : 0.0;
+    }
+    const double raw = levenshtein_ratio(na, nb);
     const double stripped = levenshtein_ratio(normalize32(strip_qualifiers(a)), normalize32(strip_qualifiers(b)));
     return std::max(raw, stripped);
 }

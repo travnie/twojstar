@@ -75,6 +75,9 @@ bool has_value(const TagMap& tags, const std::string& field) {
 TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy) {
     TagMap out;
     for (const auto& field : policy.enabled) {
+        // A stale or hand-edited setting must not write fields outside the supported list.
+        const auto& known = known_fields();
+        if (std::none_of(known.begin(), known.end(), [&](const FieldInfo& f) { return field == f.name; })) continue;
         const auto src = fetched.find(field);
         if (src == fetched.end()) continue;
         std::vector<std::string> values;

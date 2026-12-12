@@ -13,6 +13,7 @@ bool fits(int width, int height, size_t bytes, const ArtLimits& limits) {
 ScalePlan plan_scale(int width, int height, size_t bytes, const ArtLimits& limits) {
     ScalePlan p;
     if (width <= 0 || height <= 0) return p;
+    p.valid = true;
     p.crop_w = width;
     p.crop_h = height;
     if (limits.crop_square && width != height) {
@@ -53,10 +54,15 @@ const std::vector<float>& jpeg_quality_steps() {
 
 namespace {
 
+// Longest side that survives cropping: the shorter one when cropping to a square.
+int usable_side(const ArtCandidate& c, const ArtLimits& limits) {
+    return limits.crop_square ? std::min(c.width, c.height) : std::max(c.width, c.height);
+}
+
 int tier(const ArtCandidate& c, const ArtLimits& limits) {
     if (c.width <= 0 || c.height <= 0) return 2;
+    if (usable_side(c, limits) < limits.preferred_min_side) return 3;
     const int longest = std::max(c.width, c.height);
-    if (longest < limits.preferred_min_side) return 3;
     if (longest <= limits.max_side) return 0;
     return 1;
 }
@@ -69,8 +75,8 @@ std::vector<ArtCandidate> rank_candidates(std::vector<ArtCandidate> candidates, 
         const int tb = tier(b, limits);
         if (ta != tb) return ta < tb;
         if (a.source_rank != b.source_rank) return a.source_rank < b.source_rank;
-        const int la = std::max(a.width, a.height);
-        const int lb = std::max(b.width, b.height);
+        const int la = usable_side(a, limits);
+        const int lb = usable_side(b, limits);
         // Within "fits": larger is better. Oversized: smaller download is better.
         return ta == 1 ? la < lb : la > lb;
     });

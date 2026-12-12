@@ -2,7 +2,7 @@
 
 foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from open music databases.
 
-**Status: early.** The component loads and the SDK-free core is tested. Fetching is being added in steps; the table shows what ships.
+**Status: early.** The component builds and the SDK-free core is tested; nothing is fetched yet. Features are added in steps; the table shows their state.
 
 | Feature | State |
 | --- | --- |
@@ -24,7 +24,7 @@ Keyless sources come first. Keyed ones are optional fallbacks that use your own 
 | [Discogs](https://www.discogs.com/developers) | personal token (free) | edition details, catalog numbers, art |
 | [Last.fm](https://www.last.fm/api) | API key (free) | genres, art |
 
-The Apple Music API needs a paid developer account, so the component doesn't use it. iTunes Search covers the same catalog.
+The Apple Music API needs a paid developer account, so the component doesn't use it. The keyless iTunes Search API (iTunes Store catalog) stands in for it.
 
 ## Cover art
 

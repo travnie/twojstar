@@ -3,7 +3,6 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <stdexcept>
 
 namespace starfetch::json {
@@ -134,6 +133,21 @@ private:
         return cp;
     }
 
+    // Code point after "\u". Unpaired surrogates become U+FFFD; a following escape that is
+    // not the matching low half is left in place to be decoded on its own.
+    uint32_t code_point() {
+        const uint32_t cp = hex4();
+        if (cp >= 0xDC00 && cp <= 0xDFFF) return 0xFFFD;
+        if (cp < 0xD800 || cp > 0xDBFF) return cp;
+        if (i_ + 2 > s_.size() || s_[i_] != '\\' || s_[i_ + 1] != 'u') return 0xFFFD;
+        const size_t next = i_;
+        i_ += 2;
+        const uint32_t lo = hex4();
+        if (lo >= 0xDC00 && lo <= 0xDFFF) return 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+        i_ = next;
+        return 0xFFFD;
+    }
+
     std::string string() {
         ++i_;  // opening quote
         std::string out;
@@ -153,28 +167,7 @@ private:
                 case 'n': out += '\n'; break;
                 case 'r': out += '\r'; break;
                 case 't': out += '\t'; break;
-                case 'u': {
-                    uint32_t cp = hex4();
-                    if (cp >= 0xD800 && cp <= 0xDBFF) {
-                        if (i_ + 2 <= s_.size() && s_[i_] == '\\' && s_[i_ + 1] == 'u') {
-                            i_ += 2;
-                            const uint32_t lo = hex4();
-                            if (lo >= 0xDC00 && lo <= 0xDFFF) {
-                                cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
-                            } else {
-                                cp = 0xFFFD;
-                                append_utf8(out, cp);
-                                cp = lo;
-                            }
-                        } else {
-                            cp = 0xFFFD;
-                        }
-                    } else if (cp >= 0xDC00 && cp <= 0xDFFF) {
-                        cp = 0xFFFD;
-                    }
-                    append_utf8(out, cp);
-                    break;
-                }
+                case 'u': append_utf8(out, code_point()); break;
                 default: fail("bad escape");
             }
         }
@@ -188,7 +181,9 @@ private:
             while (i_ < s_.size() && s_[i_] >= '0' && s_[i_] <= '9') ++i_;
             return i_ > from;
         };
+        const size_t first = i_;
         if (!digits()) fail("invalid value");
+        if (s_[first] == '0' && i_ - first > 1) fail("leading zero");
         if (i_ < s_.size() && s_[i_] == '.') { ++i_; if (!digits()) fail("bad fraction"); }
         if (i_ < s_.size() && (s_[i_] == 'e' || s_[i_] == 'E')) {
             ++i_;
@@ -197,8 +192,7 @@ private:
         }
         double out = 0.0;
         const auto res = std::from_chars(s_.data() + start, s_.data() + i_, out);
-        if (res.ec == std::errc::result_out_of_range) return 0.0;
-        if (res.ec != std::errc{}) fail("bad number");
+        if (res.ec != std::errc{}) fail("number out of range");
         return out;
     }
 };
@@ -212,7 +206,7 @@ const std::vector<Value>& empty_list() {
 
 const Value* Value::get(std::string_view key) const {
     if (type != Type::Object) return nullptr;
-    for (size_t k = 0; k < keys.size(); ++k) {
+    for (size_t k = 0; k < keys.size() && k < items.size(); ++k) {
         if (keys[k] == key) return &items[k];
     }
     return nullptr;
@@ -226,8 +220,8 @@ std::string Value::as_text(std::string_view fallback) const {
                 return std::to_string(static_cast<long long>(number));
             }
             char buf[64];
-            std::snprintf(buf, sizeof buf, "%.17g", number);
-            return buf;
+            const auto res = std::to_chars(buf, buf + sizeof buf, number);  // Shortest round-trip form.
+            return std::string(buf, res.ptr);
         }
         case Type::Bool: return boolean ? "true" : "false";
         default: return std::string(fallback);
