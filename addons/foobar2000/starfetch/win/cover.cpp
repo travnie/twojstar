@@ -1,11 +1,9 @@
 #include "cover.h"
 
-#include "json.h"
+#include "get_json.h"
 #include "match.h"
-#include "sources.h"
 
 #include <algorithm>
-#include <optional>
 
 namespace starfetch::win {
 
@@ -13,21 +11,6 @@ namespace {
 
 constexpr int kSearchLimit = 10;
 constexpr int kReleasesPerSource = 3;  // Editions tried before moving on.
-
-std::optional<json::Value> get_json(HttpClient& http, const std::string& url, std::vector<std::string>& notes,
-                                    bool missing_is_normal = false) {
-    const HttpResponse r = http.get(url, "Accept: application/json");
-    if (!r.ok()) {
-        if (!(missing_is_normal && r.status == 404)) notes.push_back(sources::host_of(url) + ": " + r.error);
-        return std::nullopt;
-    }
-    auto parsed = json::parse(r.body);
-    if (!parsed.value) {
-        notes.push_back(sources::host_of(url) + ": invalid JSON (" + parsed.error + ")");
-        return std::nullopt;
-    }
-    return std::move(parsed.value);
-}
 
 // Declared sizes are only promises (CAA "500" of a 350 px scan is 350 px), so the decoded
 // size decides. A small image is remembered in `fallback` and the search goes on.

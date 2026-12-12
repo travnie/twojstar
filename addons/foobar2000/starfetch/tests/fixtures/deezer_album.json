@@ -1,0 +1,20 @@
+{
+  "id": 302127,
+  "title": "Discovery",
+  "upc": "724384960650",
+  "label": "Daft Life Ltd./ADA France",
+  "release_date": "2001-03-07",
+  "nb_tracks": 14,
+  "genres": {
+    "data": [
+      {
+        "id": 106,
+        "name": "Electro"
+      }
+    ]
+  },
+  "artist": {
+    "id": 27,
+    "name": "Daft Punk"
+  }
+}

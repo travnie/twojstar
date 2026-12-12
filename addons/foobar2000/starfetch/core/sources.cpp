@@ -76,6 +76,76 @@ std::string prefer_https(std::string_view url) {
     return std::string(url);
 }
 
+namespace {
+
+// Fields shared by search hits and lookups.
+ReleaseCandidate parse_header(const json::Value& r) {
+    ReleaseCandidate c;
+    c.source = "musicbrainz";
+    c.id = r.text("id");
+    c.title = r.text("title");
+    c.date = r.text("date");
+    c.country = r.text("country");
+    c.barcode = r.text("barcode");
+    c.track_count = int_of(r, "track-count");
+    c.source_score = int_of(r, "score");
+    for (const auto& credit : r.list("artist-credit")) {
+        c.artist += credit.text("name") + credit.text("joinphrase");
+        if (c.artist_id.empty()) {
+            if (const auto* id = credit.path({"artist", "id"})) c.artist_id = id->as_text();
+        }
+    }
+    if (const auto* rg = r.get("release-group")) c.release_group_id = rg->text("id");
+    for (const auto& li : r.list("label-info")) {
+        if (c.label.empty()) {
+            if (const auto* name = li.path({"label", "name"})) c.label = name->as_text();
+        }
+        if (c.catno.empty()) c.catno = li.text("catalog-number");
+    }
+    const auto& media = r.list("media");
+    c.disc_count = static_cast<int>(media.size());
+    std::vector<std::string> formats;
+    for (const auto& m : media) formats.push_back(m.text("format", "?"));
+    if (!formats.empty()) {
+        const bool same = std::all_of(formats.begin(), formats.end(), [&](const auto& f) { return f == formats[0]; });
+        if (same) {
+            c.format = formats.size() > 1 ? std::to_string(formats.size()) + "\xC3\x97" + formats[0] : formats[0];
+        } else {
+            for (const auto& f : formats) c.format += (c.format.empty() ? "" : " + ") + f;
+        }
+    }
+    return c;
+}
+
+std::string title_case(std::string s) {
+    bool word_start = true;
+    for (char& c : s) {
+        if (word_start && c >= 'a' && c <= 'z') c = static_cast<char>(c - 32);
+        word_start = c == ' ' || c == '-';
+    }
+    return s;
+}
+
+// Up to three genres, by votes; those far behind the leader are noise.
+std::vector<std::string> top_genres(const json::Value* owner) {
+    if (!owner) return {};
+    std::vector<std::pair<int, std::string>> ranked;
+    for (const auto& g : owner->list("genres")) {
+        if (const auto name = g.text("name"); !name.empty()) ranked.emplace_back(int_of(g, "count"), name);
+    }
+    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    std::vector<std::string> out;
+    for (const auto& [votes, name] : ranked) {
+        if (out.size() == 3 || votes * 3 < ranked.front().first) break;
+        out.push_back(title_case(name));
+    }
+    return out;
+}
+
+}  // namespace
+
 namespace musicbrainz {
 
 std::string release_search_url(const LocalAlbum& album, int limit) {
@@ -88,44 +158,51 @@ std::string release_search_url(const LocalAlbum& album, int limit) {
 std::vector<ReleaseCandidate> parse_release_search(const json::Value& root) {
     std::vector<ReleaseCandidate> out;
     for (const auto& r : root.list("releases")) {
-        ReleaseCandidate c;
-        c.source = "musicbrainz";
-        c.id = r.text("id");
-        if (c.id.empty()) continue;
-        c.title = r.text("title");
-        c.date = r.text("date");
-        c.country = r.text("country");
-        c.barcode = r.text("barcode");
-        c.track_count = int_of(r, "track-count");
-        c.source_score = int_of(r, "score");
-        for (const auto& credit : r.list("artist-credit")) {
-            c.artist += credit.text("name") + credit.text("joinphrase");
-            if (c.artist_id.empty()) {
-                if (const auto* id = credit.path({"artist", "id"})) c.artist_id = id->as_text();
-            }
-        }
-        if (const auto* rg = r.get("release-group")) c.release_group_id = rg->text("id");
-        for (const auto& li : r.list("label-info")) {
-            if (c.label.empty()) {
-                if (const auto* name = li.path({"label", "name"})) c.label = name->as_text();
-            }
-            if (c.catno.empty()) c.catno = li.text("catalog-number");
-        }
-        const auto& media = r.list("media");
-        c.disc_count = static_cast<int>(media.size());
-        std::vector<std::string> formats;
-        for (const auto& m : media) formats.push_back(m.text("format", "?"));
-        if (!formats.empty()) {
-            const bool same = std::all_of(formats.begin(), formats.end(), [&](const auto& f) { return f == formats[0]; });
-            if (same) {
-                c.format = formats.size() > 1 ? std::to_string(formats.size()) + "\xC3\x97" + formats[0] : formats[0];
-            } else {
-                for (const auto& f : formats) c.format += (c.format.empty() ? "" : " + ") + f;
-            }
-        }
-        out.push_back(std::move(c));
+        ReleaseCandidate c = parse_header(r);
+        if (!c.id.empty()) out.push_back(std::move(c));
     }
     return out;
+}
+
+std::string release_lookup_url(std::string_view mbid) {
+    return "https://musicbrainz.org/ws/2/release/" + text::url_encode(mbid) +
+           "?fmt=json&inc=artist-credits+labels+recordings+release-groups+media+isrcs+genres";
+}
+
+std::optional<ReleaseCandidate> parse_release_lookup(const json::Value& root) {
+    ReleaseCandidate c = parse_header(root);
+    if (c.id.empty() || c.title.empty()) return std::nullopt;
+    // The release group collects far more genre votes than a single edition.
+    c.genres = top_genres(root.get("release-group"));
+    if (c.genres.empty()) c.genres = top_genres(&root);
+    int disc = 0;
+    for (const auto& m : root.list("media")) {
+        ++disc;
+        const int position = int_of(m, "position");
+        for (const auto& t : m.list("tracks")) {
+            TrackInfo track;
+            track.disc = position > 0 ? position : disc;
+            track.number = int_of(t, "position");
+            track.disc_tracks = int_of(m, "track-count");
+            track.title = t.text("title");
+            track.length_ms = int_of(t, "length");
+            track.media = m.text("format");
+            for (const auto& credit : t.list("artist-credit")) {
+                track.artist += credit.text("name") + credit.text("joinphrase");
+                if (track.artist_id.empty()) {
+                    if (const auto* id = credit.path({"artist", "id"})) track.artist_id = id->as_text();
+                }
+            }
+            if (const auto* recording = t.get("recording")) {
+                track.recording_id = recording->text("id");
+                const auto& isrcs = recording->list("isrcs");
+                if (!isrcs.empty()) track.isrc = isrcs.front().as_text();
+            }
+            c.tracks.push_back(std::move(track));
+        }
+    }
+    c.track_count = static_cast<int>(c.tracks.size());
+    return c;
 }
 
 }  // namespace musicbrainz
@@ -178,7 +255,7 @@ std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int ar
         c.artist = r.text("artistName");
         c.date = r.text("releaseDate").substr(0, 10);
         c.country = r.text("country");
-        c.genre = r.text("primaryGenreName");
+        if (const auto g = r.text("primaryGenreName"); !g.empty()) c.genres = {g};
         c.track_count = int_of(r, "trackCount");
         c.format = "Digital Media";
         const std::string art = r.text("artworkUrl100");
@@ -189,6 +266,37 @@ std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int ar
         out.push_back(std::move(c));
     }
     return out;
+}
+
+std::string lookup_url(std::string_view id) {
+    return "https://itunes.apple.com/lookup?entity=song&limit=200&id=" + text::url_encode(id);
+}
+
+std::optional<ReleaseCandidate> parse_lookup(const json::Value& root) {
+    ReleaseCandidate c;
+    c.source = "itunes";
+    for (const auto& r : root.list("results")) {
+        if (r.text("wrapperType") == "collection") {
+            c.id = r.text("collectionId");
+            c.title = r.text("collectionName");
+            c.artist = r.text("artistName");
+            c.date = r.text("releaseDate").substr(0, 10);
+            if (const auto g = r.text("primaryGenreName"); !g.empty()) c.genres = {g};
+        } else if (r.text("wrapperType") == "track" && r.text("kind") == "song") {
+            TrackInfo track;
+            track.title = r.text("trackName");
+            track.artist = r.text("artistName");
+            track.disc = std::max(1, int_of(r, "discNumber"));
+            track.number = int_of(r, "trackNumber");
+            track.disc_tracks = int_of(r, "trackCount");
+            track.length_ms = int_of(r, "trackTimeMillis");
+            c.disc_count = std::max(c.disc_count, int_of(r, "discCount"));
+            c.tracks.push_back(std::move(track));
+        }
+    }
+    if (c.id.empty() || c.tracks.empty()) return std::nullopt;
+    c.track_count = static_cast<int>(c.tracks.size());
+    return c;
 }
 
 }  // namespace itunes
@@ -227,6 +335,46 @@ std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int ar
         out.push_back(std::move(c));
     }
     return out;
+}
+
+std::string album_url(std::string_view id) {
+    return "https://api.deezer.com/album/" + text::url_encode(id);
+}
+
+std::string tracks_url(std::string_view id) { return album_url(id) + "/tracks?limit=500"; }
+
+std::optional<ReleaseCandidate> parse_album(const json::Value& album, const json::Value& tracks) {
+    ReleaseCandidate c;
+    c.source = "deezer";
+    c.id = album.text("id");
+    c.title = album.text("title");
+    if (const auto* name = album.path({"artist", "name"})) c.artist = name->as_text();
+    c.date = album.text("release_date");
+    c.barcode = album.text("upc");
+    c.label = album.text("label");
+    if (const auto* genres = album.get("genres")) {
+        for (const auto& g : genres->list("data")) {
+            if (const auto name = g.text("name"); !name.empty()) c.genres.push_back(name);
+        }
+    }
+    for (const auto& t : tracks.list("data")) {
+        TrackInfo track;
+        track.title = t.text("title");
+        if (const auto* name = t.path({"artist", "name"})) track.artist = name->as_text();
+        track.isrc = t.text("isrc");
+        track.disc = std::max(1, int_of(t, "disk_number"));
+        track.number = int_of(t, "track_position");
+        track.length_ms = int_of(t, "duration") * 1000;
+        c.disc_count = std::max(c.disc_count, track.disc);
+        c.tracks.push_back(std::move(track));
+    }
+    if (c.id.empty() || c.tracks.empty()) return std::nullopt;
+    for (auto& track : c.tracks) {
+        track.disc_tracks = static_cast<int>(std::count_if(
+            c.tracks.begin(), c.tracks.end(), [&](const TrackInfo& o) { return o.disc == track.disc; }));
+    }
+    c.track_count = static_cast<int>(c.tracks.size());
+    return c;
 }
 
 }  // namespace deezer

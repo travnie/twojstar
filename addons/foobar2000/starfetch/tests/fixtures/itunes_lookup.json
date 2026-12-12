@@ -1,0 +1,69 @@
+{
+  "resultCount": 15,
+  "results": [
+    {
+      "wrapperType": "collection",
+      "kind": null,
+      "collectionId": 697194953,
+      "artistName": "Daft Punk",
+      "collectionName": "Discovery",
+      "trackName": null,
+      "trackNumber": null,
+      "trackCount": 14,
+      "discNumber": null,
+      "discCount": null,
+      "trackTimeMillis": null,
+      "releaseDate": "2001-03-12T08:00:00Z",
+      "primaryGenreName": "Dance",
+      "collectionArtistName": null
+    },
+    {
+      "wrapperType": "track",
+      "kind": "song",
+      "collectionId": 697194953,
+      "artistName": "Daft Punk",
+      "collectionName": "Discovery",
+      "trackName": "One More Time",
+      "trackNumber": 1,
+      "trackCount": 14,
+      "discNumber": 1,
+      "discCount": 1,
+      "trackTimeMillis": 320357,
+      "releaseDate": "2000-11-30T08:00:00Z",
+      "primaryGenreName": "Dance",
+      "collectionArtistName": null
+    },
+    {
+      "wrapperType": "track",
+      "kind": "song",
+      "collectionId": 697194953,
+      "artistName": "Daft Punk",
+      "collectionName": "Discovery",
+      "trackName": "Aerodynamic",
+      "trackNumber": 2,
+      "trackCount": 14,
+      "discNumber": 1,
+      "discCount": 1,
+      "trackTimeMillis": 212547,
+      "releaseDate": "2001-02-26T08:00:00Z",
+      "primaryGenreName": "Dance",
+      "collectionArtistName": null
+    },
+    {
+      "wrapperType": "track",
+      "kind": "song",
+      "collectionId": 697194953,
+      "artistName": "Daft Punk",
+      "collectionName": "Discovery",
+      "trackName": "Digital Love",
+      "trackNumber": 3,
+      "trackCount": 14,
+      "discNumber": 1,
+      "discCount": 1,
+      "trackTimeMillis": 301373,
+      "releaseDate": "2001-02-26T08:00:00Z",
+      "primaryGenreName": "Dance",
+      "collectionArtistName": null
+    }
+  ]
+}

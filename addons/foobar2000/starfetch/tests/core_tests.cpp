@@ -4,6 +4,7 @@
 #include "../core/json.h"
 #include "../core/match.h"
 #include "../core/sources.h"
+#include "../core/tagging.h"
 #include "../core/text.h"
 
 #include <cmath>
@@ -11,6 +12,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -133,6 +135,7 @@ void test_field_policy() {
 
     CHECK(plan_changes(current, fetched, FieldPolicy{{}, false}).empty());
 
+    CHECK_EQ(only_known({"ARTIST", "DISCOGS_RELEASE_ID", "DATE"}), (std::vector<std::string>{"ARTIST", "DATE"}));
     const auto parsed = parse_fields(" artist;ALBUM;;artist; date ");
     CHECK_EQ(parsed.size(), size_t{3});
     CHECK_EQ(serialize_fields(parsed), std::string("ARTIST;ALBUM;DATE"));
@@ -268,9 +271,127 @@ void test_sources() {
     CHECK(match_score(hits, wrong) >= kAutoAcceptScore);
     wrong.artist = "The Madonna";
     CHECK(match_score(hits, wrong) >= kAutoAcceptScore);
+    // Equal scores: the year in the files first, else the earliest release.
+    auto edition = [&](const char* date) {
+        ReleaseCandidate c = mb[0];
+        c.date = date;
+        return c;
+    };
+    const std::vector<ReleaseCandidate> editions = {edition("2021"), edition(""), edition("2001"),
+                                                    edition("2001-02-26"), edition("2014-05-01")};
+    CHECK_EQ(rank_releases(local, editions)[0].release.date, std::string("2001-02-26"));
+    CHECK_EQ(rank_releases(local, editions).back().release.date, std::string(""));
+    LocalAlbum dated = local;
+    dated.year = "2014";
+    CHECK_EQ(rank_releases(dated, editions)[0].release.date, std::string("2014-05-01"));
     LocalAlbum tagged = local;
     tagged.mb_album_id = other.id;
     CHECK(match_score(tagged, other) > 0.99);
+}
+
+void test_tagging() {
+    const auto mb = sources::musicbrainz::parse_release_lookup(fixture("mb_release_lookup.json"));
+    CHECK(mb.has_value());
+    if (!mb) return;
+    CHECK_EQ(mb->title, std::string("Discovery"));
+    CHECK(!mb->tracks.empty());
+    CHECK_EQ(mb->tracks[0].title, std::string("One More Time"));
+    CHECK_EQ(mb->tracks[0].disc, 1);
+    CHECK_EQ(mb->tracks[0].disc_tracks, 14);  // Per medium, not the length of the trimmed list.
+    CHECK(!mb->tracks[0].isrc.empty() && !mb->tracks[0].recording_id.empty());
+    // Release group votes win over the single votes on this edition.
+    CHECK_EQ(mb->genres, (std::vector<std::string>{"House", "Electronic", "French House"}));
+
+    const auto it = sources::itunes::parse_lookup(fixture("itunes_lookup.json"));
+    CHECK(it.has_value());
+    if (!it) return;
+    CHECK_EQ(it->tracks.size(), size_t{3});
+    CHECK_EQ(it->tracks[0].disc_tracks, 14);
+    CHECK_EQ(it->genres, (std::vector<std::string>{"Dance"}));
+
+    const auto dz = sources::deezer::parse_album(fixture("deezer_album.json"), fixture("deezer_tracks.json"));
+    CHECK(dz.has_value());
+    if (!dz) return;
+    CHECK_EQ(dz->tracks.size(), size_t{3});
+    CHECK_EQ(dz->tracks[0].length_ms, 320000);
+    CHECK_EQ(dz->barcode, std::string("724384960650"));
+    CHECK(!sources::deezer::parse_album(json::Value{}, json::Value{}).has_value());
+
+    // Every emitted name must be a known field, or plan_changes drops it silently.
+    std::set<std::string> known;
+    for (const auto& f : known_fields()) known.insert(f.name);
+    TagMap all = release_tags(*mb);
+    const TagMap track = track_tags(*mb, mb->tracks[0]);
+    all.insert(track.begin(), track.end());
+    for (const auto& [name, values] : all) CHECK(known.count(name) == 1);
+    for (const char* name : {"ALBUM", "ALBUM ARTIST", "DATE", "GENRE", "LABEL", "MEDIA", "TITLE", "ARTIST",
+                             "TRACKNUMBER", "TOTALTRACKS", "DISCNUMBER", "TOTALDISCS", "MUSICBRAINZ_ALBUMID"}) {
+        CHECK(all.count(name) == 1);
+    }
+    // Stores describe a download, not an edition.
+    CHECK(release_tags(*it).count("RELEASECOUNTRY") == 0);
+    CHECK(release_tags(*it).count("MUSICBRAINZ_ALBUMID") == 0);
+
+    // Skip existing keeps a hand-set genre and fills the rest.
+    const TagMap current{{"GENRE", {"My genre"}}, {"ALBUM", {"Discovery"}}};
+    const TagMap changes = plan_changes(current, all, {default_fields(), true});
+    CHECK(changes.count("GENRE") == 0);
+    CHECK(changes.count("ALBUM") == 0);
+    CHECK(changes.count("DATE") == 1);
+    CHECK(plan_changes(all, all, {default_fields(), false}).empty());
+}
+
+void test_map_tracks() {
+    const std::vector<TrackInfo> remote = {
+        {"One More Time", "", "", "", "", "", 1, 1, 3, 320000},
+        {"Aerodynamic", "", "", "", "", "", 1, 2, 3, 207000},
+        {"Digital Love", "", "", "", "", "", 1, 3, 3, 301000},
+    };
+    // Titles beat wrong numbers.
+    CHECK_EQ(map_tracks({{"Aerodynamic", 0, 1, 2000}, {"One More Time", 0, 2, 2000}}, remote),
+             (std::vector<int>{1, 0}));
+    // No titles: number plus a matching length.
+    CHECK_EQ(map_tracks({{"", 1, 3, 302000}}, remote), (std::vector<int>{2}));
+    // A junk title is overruled by number and length.
+    CHECK_EQ(map_tracks({{"Track 02", 0, 2, 207500}}, remote), (std::vector<int>{1}));
+    // Same number but another song of another length: wrong edition.
+    CHECK(map_tracks({{"Something Else", 0, 1, 100000}}, remote).empty());
+    // One stranger rejects the whole release.
+    CHECK(map_tracks({{"Aerodynamic", 0, 2, 207000}, {"Bonus Demo", 0, 9, 90000}}, remote).empty());
+    // More files than tracks, or a wrong disc.
+    CHECK(map_tracks({{"Aerodynamic", 0, 2, 0}, {"Aerodynamic", 0, 2, 0}}, remote).empty());
+    CHECK(map_tracks({{"", 2, 1, 320000}}, remote).empty());
+
+    // An exact title wins over a near-namesake sitting at the file's track number.
+    const std::vector<TrackInfo> parts = {
+        {"Song Part 1", "", "", "", "", "", 1, 1, 2, 200000},
+        {"Song Part 2", "", "", "", "", "", 1, 2, 2, 200000},
+    };
+    CHECK_EQ(map_tracks({{"Song Part 1", 0, 2, 0}, {"Song Part 2", 0, 1, 0}}, parts), (std::vector<int>{0, 1}));
+    // A fuzzy title must not take the track another file names exactly.
+    CHECK_EQ(map_tracks({{"Song Part 3", 0, 1, 200000}, {"Song Part 1", 0, 0, 0}}, parts),
+             (std::vector<int>{1, 0}));
+
+    // Punctuation-only titles still match; a bare number without a known length does not.
+    const std::vector<TrackInfo> odd = {
+        {"!!!", "", "", "", "", "", 1, 1, 2, 0},
+        {"???", "", "", "", "", "", 1, 2, 2, 0},
+    };
+    CHECK_EQ(map_tracks({{"???", 0, 0, 0}, {"!!!", 0, 0, 0}}, odd), (std::vector<int>{1, 0}));
+    CHECK(map_tracks({{"", 0, 1, 200000}}, odd).empty());
+
+    LocalTrack named;
+    fill_from_filename(named, "03 - Digital Love");
+    CHECK_EQ(named.number, 3);
+    CHECK_EQ(named.title, std::string("Digital Love"));
+    LocalTrack year;
+    fill_from_filename(year, "1979");
+    CHECK_EQ(year.number, 0);
+    CHECK_EQ(year.title, std::string("1979"));
+    LocalTrack kept{"Real", 0, 7, 0};
+    fill_from_filename(kept, "02. Other");
+    CHECK_EQ(kept.number, 7);
+    CHECK_EQ(kept.title, std::string("Real"));
 }
 
 }  // namespace
@@ -279,6 +400,7 @@ int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy}, {"sources", test_sources},
+        {"tagging", test_tagging},          {"map_tracks", test_map_tracks},
     };
     for (const auto& [name, fn] : tests) {
         std::printf("%s\n", name);
