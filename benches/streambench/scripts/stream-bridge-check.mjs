@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { itemKey } from "../public/local-state.js";
 import { isRecoverableHlsError, shouldWaitForHlsRecovery } from "../public/playback-recovery-policy.js";
 import { isNativeTvpiUrl, nativeTvpiUrl, tvpiLink } from "../public/tvpi-link.js";
 import { parseProviderRelays } from "../public/provider-relay.js";
@@ -9,11 +10,13 @@ import { activePlaylistIndex, playbackSubmissionContext, setActivePlaylistIndex,
 assert.deepEqual(tvpiLink("#tvpi=tvp1"), {
   slug: "tvp1",
   url: "https://tvpi.bartek.lol/tvp1.m3u8",
+  hubAlias: "https://bartek.lol/tv/tvp1.m3u8",
 });
 assert.equal(tvpiLink("#tvpi=../tvp1"), null);
 assert.equal(tvpiLink("#tvpi=https%3A%2F%2Fexample.com%2Ftvp1"), null);
 assert.equal(tvpiLink("#player"), null);
 const tvpi = tvpiLink("#tvpi=tvp1");
+assert.equal(itemKey({ providerId: "direct", url: tvpi.hubAlias }), "direct:https://bartek.lol/tv/tvp1.m3u8");
 for (const legacy of [
   "https://bartek.lol/tv/tvp1.m3u",
   "https://bartek.lol/tv/tvp1.m3u8",
@@ -102,6 +105,7 @@ assert.match(player, /streambenchActiveMutedFallback = String\(Boolean\(options.
 assert.match(recoverySource, /mutedFallback: form.dataset.streambenchActiveMutedFallback === "true"/);
 assert.match(workspaceSource, /StreambenchWorkspace/);
 assert.match(workspaceSource, /submitPlaybackForm/);
+assert.match(workspaceSource, /url: location.protocol === "file:" \? link.url : link.hubAlias/);
 assert.match(bridgeSource, /submitPlaybackForm/);
 assert.doesNotMatch(bridgeSource, /streambench:channel/);
 assert.match(recoverySource, /streambench:playback-stop/);

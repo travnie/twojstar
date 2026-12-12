@@ -482,9 +482,9 @@ function openTvpiLink() {
   const item = effectiveItem(source ?? {
     title: link.slug.toUpperCase(),
     providerId: "direct",
-    url: link.url,
+    url: location.protocol === "file:" ? link.url : link.hubAlias,
   });
-  playItem({ ...item, url: nativeTvpiUrl(item.url), radio: false, external: false }, index, { mutedFallback: true });
+  playItem({ ...item, radio: false, external: false }, index, { mutedFallback: true });
 }
 
 window.addEventListener("streambench:defaults-ready", () => {
