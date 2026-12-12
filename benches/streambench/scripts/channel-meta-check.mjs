@@ -23,11 +23,19 @@ assert(file.playback === "Plik", "video file metadata mismatch");
 for (const url of [
   "https://www.youtube.com/watch?v=test",
   "https://player.vimeo.com/video/123",
-  "https://tvpi.travny.workers.dev/tvp1.m3u8",
-  "https://bartek.lol/tv/tvp1.m3u8",
 ]) {
   const external = classifyChannel(url);
   assert(external.external && external.playback === "Link", `external page metadata mismatch: ${url}`);
+}
+
+for (const url of [
+  "https://tvpi.bartek.lol/tvp1.m3u8",
+  "https://tvpi.travny.workers.dev/tvp1.m3u8",
+  "https://bartek.lol/tv/tvp1.m3u8",
+  "https://bartek.lol/tv/tvp1.m3u",
+]) {
+  const channel = classifyChannel(url);
+  assert(!channel.external && channel.playback === "HLS", `TVPI should play as HLS: ${url}`);
 }
 
 for (const url of ["https://bartek.lol/tv/", "https://bartek.lol/radio/live.m3u8", "https://bartek.lol/tv/a/b.m3u8"]) {

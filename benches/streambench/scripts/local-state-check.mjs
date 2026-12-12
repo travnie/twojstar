@@ -26,6 +26,10 @@ const channel = {
   playback: "HLS",
 };
 assert(itemKey(channel) === "provider:channel.one|https://example.com/live.m3u8", "stable item key mismatch");
+assert(itemKey({ ...channel, url: "https://tvpi.bartek.lol/tvp1.m3u8" }) ===
+  itemKey({ ...channel, url: "https://tvpi.travny.workers.dev/tvp1.m3u8" }),
+  "TVPI origin switch must retain saved keys");
+
 
 const longPrefix = "x".repeat(400);
 const longOne = { ...channel, id: "", url: `https://example.com/live?token=${longPrefix}one` };

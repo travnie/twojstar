@@ -260,8 +260,8 @@ function playItem(item, sourceIndex = sourceIndexFor(item), { preserveAttempt = 
   row?.querySelector(".entry-action")?.setAttribute("aria-current", "true");
 
   let targetUrl = nativeTvpiUrl(item.url);
-  if (item.hls && !/\.m3u8(?:$|[?#])/i.test(item.url)) {
-    const marked = new URL(item.url);
+  if (item.hls && !/\.m3u8(?:$|[?#])/i.test(targetUrl)) {
+    const marked = new URL(targetUrl);
     marked.hash = "streambench.m3u8";
     targetUrl = marked.href;
   }
@@ -476,13 +476,13 @@ function playSourceIndex(index) {
 function openTvpiLink() {
   const link = tvpiLink(location.hash);
   if (!link) return;
-  const index = sourceItems.findIndex(({ url }) => url === link.url || url === link.hubAlias);
+  const index = sourceItems.findIndex(({ url }) => nativeTvpiUrl(url) === link.url);
   const source = sourceItems[index];
   // Preserve the saved standalone key; playback uses the native origin.
   const item = effectiveItem(source ?? {
     title: link.slug.toUpperCase(),
     providerId: "direct",
-    url: location.protocol === "file:" ? link.url : link.hubAlias,
+    url: link.url,
   });
   playItem({ ...item, url: nativeTvpiUrl(item.url), radio: false, external: false }, index, { mutedFallback: true });
 }

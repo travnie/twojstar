@@ -8,18 +8,24 @@ import { activePlaylistIndex, playbackSubmissionContext, setActivePlaylistIndex,
 
 assert.deepEqual(tvpiLink("#tvpi=tvp1"), {
   slug: "tvp1",
-  url: "https://tvpi.travny.workers.dev/tvp1.m3u8",
-  hubAlias: "https://bartek.lol/tv/tvp1.m3u8",
+  url: "https://tvpi.bartek.lol/tvp1.m3u8",
 });
 assert.equal(tvpiLink("#tvpi=../tvp1"), null);
 assert.equal(tvpiLink("#tvpi=https%3A%2F%2Fexample.com%2Ftvp1"), null);
 assert.equal(tvpiLink("#player"), null);
 const tvpi = tvpiLink("#tvpi=tvp1");
-assert.equal(nativeTvpiUrl(tvpi.hubAlias), tvpi.url);
+for (const legacy of [
+  "https://bartek.lol/tv/tvp1.m3u",
+  "https://bartek.lol/tv/tvp1.m3u8",
+  "https://tvpi.travny.workers.dev/tvp1.m3u8",
+]) {
+  assert.equal(nativeTvpiUrl(legacy), tvpi.url);
+  assert.equal(relayTarget(legacy, { bundledUrls: new Set([tvpi.url]), portable: true })?.searchParams.get("url"), tvpi.url);
+}
 assert.equal(nativeTvpiUrl("https://bartek.lol/tv/tvp1.m3u8?x=1"), "https://bartek.lol/tv/tvp1.m3u8?x=1");
 assert.equal(isNativeTvpiUrl(tvpi.url), true);
-assert.equal(isNativeTvpiUrl("https://tvpi.travny.workers.dev.evil.test/tvp1.m3u8"), false);
-assert.equal(isNativeTvpiUrl("https://tvpi.travny.workers.dev/other/tvp1.m3u8"), false);
+assert.equal(isNativeTvpiUrl("https://tvpi.bartek.lol.evil.test/tvp1.m3u8"), false);
+assert.equal(isNativeTvpiUrl("https://tvpi.bartek.lol/other/tvp1.m3u8"), false);
 assert.equal(relayTarget(tvpi.url, { bundledUrls: new Set([tvpi.url]) }), null);
 assert.equal(relayTarget(tvpi.url, {
   bundledUrls: new Set([tvpi.url]), portable: true,

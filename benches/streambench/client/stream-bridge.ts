@@ -1,7 +1,7 @@
 import { apiOrigin } from "./api-origin.js";
 import { activePlaylistIndex, submitPlaybackForm } from "./playback-submission.js";
 import { relayForSource, type ProviderRelayMap } from "./provider-relay.ts";
-import { isNativeTvpiUrl } from "./tvpi-link.js";
+import { isNativeTvpiUrl, nativeTvpiUrl } from "./tvpi-link.js";
 
 type RelayTargetOptions = {
   origin?: string;
@@ -21,7 +21,7 @@ export function relayTarget(
 ): URL | null {
   let source: URL;
   try {
-    source = new URL(String(rawUrl || "").trim());
+    source = new URL(nativeTvpiUrl(String(rawUrl || "").trim()));
   } catch {
     return null;
   }
