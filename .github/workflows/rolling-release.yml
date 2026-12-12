@@ -9,6 +9,7 @@ on: # yamllint disable-line rule:truthy
       - Xiaomi ADB Tools CI
       - Paint.NET CI
       - Audacity VST3 CI
+      - foobar2000 CI
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -172,7 +173,8 @@ jobs:
               paintdotnet-ico.zip \
               paintdotnet-ai.zip \
               audacity-auto-declip-windows.zip \
-              audacity-auto-declip-linux.zip; do
+              audacity-auto-declip-linux.zip \
+              foo_starfetch.fb2k-component; do
               gh release download "$previous_tag" --repo "$GH_REPO" --pattern "$bundle" --dir assets >/dev/null 2>&1 || true
             done
           else
@@ -369,6 +371,18 @@ jobs:
             cp work/audacity-linux/audacity-auto-declip-linux.zip assets/audacity-auto-declip-linux.zip
           }
 
+          bundle_foobar2000() {
+            local run_id="$1" entries
+            rm -rf work/foobar2000
+            mkdir -p work/foobar2000
+            gh run download "$run_id" --repo "$GH_REPO" --name foobar2000-starfetch-release --dir work/foobar2000
+            # A .fb2k-component is a zip foobar2000 installs as is, so it is published unwrapped.
+            test -s work/foobar2000/foo_starfetch.fb2k-component
+            entries="$(unzip -Z1 work/foobar2000/foo_starfetch.fb2k-component)"
+            grep -Fxq x64/foo_starfetch.dll <<< "$entries"
+            cp work/foobar2000/foo_starfetch.fb2k-component assets/foo_starfetch.fb2k-component
+          }
+
           resolve_product Benches benches-release.yml benches-portable-release benches-portable.zip bundle_benches
           resolve_product Feedboard feedboard-ci.yml feedboard-msix-x64 feedboard.zip bundle_feedboard
           resolve_product Xiaomi-ADB-Tools xiaomi-adb-tools-ci.yml XiaomiADBFastbootTools-windows-x64 xiaomi-adb-tools.zip bundle_xiaomi
@@ -415,6 +429,7 @@ jobs:
           resolve_product Paint.NET-AI paintdotnet-ci.yml paintdotnet-ai-release paintdotnet-ai.zip bundle_paintdotnet_ai
           resolve_product Audacity-Auto-Declip-Windows audacity-vst3-ci.yml audacity-auto-declip-Windows-@attempt@ audacity-auto-declip-windows.zip bundle_audacity_windows
           resolve_product Audacity-Auto-Declip-Linux audacity-vst3-ci.yml audacity-auto-declip-Linux-@attempt@ audacity-auto-declip-linux.zip bundle_audacity_linux
+          resolve_product foobar2000-Starfetch foobar2000-ci.yml foobar2000-starfetch-release foo_starfetch.fb2k-component bundle_foobar2000
 
           if [ "$updated" -eq 0 ] && [ "$previous_format" = compact-v2 ]; then
             echo "No product source run, attempt or public bundle format changed."
@@ -429,7 +444,8 @@ jobs:
             paintdotnet-ico.zip \
             paintdotnet-ai.zip \
             audacity-auto-declip-windows.zip \
-            audacity-auto-declip-linux.zip; do
+            audacity-auto-declip-linux.zip \
+            foo_starfetch.fb2k-component; do
             test -s "assets/$file"
           done
 
@@ -443,6 +459,7 @@ jobs:
               paintdotnet-ai.zip \
               audacity-auto-declip-windows.zip \
               audacity-auto-declip-linux.zip \
+              foo_starfetch.fb2k-component \
               > SHA256SUMS
           )
           echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -468,7 +485,8 @@ jobs:
             echo "- \`paintdotnet-ai.zip\` - Paint.NET AI Restore plugin package"
             echo "- \`audacity-auto-declip-windows.zip\` - Travny Auto Declip VST3 for Windows x64"
             echo "- \`audacity-auto-declip-linux.zip\` - Travny Auto Declip VST3 for Linux x64"
-            echo "- \`SHA256SUMS\` - checksums for the seven product bundles"
+            echo "- \`foo_starfetch.fb2k-component\` - Starfetch tag and cover art component for foobar2000 2.x x64"
+            echo "- \`SHA256SUMS\` - checksums for the eight product bundles"
             echo
             echo "### Feedboard"
             echo "Extract \`feedboard.zip\` and double-click \`Install-Feedboard.cmd\`."
@@ -498,6 +516,7 @@ jobs:
             assets/benches-portable.zip assets/feedboard.zip assets/xiaomi-adb-tools.zip \
             assets/paintdotnet-ico.zip assets/paintdotnet-ai.zip \
             assets/audacity-auto-declip-windows.zip assets/audacity-auto-declip-linux.zip \
+            assets/foo_starfetch.fb2k-component \
             assets/SHA256SUMS
           gh release edit "$tag" --repo "$GH_REPO" --draft=false --latest
           published=1

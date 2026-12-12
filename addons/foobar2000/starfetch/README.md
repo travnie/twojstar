@@ -4,6 +4,8 @@ foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from 
 
 **Status: early.** Select tracks, then *Tagging > Starfetch*: *Fetch tags*, *Fetch tags and cover art*, *Fetch cover art* or *Choose release...*. Features are added in steps; the table shows their state.
 
+**Install:** download [`foo_starfetch.fb2k-component`](https://github.com/travnie/twojstar/releases/latest/download/foo_starfetch.fb2k-component) from the rolling release and open it with foobar2000.
+
 | Feature | State |
 | --- | --- |
 | Field picker: choose which tags get written | works (*Preferences > Tools > Starfetch*) |
