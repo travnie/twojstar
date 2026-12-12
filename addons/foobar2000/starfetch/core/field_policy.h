@@ -44,4 +44,7 @@ bool has_value(const TagMap& tags, const std::string& field);
 // the field) when the new release has none.
 TagMap plan_writes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy, bool replace_edition);
 
+// True when the tags name a MusicBrainz release other than `seen` (empty: none was named).
+bool names_another_release(const TagMap& current, const std::string& seen);
+
 }  // namespace starfetch

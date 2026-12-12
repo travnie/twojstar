@@ -48,13 +48,24 @@ bool has_embedded_cover(const char* path, abort_callback& abort) {
 // skip-existing holds even if tags changed while the lookup was running.
 class TagFilter : public file_info_filter {
 public:
-    TagFilter(std::map<const metadb_handle*, TagMap> fetched, FieldPolicy policy, bool replace_edition)
-        : fetched_(std::move(fetched)), policy_(std::move(policy)), replace_edition_(replace_edition) {}
+    // `seen_release`: set when a picked release must not land next to another release's ID.
+    TagFilter(std::map<const metadb_handle*, TagMap> fetched, FieldPolicy policy, bool replace_edition,
+              std::optional<std::string> seen_release)
+        : fetched_(std::move(fetched)),
+          policy_(std::move(policy)),
+          replace_edition_(replace_edition),
+          seen_release_(std::move(seen_release)) {}
 
     bool apply_filter(metadb_handle_ptr location, t_filestats, file_info& info) override {
         const auto it = fetched_.find(location.get_ptr());
         if (it == fetched_.end()) return false;
-        const TagMap changes = plan_writes(read_tags(info), it->second, policy_, replace_edition_);
+        const TagMap current = read_tags(info);
+        if (seen_release_ && names_another_release(current, *seen_release_)) {
+            console::print("Starfetch: release ID changed since the picker opened, tags left alone: ",
+                           location->get_path());
+            return false;
+        }
+        const TagMap changes = plan_writes(current, it->second, policy_, replace_edition_);
         for (const auto& [field, values] : changes) {
             info.meta_remove_field(field.c_str());
             for (const auto& value : values) info.meta_add(field.c_str(), value.c_str());
@@ -66,6 +77,7 @@ private:
     const std::map<const metadb_handle*, TagMap> fetched_;
     const FieldPolicy policy_;
     const bool replace_edition_;
+    const std::optional<std::string> seen_release_;
 };
 
 FieldPolicy job_policy(const Choice* choice) {
@@ -129,7 +141,7 @@ public:
         const size_t tagged = aborted ? 0 : tag_list_.get_count();
         if (tagged) {
             metadb_io_v2::get()->update_info_async(
-                tag_list_, fb2k::service_new<TagFilter>(std::move(updates_), policy_, replace_edition()),
+                tag_list_, fb2k::service_new<TagFilter>(std::move(updates_), policy_, replace_edition(), seen_release()),
                 core_api::get_main_window(),
                 metadb_io_v2::op_flag_delay_ui, nullptr);
         }
@@ -189,6 +201,11 @@ private:
     }
 
     bool replace_edition() const { return choice_ && choice_->replace_edition; }
+
+    std::optional<std::string> seen_release() const {
+        if (!choice_ || choice_->replace_edition) return std::nullopt;
+        return choice_->group.album.mb_album_id;
+    }
 
     // Queues the files whose tags this release would change.
     void plan_group(const AlbumGroup& group, const ReleaseCandidate& release, const std::vector<int>& tracks) {

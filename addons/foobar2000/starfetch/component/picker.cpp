@@ -40,6 +40,9 @@ constexpr const wchar_t* kWindowClass = L"StarfetchPicker";
 constexpr UINT_PTR kSettleTimer = 1;
 constexpr UINT kSettleMs = 300;  // Arrowing through the list must not queue a lookup per row.
 constexpr int kPreviewSide = 250;
+constexpr int kWidth = 940;
+constexpr int kHeight = 600;
+constexpr int kMaxCut = 140;  // What the release list can give up on a small or highly scaled screen.
 constexpr int kReleasesId = 100;
 constexpr int kTagsId = 101;
 constexpr int kArtId = 102;
@@ -113,14 +116,21 @@ public:
         dpi_ = static_cast<int>(GetDpiForWindow(owner));
         const std::string name = group_.album.artist.empty() ? group_.album.album
                                                              : group_.album.artist + " - " + group_.album.album;
-        RECT rc{0, 0, px(940), px(600)};
         constexpr DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &monitor);
+        const RECT& work = monitor.rcWork;
+        RECT rc{0, 0, px(kWidth), px(kHeight)};
         AdjustWindowRectExForDpi(&rc, style, FALSE, WS_EX_CONTROLPARENT, static_cast<UINT>(dpi_));
+        const int over = (rc.bottom - rc.top) - (work.bottom - work.top);
+        if (over > 0) cut_ = std::min(kMaxCut, MulDiv(over, 96, dpi_) + 1);
+        const int w = rc.right - rc.left, h = rc.bottom - rc.top - px(cut_);
         RECT main{};
         GetWindowRect(owner, &main);
-        const int w = rc.right - rc.left, h = rc.bottom - rc.top;
-        const int x = std::max(0L, main.left + (main.right - main.left - w) / 2);
-        const int y = std::max(0L, main.top + (main.bottom - main.top - h) / 2);
+        // Centred on the main window, kept on its monitor.
+        const int x = std::max<int>(work.left, std::min<int>((main.left + main.right - w) / 2, work.right - w));
+        const int y = std::max<int>(work.top, std::min<int>((main.top + main.bottom - h) / 2, work.bottom - h));
         window_ = CreateWindowExW(WS_EX_CONTROLPARENT, kWindowClass, win::widen("Choose release: " + name).c_str(),
                                   style, x, y, w, h, owner, nullptr, instance, this);
         if (!window_) return false;
@@ -181,7 +191,8 @@ private:
     void create_controls(HINSTANCE instance, HWND owner) {
         font_ = dialog_font(owner);
         const auto add = [&](const wchar_t* type, const wchar_t* text, DWORD style, int id, int x, int y, int w, int h) {
-            return add_control(window_, instance, font_, type, text, style, id, px(x), px(y), px(w), px(h));
+            // Everything here sits below the release list and moves up with it.
+            return add_control(window_, instance, font_, type, text, style, id, px(x), px(y - cut_), px(w), px(h));
         };
         constexpr DWORD kCheck = BS_AUTOCHECKBOX | WS_TABSTOP;
 
@@ -221,11 +232,11 @@ private:
             if (dark_) darken(list);
             return list;
         };
-        releases_ = make(kReleasesId, 8, 8, 924, 232,
+        releases_ = make(kReleasesId, 8, 8, 924, 232 - cut_,
                          {{L"Source", 80}, {L"Artist", 130}, {L"Title", 190}, {L"Date", 80}, {L"Country", 55},
                           {L"Label", 120}, {L"Catalog #", 85}, {L"Format", 80}, {L"Tracks", 45},
                           {L"Match", 40}});
-        tracks_ = make(0, 266, 248, 666, kPreviewSide, {{L"File", 270}, {L"Release track", 320}, {L"Length", 55}});
+        tracks_ = make(0, 266, 248 - cut_, 666, kPreviewSide, {{L"File", 270}, {L"Release track", 320}, {L"Length", 55}});
         // First in the tab order, as they are on screen.
         SetWindowPos(tracks_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
         SetWindowPos(releases_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
@@ -383,21 +394,23 @@ private:
             std::vector<std::string> notes;
             std::optional<ReleaseCandidate> release = win::release_details(http, hit, notes);
             log_notes(notes);
-            std::string image;
+            post(link, [key, release](Picker& ui) { ui.loaded(key, release); });
+            // Afterwards, so a slow image server never holds up Apply.
             const std::string url = win::thumb_url(hit);
-            if (!url.empty()) {
-                win::HttpResponse r = http.get(url);
-                if (r.ok()) image = std::move(r.body);
-            }
-            post(link, [key, release, image](Picker& ui) { ui.loaded(key, release, image); });
+            if (url.empty()) return;
+            win::HttpResponse r = http.get(url);
+            if (r.ok()) post(link, [key, image = std::move(r.body)](Picker& ui) { ui.show_thumbnail(key, image); });
         });
     }
 
-    void loaded(const std::string& key, const std::optional<ReleaseCandidate>& release, const std::string& image) {
+    void show_thumbnail(const std::string& key, const std::string& image) {
+        if (thumbs_.count(key)) return;
+        thumbs_[key] = static_cast<HBITMAP>(win::decode_bitmap(image.data(), image.size(), px(kPreviewSide)));
+        if (key == selected_) refresh();
+    }
+
+    void loaded(const std::string& key, const std::optional<ReleaseCandidate>& release) {
         loading_.erase(key);
-        if (!image.empty() && !thumbs_.count(key)) {
-            thumbs_[key] = static_cast<HBITMAP>(win::decode_bitmap(image.data(), image.size(), px(kPreviewSide)));
-        }
         if (release) {
             details_[key] = *release;
             // The list learns what the search didn't say (dates, labels); the order stays.
@@ -538,6 +551,7 @@ private:
 
     fb2k::CCoreDarkModeHooks dark_;
     int dpi_ = 96;
+    int cut_ = 0;  // Height taken from the release list, in 96 dpi units.
     HWND window_ = nullptr;
     HFONT font_ = nullptr;
     HWND releases_ = nullptr;

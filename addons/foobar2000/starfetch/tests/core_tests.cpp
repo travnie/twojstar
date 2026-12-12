@@ -355,6 +355,14 @@ void test_plan_writes() {
     CHECK(moved.count("DATE") == 0 && moved.count("GENRE") == 0 && moved.count("LABEL") == 0);
 }
 
+void test_retagged() {
+    const TagMap tagged{{"MUSICBRAINZ_ALBUMID", {"a"}}};
+    CHECK(!names_another_release(tagged, "a"));
+    CHECK(names_another_release(tagged, "b"));
+    CHECK(names_another_release(tagged, ""));  // Tagged only after the picker looked.
+    CHECK(!names_another_release({}, "a"));
+}
+
 void test_map_tracks() {
     const std::vector<TrackInfo> remote = {
         {"One More Time", "", "", "", "", "", 1, 1, 3, 320000},
@@ -419,6 +427,7 @@ int main() {
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy}, {"sources", test_sources},
         {"tagging", test_tagging},          {"map_tracks", test_map_tracks},
         {"plan_writes", test_plan_writes},
+        {"retagged", test_retagged},
     };
     for (const auto& [name, fn] : tests) {
         std::printf("%s\n", name);

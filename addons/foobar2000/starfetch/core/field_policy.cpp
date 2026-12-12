@@ -103,6 +103,11 @@ TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPol
     return out;
 }
 
+bool names_another_release(const TagMap& current, const std::string& seen) {
+    const auto it = current.find("MUSICBRAINZ_ALBUMID");
+    return it != current.end() && !it->second.empty() && !it->second.front().empty() && it->second.front() != seen;
+}
+
 TagMap plan_writes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy, bool replace_edition) {
     TagMap out = plan_changes(current, fetched, policy);
     if (!replace_edition) return out;
