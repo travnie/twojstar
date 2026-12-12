@@ -22,8 +22,10 @@ struct LocalTrack {
 void fill_from_filename(LocalTrack& track, std::string_view stem);
 
 // Release track index for every local file, in order. Empty when any file stays unmatched:
-// a half-matching release is most likely the wrong edition.
-std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vector<TrackInfo>& remote);
+// a half-matching release is most likely the wrong edition. With `keep_partial` (for showing
+// a choice to the user) unmatched files are -1 instead.
+std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vector<TrackInfo>& remote,
+                            bool keep_partial = false);
 
 // Album-level and track-level values, keyed by the names in known_fields().
 TagMap release_tags(const ReleaseCandidate& release);

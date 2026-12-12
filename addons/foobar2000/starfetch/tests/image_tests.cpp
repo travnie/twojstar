@@ -1,6 +1,8 @@
 // Windows-only tests for the WIC pipeline. Exit code 0 = pass.
 #include "../win/image.h"
 
+#include <windows.h>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -82,8 +84,8 @@ int main() {
     CHECK(out.width == 720 && out.height == 720);
 
     // Small images are not upscaled.
-    const auto small = make_bmp(300, 200, false);
-    CHECK(win::fit_image(small.data(), small.size(), limits, out, error));
+    const auto tiny = make_bmp(300, 200, false);
+    CHECK(win::fit_image(tiny.data(), tiny.size(), limits, out, error));
     CHECK(out.width == 300 && out.height == 200);
     CHECK(is_jpeg(out.bytes));
 
@@ -93,6 +95,15 @@ int main() {
     CHECK(win::fit_image(noise.data(), noise.size(), tight, out, error));
     CHECK(out.bytes.size() <= tight.max_bytes);
     CHECK(out.width < 720);
+
+    // Preview bitmaps: scaled into the box, aspect kept, junk refused.
+    const auto preview = static_cast<HBITMAP>(win::decode_bitmap(wide.data(), wide.size(), 250));
+    CHECK(preview != nullptr);
+    BITMAP info{};
+    CHECK(preview && GetObjectW(preview, sizeof info, &info) != 0);
+    CHECK(info.bmWidth == 250 && info.bmHeight == 140 && info.bmBitsPixel == 32);
+    if (preview) DeleteObject(preview);
+    CHECK(win::decode_bitmap("junk", 4, 250) == nullptr);
 
     const char junk[] = "not an image";
     CHECK(!win::fit_image(junk, sizeof junk, limits, out, error));

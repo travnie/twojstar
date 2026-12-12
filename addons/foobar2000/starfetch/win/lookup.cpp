@@ -54,18 +54,50 @@ bool best_of(HttpClient& http, const LocalAlbum& album, std::vector<ReleaseCandi
 
 }  // namespace
 
+std::vector<ReleaseCandidate> search_releases(HttpClient& http, const LocalAlbum& album, Source source,
+                                              std::vector<std::string>& notes) {
+    const std::string url = source == Source::MusicBrainz
+                                ? sources::musicbrainz::release_search_url(album, kSearchLimit)
+                            : source == Source::ITunes ? sources::itunes::album_search_url(album, kSearchLimit)
+                                                       : sources::deezer::album_search_url(album, kSearchLimit);
+    const auto found = get_json(http, url, notes);
+    if (!found) return {};
+    const int side = ArtLimits{}.max_side;
+    if (source == Source::MusicBrainz) return sources::musicbrainz::parse_release_search(*found);
+    if (source == Source::ITunes) return sources::itunes::parse_album_search(*found, side, 1);
+    return sources::deezer::parse_album_search(*found, side, 2);
+}
+
+std::optional<ReleaseCandidate> release_details(HttpClient& http, const ReleaseCandidate& hit,
+                                                std::vector<std::string>& notes) {
+    std::optional<ReleaseCandidate> out;
+    if (hit.source == "musicbrainz") {
+        if (const auto json = get_json(http, sources::musicbrainz::release_lookup_url(hit.id), notes))
+            out = sources::musicbrainz::parse_release_lookup(*json);
+    } else if (hit.source == "itunes") {
+        if (const auto json = get_json(http, sources::itunes::lookup_url(hit.id), notes))
+            out = sources::itunes::parse_lookup(*json);
+    } else if (hit.source == "deezer") {
+        const auto info = get_json(http, sources::deezer::album_url(hit.id), notes);
+        if (!info) return std::nullopt;
+        if (const auto tracks = get_json(http, sources::deezer::tracks_url(hit.id), notes))
+            out = sources::deezer::parse_album(*info, *tracks);
+    }
+    if (out) out->art = hit.art;
+    return out;
+}
+
 bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<LocalTrack>& local, ReleaseMatch& out,
                   std::vector<std::string>& notes) {
-    auto musicbrainz = [&](const std::string& mbid) -> std::optional<ReleaseCandidate> {
-        const auto json = get_json(http, sources::musicbrainz::release_lookup_url(mbid), notes);
-        if (!json) return std::nullopt;
-        return sources::musicbrainz::parse_release_lookup(*json);
-    };
+    const Fetch details = [&](const ReleaseCandidate& hit) { return release_details(http, hit, notes); };
 
     // An ID in the tags names the edition and stays in the file. Fields from any other
     // edition must not end up next to it, so this release or nothing.
     if (!album.mb_album_id.empty()) {
-        auto release = musicbrainz(album.mb_album_id);
+        ReleaseCandidate tagged;
+        tagged.source = "musicbrainz";
+        tagged.id = album.mb_album_id;
+        auto release = details(tagged);
         const bool fetched = release.has_value();
         if (fits(std::move(release), local, out)) return true;
         notes.push_back(fetched ? "tracks do not match the MusicBrainz release in the tags"
@@ -74,33 +106,10 @@ bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<L
     }
 
     bool mismatch = false;
-    if (const auto found = get_json(http, sources::musicbrainz::release_search_url(album, kSearchLimit), notes)) {
-        const Fetch details = [&](const ReleaseCandidate& c) { return musicbrainz(c.id); };
-        if (best_of(http, album, sources::musicbrainz::parse_release_search(*found), local, details, true, out, mismatch))
-            return true;
-    }
-    if (http.is_cancelled()) return false;
-
-    if (const auto found = get_json(http, sources::itunes::album_search_url(album, kSearchLimit), notes)) {
-        const Fetch details = [&](const ReleaseCandidate& c) -> std::optional<ReleaseCandidate> {
-            const auto json = get_json(http, sources::itunes::lookup_url(c.id), notes);
-            if (!json) return std::nullopt;
-            return sources::itunes::parse_lookup(*json);
-        };
-        if (best_of(http, album, sources::itunes::parse_album_search(*found, 0, 1), local, details, true, out, mismatch))
-            return true;
-    }
-    if (http.is_cancelled()) return false;
-
-    if (const auto found = get_json(http, sources::deezer::album_search_url(album, kSearchLimit), notes)) {
-        const Fetch details = [&](const ReleaseCandidate& c) -> std::optional<ReleaseCandidate> {
-            const auto info = get_json(http, sources::deezer::album_url(c.id), notes);
-            if (!info) return std::nullopt;
-            const auto tracks = get_json(http, sources::deezer::tracks_url(c.id), notes);
-            if (!tracks) return std::nullopt;
-            return sources::deezer::parse_album(*info, *tracks);
-        };
-        if (best_of(http, album, sources::deezer::parse_album_search(*found, 0, 2), local, details, false, out, mismatch))
+    for (const Source source : {Source::MusicBrainz, Source::ITunes, Source::Deezer}) {
+        if (http.is_cancelled()) return false;
+        if (best_of(http, album, search_releases(http, album, source, notes), local, details,
+                    source != Source::Deezer, out, mismatch))
             return true;
     }
     if (mismatch) notes.push_back("no edition's track list matches these files");

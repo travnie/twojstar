@@ -61,7 +61,10 @@ std::vector<AlbumGroup> group_by_album(metadb_handle_list_cref tracks, size_t& s
         }
         const std::string artist = meta(info, "artist");
         if (!artist.empty()) b.artists.insert(artist);
-        if (const std::string id = meta(info, "musicbrainz_albumid"); !id.empty()) {
+        // Every value counts: a second ID in the same file is another release too.
+        for (size_t v = 0; v < info.meta_get_count_by_name("musicbrainz_albumid"); ++v) {
+            const std::string id = text::trim(info.meta_get("musicbrainz_albumid", v));
+            if (id.empty()) continue;
             std::string& first = b.group.album.mb_album_id;
             if (first.empty()) first = id;
             b.group.mixed_ids = b.group.mixed_ids || first != id;

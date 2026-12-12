@@ -32,4 +32,8 @@ struct FittedImage {
 // fit. A JPEG or PNG already within the limits is returned byte-for-byte.
 bool fit_image(const void* data, size_t size, const ArtLimits& limits, FittedImage& out, std::string& error);
 
+// The image scaled into max_side as a 32-bit bitmap (an HBITMAP, the caller deletes it);
+// nullptr when it cannot be decoded.
+void* decode_bitmap(const void* data, size_t size, int max_side);
+
 }  // namespace starfetch::win

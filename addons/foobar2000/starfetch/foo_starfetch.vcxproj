@@ -57,7 +57,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>$(FoobarSdkRoot)\foobar2000\shared\shared-$(Platform).lib;winhttp.lib;windowscodecs.lib;ole32.lib;shell32.lib;comctl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(FoobarSdkRoot)\foobar2000\shared\shared-$(Platform).lib;winhttp.lib;windowscodecs.lib;ole32.lib;shell32.lib;comctl32.lib;uxtheme.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -92,6 +92,7 @@
     <ClCompile Include="component\albums.cpp" />
     <ClCompile Include="component\config.cpp" />
     <ClCompile Include="component\job.cpp" />
+    <ClCompile Include="component\picker.cpp" />
     <ClCompile Include="component\main.cpp" />
     <ClCompile Include="component\menu.cpp" />
     <ClCompile Include="component\preferences.cpp" />
@@ -112,8 +113,10 @@
     <ClInclude Include="win\lookup.h" />
     <ClInclude Include="win\wide.h" />
     <ClInclude Include="component\albums.h" />
+    <ClInclude Include="component\window.h" />
     <ClInclude Include="component\config.h" />
     <ClInclude Include="component\job.h" />
+    <ClInclude Include="component\picker.h" />
     <ClInclude Include="component\version.h" />
   </ItemGroup>
   <ItemGroup>

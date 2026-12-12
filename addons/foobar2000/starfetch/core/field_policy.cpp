@@ -80,25 +80,53 @@ bool has_value(const TagMap& tags, const std::string& field) {
                        [](const std::string& v) { return !text::trim(v).empty(); });
 }
 
+namespace {
+
+// What may be written for a field: trimmed, without blanks and repeats.
+std::vector<std::string> cleaned(const TagMap& fetched, const std::string& field) {
+    std::vector<std::string> values;
+    const auto src = fetched.find(field);
+    if (src == fetched.end()) return values;
+    for (const auto& v : src->second) {
+        std::string t = text::trim(v);
+        if (!t.empty() && std::find(values.begin(), values.end(), t) == values.end()) values.push_back(std::move(t));
+    }
+    return values;
+}
+
+}  // namespace
+
 TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy) {
     TagMap out;
     for (const auto& field : policy.enabled) {
         // A stale or hand-edited setting must not write fields outside the supported list.
         const auto& known = known_fields();
         if (std::none_of(known.begin(), known.end(), [&](const FieldInfo& f) { return field == f.name; })) continue;
-        const auto src = fetched.find(field);
-        if (src == fetched.end()) continue;
-        std::vector<std::string> values;
-        for (const auto& v : src->second) {
-            std::string t = text::trim(v);
-            if (!t.empty() && std::find(values.begin(), values.end(), t) == values.end()) values.push_back(std::move(t));
-        }
+        std::vector<std::string> values = cleaned(fetched, field);
         if (values.empty()) continue;
         if (has_value(current, field)) {
             if (policy.skip_existing) continue;
             if (current.at(field) == values) continue;
         }
         out.emplace(field, std::move(values));
+    }
+    return out;
+}
+
+bool names_another_release(const TagMap& current, const std::string& seen) {
+    const std::vector<std::string> ids = cleaned(current, "MUSICBRAINZ_ALBUMID");
+    return std::any_of(ids.begin(), ids.end(), [&](const std::string& id) { return id != seen; });
+}
+
+TagMap plan_writes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy, bool replace_edition) {
+    TagMap out = plan_changes(current, fetched, policy);
+    if (!replace_edition) return out;
+    for (const char* field : {"MUSICBRAINZ_ALBUMID", "MUSICBRAINZ_RELEASEGROUPID", "MUSICBRAINZ_TRACKID", "DATE",
+                              "LABEL", "CATALOGNUMBER", "BARCODE", "RELEASECOUNTRY", "MEDIA"}) {
+        if (!has_value(current, field)) continue;
+        std::vector<std::string> values = cleaned(fetched, field);  // Empty: remove the field.
+        if (current.at(field) == values) out.erase(field);
+        else out[field] = std::move(values);
     }
     return out;
 }
