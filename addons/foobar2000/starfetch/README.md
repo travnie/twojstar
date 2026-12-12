@@ -2,14 +2,14 @@
 
 foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from open music databases.
 
-**Status: early.** Select tracks, then *Tagging > Starfetch*: *Fetch tags*, *Fetch tags and cover art* or *Fetch cover art*. Features are added in steps; the table shows their state.
+**Status: early.** Select tracks, then *Tagging > Starfetch*: *Fetch tags*, *Fetch tags and cover art*, *Fetch cover art* or *Choose release...*. Features are added in steps; the table shows their state.
 
 | Feature | State |
 | --- | --- |
 | Field picker: choose which tags get written | works (*Preferences > Tools > Starfetch*) |
 | Skip existing: never overwrite a non-blank tag | works, on by default |
 | Cover art capped at 720×720 and 360 KB, resized locally when needed | works (keyless sources, embedded) |
-| Release / edition picker with cover previews | planned |
+| Release / edition picker with cover previews | works (*Choose release...*, one album at a time) |
 
 ## Sources
 
@@ -36,7 +36,7 @@ Release country, media format and MusicBrainz IDs come from MusicBrainz only. Fr
 
 Albums are grouped by album artist, album and folder. An album is left alone when its folder has `cover`, `folder` or `front` (`.jpg`, `.jpeg`, `.png`); a file is left alone when it already has an embedded front cover. Only an edition whose title and artist match closely is used.
 
-Art is embedded in the files. 720×720 and 360 KB are upper limits, not target sizes: nothing is upscaled and the aspect ratio is kept. Candidates are ranked by size:
+Art is embedded in the files (the picker can also replace existing covers). 720×720 and 360 KB are upper limits, not target sizes: nothing is upscaled and the aspect ratio is kept. Candidates are ranked by size:
 
 1. Already 500–720 px.
 2. Larger than 720 px: downloaded, then resized.
@@ -44,6 +44,15 @@ Art is embedded in the files. 720×720 and 360 KB are upper limits, not target s
 4. Under 500 px.
 
 Downloaded art that already fits both caps is stored byte-for-byte. Anything else is decoded with Windows Imaging Component (WIC, built into Windows, no extra tools). It's scaled down to fit 720 px, never up, then re-encoded as JPEG. The quality steps down until the file is ≤360 KB, and if needed the image shrinks further. Optional: center-crop to a square.
+
+## Release picker
+
+*Choose release...* lists the editions MusicBrainz, iTunes and Deezer return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
+
+- Tags are written only when every file maps to a track.
+- *Only fill empty fields* starts as set in Preferences.
+- *Replace existing cover* also embeds into files that already have art, or sit next to a folder image.
+- Files tagged with another release ID get no tags unless *Replace edition fields* is ticked. The ticked edition fields (release, release group and track IDs, date, label, catalog number, barcode, country, media) then take the chosen release's values, and are removed where it has none, even if not enabled in Preferences.
 
 ## Build
 

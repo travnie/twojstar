@@ -39,4 +39,9 @@ TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPol
 
 bool has_value(const TagMap& tags, const std::string& field);
 
+// plan_changes(), plus, when the user moves files to another edition: every field that names
+// or describes an edition and is already set takes the new value, or an empty list (= remove
+// the field) when the new release has none.
+TagMap plan_writes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy, bool replace_edition);
+
 }  // namespace starfetch

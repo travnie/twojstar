@@ -254,7 +254,6 @@ std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int ar
         c.title = r.text("collectionName");
         c.artist = r.text("artistName");
         c.date = r.text("releaseDate").substr(0, 10);
-        c.country = r.text("country");
         if (const auto g = r.text("primaryGenreName"); !g.empty()) c.genres = {g};
         c.track_count = int_of(r, "trackCount");
         c.format = "Digital Media";

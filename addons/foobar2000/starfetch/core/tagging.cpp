@@ -46,7 +46,8 @@ void fill_from_filename(LocalTrack& track, std::string_view stem) {
     if (text::trim(track.title).empty()) track.title = text::trim(stem.substr(numbered ? i : 0));
 }
 
-std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vector<TrackInfo>& remote) {
+std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vector<TrackInfo>& remote,
+                            bool keep_partial) {
     std::vector<int> map(local.size(), -1);
     std::vector<bool> used(remote.size(), false);
     auto take = [&](size_t l, size_t r) {
@@ -94,7 +95,7 @@ std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vec
     }
 
     for (const int index : map) {
-        if (index < 0) return {};
+        if (index < 0 && !keep_partial) return {};
     }
     return map;
 }

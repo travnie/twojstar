@@ -341,6 +341,20 @@ void test_tagging() {
     CHECK(plan_changes(all, all, {default_fields(), false}).empty());
 }
 
+void test_plan_writes() {
+    const TagMap current{{"MUSICBRAINZ_ALBUMID", {"old"}}, {"BARCODE", {"111"}}, {"DATE", {"2001"}},
+                         {"GENRE", {"Mine"}}};
+    const TagMap fetched{{"MUSICBRAINZ_ALBUMID", {"new"}}, {"DATE", {"2001"}}, {"GENRE", {"House"}},
+                         {"LABEL", {"Virgin"}}};
+    const FieldPolicy policy{{"GENRE", "DATE"}, true};
+    CHECK(plan_writes(current, fetched, policy, false).empty());
+    const TagMap moved = plan_writes(current, fetched, policy, true);
+    // Edition fields that are set follow the pick, even when not enabled; others stay.
+    CHECK_EQ(moved.at("MUSICBRAINZ_ALBUMID"), (std::vector<std::string>{"new"}));
+    CHECK(moved.at("BARCODE").empty());  // The pick has none: removed.
+    CHECK(moved.count("DATE") == 0 && moved.count("GENRE") == 0 && moved.count("LABEL") == 0);
+}
+
 void test_map_tracks() {
     const std::vector<TrackInfo> remote = {
         {"One More Time", "", "", "", "", "", 1, 1, 3, 320000},
@@ -380,6 +394,9 @@ void test_map_tracks() {
     CHECK_EQ(map_tracks({{"???", 0, 0, 0}, {"!!!", 0, 0, 0}}, odd), (std::vector<int>{1, 0}));
     CHECK(map_tracks({{"", 0, 1, 200000}}, odd).empty());
 
+    // The picker shows which files are left over.
+    CHECK_EQ(map_tracks({{"???", 0, 0, 0}, {"Unknown", 0, 0, 0}}, odd, true), (std::vector<int>{1, -1}));
+
     LocalTrack named;
     fill_from_filename(named, "03 - Digital Love");
     CHECK_EQ(named.number, 3);
@@ -401,6 +418,7 @@ int main() {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy}, {"sources", test_sources},
         {"tagging", test_tagging},          {"map_tracks", test_map_tracks},
+        {"plan_writes", test_plan_writes},
     };
     for (const auto& [name, fn] : tests) {
         std::printf("%s\n", name);

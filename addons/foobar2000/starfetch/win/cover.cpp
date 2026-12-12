@@ -102,4 +102,24 @@ bool find_cover(HttpClient& http, const LocalAlbum& album, const ArtLimits& limi
     return true;
 }
 
+bool cover_for_release(HttpClient& http, const ReleaseCandidate& release, const ArtLimits& limits, CoverResult& out,
+                       std::vector<std::string>& notes) {
+    out = {};
+    CoverResult small;
+    std::vector<ArtCandidate> art = release.art;
+    if (release.source == "musicbrainz") {
+        const auto json = get_json(http, sources::caa::release_url(release.id), notes, true);
+        art = json ? sources::caa::parse_release(*json, 0) : std::vector<ArtCandidate>{};
+    }
+    if (download(http, art, limits, release.title, 1.0, out, small, notes)) return true;
+    if (http.is_cancelled() || small.image.bytes.empty()) return false;
+    out = std::move(small);
+    return true;
+}
+
+std::string thumb_url(const ReleaseCandidate& release) {
+    if (release.source == "musicbrainz") return sources::caa::release_url(release.id) + "/front-250";
+    return release.art.empty() ? std::string() : release.art.front().thumb_url;
+}
+
 }  // namespace starfetch::win

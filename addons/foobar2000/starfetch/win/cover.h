@@ -23,4 +23,12 @@ struct CoverResult {
 bool find_cover(HttpClient& http, const LocalAlbum& album, const ArtLimits& limits, CoverResult& out,
                 std::vector<std::string>& notes);
 
+// Art of one chosen release only (Cover Art Archive for MusicBrainz, else the hit's own),
+// never another edition's.
+bool cover_for_release(HttpClient& http, const ReleaseCandidate& release, const ArtLimits& limits, CoverResult& out,
+                       std::vector<std::string>& notes);
+
+// Small cover for previews; empty when the release has none.
+std::string thumb_url(const ReleaseCandidate& release);
+
 }  // namespace starfetch::win

@@ -103,4 +103,18 @@ TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPol
     return out;
 }
 
+TagMap plan_writes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy, bool replace_edition) {
+    TagMap out = plan_changes(current, fetched, policy);
+    if (!replace_edition) return out;
+    for (const char* field : {"MUSICBRAINZ_ALBUMID", "MUSICBRAINZ_RELEASEGROUPID", "MUSICBRAINZ_TRACKID", "DATE",
+                              "LABEL", "CATALOGNUMBER", "BARCODE", "RELEASECOUNTRY", "MEDIA"}) {
+        if (!has_value(current, field)) continue;
+        const auto src = fetched.find(field);
+        std::vector<std::string> values = src == fetched.end() ? std::vector<std::string>{} : src->second;
+        if (current.at(field) == values) out.erase(field);
+        else out[field] = std::move(values);
+    }
+    return out;
+}
+
 }  // namespace starfetch
