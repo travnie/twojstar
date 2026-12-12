@@ -1,0 +1,40 @@
+// Which tag fields get written, and whether existing values survive.
+#pragma once
+
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starfetch {
+
+// Field name -> values (multi-value tags such as ARTIST or GENRE).
+// Names are foobar2000 field names, upper case.
+using TagMap = std::map<std::string, std::vector<std::string>>;
+
+struct FieldInfo {
+    const char* name;   // Tag field written to the file.
+    const char* label;  // Shown in preferences.
+    bool default_on;
+};
+
+// Every field the component can fetch, in preferences order.
+const std::vector<FieldInfo>& known_fields();
+
+struct FieldPolicy {
+    std::vector<std::string> enabled;  // Field names; empty = nothing written.
+    bool skip_existing = true;         // Never touch a field that already has a non-blank value.
+};
+
+// Serialized form for config storage: "ARTIST;ALBUM;DATE".
+std::string serialize_fields(const std::vector<std::string>& fields);
+std::vector<std::string> parse_fields(std::string_view stored);
+std::vector<std::string> default_fields();
+
+// Returns only the fields that must be written: enabled, non-empty fetched value,
+// different from the current one, and (with skip_existing) currently blank.
+TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy);
+
+bool has_value(const TagMap& tags, const std::string& field);
+
+}  // namespace starfetch
