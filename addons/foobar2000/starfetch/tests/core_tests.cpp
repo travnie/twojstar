@@ -78,6 +78,10 @@ void test_text() {
     CHECK(text::similarity("!!!", "!!!") > 0.99);
     CHECK_EQ(text::strip_qualifiers("Album (Live at Wembley (1986))"), std::string("Album"));
     CHECK_EQ(text::normalize("КИНО"), std::string("кино"));
+    // Overlong, surrogate and out-of-range byte sequences never reach the output.
+    CHECK_EQ(text::normalize("a\xC0\xAF" "b"), std::string("a b"));
+    CHECK_EQ(text::normalize("a\xED\xA0\x80" "b"), std::string("a b"));
+    CHECK_EQ(text::normalize("a\xF4\x90\x80\x80" "b"), std::string("a b"));
     CHECK(json::parse(R"(01)").value == std::nullopt);
     CHECK(json::parse("1e400").value == std::nullopt);
     CHECK_EQ(json::parse("0.1").value->as_text(), std::string("0.1"));
@@ -185,6 +189,9 @@ void test_art_policy() {
     // Cropping leaves only the shorter side: a wide strip counts as too small.
     const auto cropped = rank_candidates({{"a", "wide", "", 1000, 400, 0}, {"b", "square", "", 500, 500, 1}}, sq);
     CHECK_EQ(cropped[0].url, std::string("square"));
+    // A square that fits natively beats a larger image that still needs cropping.
+    const auto native = rank_candidates({{"a", "uncropped", "", 700, 600, 0}, {"b", "native", "", 690, 690, 1}}, sq);
+    CHECK_EQ(native[0].url, std::string("native"));
 }
 
 }  // namespace

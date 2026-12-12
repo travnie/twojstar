@@ -41,6 +41,9 @@ std::u32string decode(std::string_view in) {
             if ((b & 0xC0) != 0x80) { ok = false; break; }
             cp = (cp << 6) | (b & 0x3F);
         }
+        // Reject overlong forms, UTF-16 surrogates and values past U+10FFFF.
+        const uint32_t min_cp = len == 4 ? 0x10000 : len == 3 ? 0x800 : len == 2 ? 0x80 : 0;
+        if (cp < min_cp || (cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF) ok = false;
         if (!ok) {
             out += U'�';
             ++i;
