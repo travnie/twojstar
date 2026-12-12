@@ -61,7 +61,11 @@ std::vector<AlbumGroup> group_by_album(metadb_handle_list_cref tracks, size_t& s
         }
         const std::string artist = meta(info, "artist");
         if (!artist.empty()) b.artists.insert(artist);
-        if (b.group.album.mb_album_id.empty()) b.group.album.mb_album_id = meta(info, "musicbrainz_albumid");
+        if (const std::string id = meta(info, "musicbrainz_albumid"); !id.empty()) {
+            std::string& first = b.group.album.mb_album_id;
+            if (first.empty()) first = id;
+            b.group.mixed_ids = b.group.mixed_ids || first != id;
+        }
         if (b.group.album.year.empty()) b.group.album.year = text::year_of(meta(info, "date"));
         b.total_tracks = std::max({b.total_tracks, text::parse_number_of(meta(info, "totaltracks")).number,
                                    text::parse_number_of(meta(info, "tracknumber")).total});

@@ -158,6 +158,7 @@ HttpResponse HttpClient::get_once(const std::string& url, const std::string& hea
         DWORD available = 0;
         if (!WinHttpQueryDataAvailable(request.h, &available)) {
             r.error = last_error("read");
+            r.status = 0;  // Incomplete response: retried.
             break;
         }
         if (available == 0) break;
@@ -170,6 +171,7 @@ HttpResponse HttpClient::get_once(const std::string& url, const std::string& hea
         DWORD read = 0;
         if (!WinHttpReadData(request.h, r.body.data() + old, available, &read)) {
             r.error = last_error("read");
+            r.status = 0;
             break;
         }
         r.body.resize(old + read);

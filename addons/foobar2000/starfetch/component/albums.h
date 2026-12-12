@@ -17,6 +17,7 @@ struct AlbumGroup {
     std::string folder;                      // Native path of the containing directory.
     std::vector<std::string> paths;          // fb2k paths, unique.
     std::vector<metadb_handle_ptr> handles;  // Every selected track (CUE: several per path).
+    bool mixed_ids = false;                  // Files carry different MusicBrainz release IDs.
 };
 
 // Files without an album tag and non-local files are left out and counted in `skipped`.

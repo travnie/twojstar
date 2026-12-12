@@ -24,13 +24,28 @@ bool fits(std::optional<ReleaseCandidate> release, const std::vector<LocalTrack>
     return true;
 }
 
+// Compares the best few candidates. When the search has no dates (Deezer), all their
+// details are read first, so the file's year and the release age still decide.
 bool best_of(HttpClient& http, const LocalAlbum& album, std::vector<ReleaseCandidate> found,
-             const std::vector<LocalTrack>& local, const Fetch& details, ReleaseMatch& out, bool& mismatch) {
-    int tried = 0;
-    for (const auto& c : rank_releases(album, std::move(found))) {
-        if (c.score < kAutoAcceptScore || tried == kReleasesPerSource || http.is_cancelled()) break;
-        ++tried;
-        std::optional<ReleaseCandidate> release = details(c.release);
+             const std::vector<LocalTrack>& local, const Fetch& details, bool dated_search, ReleaseMatch& out,
+             bool& mismatch) {
+    std::vector<ReleaseCandidate> top;
+    for (auto& c : rank_releases(album, std::move(found))) {
+        if (c.score < kAutoAcceptScore || top.size() == kReleasesPerSource) break;
+        top.push_back(std::move(c.release));
+    }
+    if (!dated_search) {
+        std::vector<ReleaseCandidate> detailed;
+        for (const auto& c : top) {
+            if (http.is_cancelled()) return false;
+            if (auto release = details(c)) detailed.push_back(std::move(*release));
+        }
+        top.clear();
+        for (auto& c : rank_releases(album, std::move(detailed))) top.push_back(std::move(c.release));
+    }
+    for (auto& c : top) {
+        if (http.is_cancelled()) break;
+        std::optional<ReleaseCandidate> release = dated_search ? details(c) : std::optional(std::move(c));
         if (release) mismatch = true;
         if (fits(std::move(release), local, out)) return true;
     }
@@ -61,7 +76,7 @@ bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<L
     bool mismatch = false;
     if (const auto found = get_json(http, sources::musicbrainz::release_search_url(album, kSearchLimit), notes)) {
         const Fetch details = [&](const ReleaseCandidate& c) { return musicbrainz(c.id); };
-        if (best_of(http, album, sources::musicbrainz::parse_release_search(*found), local, details, out, mismatch))
+        if (best_of(http, album, sources::musicbrainz::parse_release_search(*found), local, details, true, out, mismatch))
             return true;
     }
     if (http.is_cancelled()) return false;
@@ -72,7 +87,7 @@ bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<L
             if (!json) return std::nullopt;
             return sources::itunes::parse_lookup(*json);
         };
-        if (best_of(http, album, sources::itunes::parse_album_search(*found, 0, 1), local, details, out, mismatch))
+        if (best_of(http, album, sources::itunes::parse_album_search(*found, 0, 1), local, details, true, out, mismatch))
             return true;
     }
     if (http.is_cancelled()) return false;
@@ -85,7 +100,7 @@ bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<L
             if (!tracks) return std::nullopt;
             return sources::deezer::parse_album(*info, *tracks);
         };
-        if (best_of(http, album, sources::deezer::parse_album_search(*found, 0, 2), local, details, out, mismatch))
+        if (best_of(http, album, sources::deezer::parse_album_search(*found, 0, 2), local, details, false, out, mismatch))
             return true;
     }
     if (mismatch) notes.push_back("no edition's track list matches these files");

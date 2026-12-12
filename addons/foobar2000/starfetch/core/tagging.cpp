@@ -23,6 +23,12 @@ bool same_position(const LocalTrack& a, const TrackInfo& b) {
     return a.number > 0 && a.number == b.number && (a.disc == 0 || a.disc == b.disc);
 }
 
+// "!!!" normalizes to nothing: such titles are compared as written.
+bool same_title(const std::string& a, const std::string& b) {
+    const std::string key = text::normalize(a);
+    return key.empty() ? text::trim(a) == text::trim(b) : key == text::normalize(b);
+}
+
 void add(TagMap& tags, const char* field, const std::string& value) {
     if (!value.empty()) tags[field] = {value};
 }
@@ -53,13 +59,12 @@ std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vec
     // tell apart equally good titles ("Intro", reprises).
     for (const bool exact : {true, false}) {
         for (size_t l = 0; l < local.size(); ++l) {
-            const std::string wanted = text::normalize(local[l].title);
-            if (map[l] >= 0 || wanted.empty()) continue;
+            if (map[l] >= 0 || text::trim(local[l].title).empty()) continue;
             int best = -1;
             std::tuple<double, bool, bool> best_rank;
             for (size_t r = 0; r < remote.size(); ++r) {
                 if (used[r]) continue;
-                if (exact && text::normalize(remote[r].title) != wanted) continue;
+                if (exact && !same_title(local[l].title, remote[r].title)) continue;
                 const double title = text::similarity(local[l].title, remote[r].title);
                 if (title < kSameTitle) continue;
                 const int gap = length_gap(local[l], remote[r]);
@@ -78,10 +83,10 @@ std::vector<int> map_tracks(const std::vector<LocalTrack>& local, const std::vec
         if (map[l] >= 0) continue;
         for (size_t r = 0; r < remote.size(); ++r) {
             if (used[r] || !same_position(local[l], remote[r])) continue;
-            const bool untitled = text::trim(local[l].title).empty();
             const int gap = length_gap(local[l], remote[r]);
-            const bool like = !untitled && text::similarity(local[l].title, remote[r].title) >= kLikeTitle;
-            if (like || (gap >= 0 ? gap <= kLengthSlackMs : untitled)) {
+            const bool like = !text::trim(local[l].title).empty() &&
+                              text::similarity(local[l].title, remote[r].title) >= kLikeTitle;
+            if (like || (gap >= 0 && gap <= kLengthSlackMs)) {
                 take(l, r);
                 break;
             }

@@ -372,6 +372,14 @@ void test_map_tracks() {
     CHECK_EQ(map_tracks({{"Song Part 3", 0, 1, 200000}, {"Song Part 1", 0, 0, 0}}, parts),
              (std::vector<int>{1, 0}));
 
+    // Punctuation-only titles still match; a bare number without a known length does not.
+    const std::vector<TrackInfo> odd = {
+        {"!!!", "", "", "", "", "", 1, 1, 2, 0},
+        {"???", "", "", "", "", "", 1, 2, 2, 0},
+    };
+    CHECK_EQ(map_tracks({{"???", 0, 0, 0}, {"!!!", 0, 0, 0}}, odd), (std::vector<int>{1, 0}));
+    CHECK(map_tracks({{"", 0, 1, 200000}}, odd).empty());
+
     LocalTrack named;
     fill_from_filename(named, "03 - Digital Love");
     CHECK_EQ(named.number, 3);

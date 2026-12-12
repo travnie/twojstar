@@ -7,7 +7,7 @@
 namespace starfetch::win {
 
 struct HttpResponse {
-    int status = 0;     // 0 = no response.
+    int status = 0;     // 0 = no complete response.
     std::string body;   // Raw bytes.
     std::string error;  // Empty when status is 200.
 

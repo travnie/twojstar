@@ -142,6 +142,12 @@ private:
             return;
         }
 
+        if (group.mixed_ids) {
+            ++missing_;
+            log(name + ": files carry different MusicBrainz release IDs, tags left alone");
+            return;
+        }
+
         win::ReleaseMatch match;
         std::vector<std::string> notes;
         const bool found = win::find_release(http, group.album, local_tracks(group), match, notes);
