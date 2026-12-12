@@ -14,13 +14,11 @@ namespace {
 
 int g_failed = 0;
 int g_checks = 0;
-int g_failed_in_test = 0;
 
 void check(bool ok, const char* expr, const char* file, int line) {
     ++g_checks;
     if (!ok) {
         ++g_failed;
-        ++g_failed_in_test;
         std::fprintf(stderr, "FAIL %s:%d: %s\n", file, line, expr);
     }
 }
@@ -196,15 +194,20 @@ void test_art_policy() {
 
 }  // namespace
 
+// Runs one test; true when none of its checks failed.
+bool passes(const std::function<void()>& test) {
+    const int before = g_failed;
+    test();
+    return g_failed == before;
+}
+
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy},
     };
     for (const auto& [name, fn] : tests) {
-        g_failed_in_test = 0;
-        fn();
-        std::printf("%-14s %s\n", name, g_failed_in_test == 0 ? "ok" : "FAILED");
+        std::printf("%-14s %s\n", name, passes(fn) ? "ok" : "FAILED");
     }
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;

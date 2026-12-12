@@ -181,9 +181,8 @@ private:
             while (i_ < s_.size() && s_[i_] >= '0' && s_[i_] <= '9') ++i_;
             return i_ > from;
         };
-        const size_t first = i_;
+        if (i_ + 1 < s_.size() && s_[i_] == '0' && s_[i_ + 1] >= '0' && s_[i_ + 1] <= '9') fail("leading zero");
         if (!digits()) fail("invalid value");
-        if (s_[first] == '0' && i_ - first > 1) fail("leading zero");
         if (i_ < s_.size() && s_[i_] == '.') { ++i_; if (!digits()) fail("bad fraction"); }
         if (i_ < s_.size() && (s_[i_] == 'e' || s_[i_] == 'E')) {
             ++i_;
