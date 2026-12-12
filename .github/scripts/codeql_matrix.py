@@ -101,7 +101,9 @@ def plan(event, base_sha, before=""):
                 ["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"],
                 check=True, capture_output=True,
             )
-            return choose(os.fsdecode(p) for p in changed.stdout.split(b"\0") if p)
+            rows = choose(os.fsdecode(p) for p in changed.stdout.split(b"\0") if p)
+            # On main, a one-project Kotlin category would never be refreshed by the weekly run.
+            return matrix(row["language"] for row in rows) if event == "push" else rows
         except subprocess.CalledProcessError:
             continue
     # Never lose coverage if there is nothing usable to compare with.

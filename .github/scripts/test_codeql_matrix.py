@@ -129,6 +129,14 @@ class MatrixSelectionTests(unittest.TestCase):
                 self.assertEqual([row["language"] for row in rows], expected)
                 self.assertEqual(run.call_args.args[0][-2:], ["abc123", "HEAD"])
 
+    def test_push_never_splits_the_kotlin_category(self):
+        from unittest.mock import patch
+        with patch.object(codeql_matrix.subprocess, "run") as run:
+            run.return_value = type("Completed", (), {"stdout": b"xiaomi-adb-tools/a.kt\0"})()
+            for event, keyboard in (("push", True), ("pull_request", False)):
+                [row] = codeql_matrix.plan(event, "", "abc123")
+                self.assertEqual((row["keyboard"], row["xiaomi"]), (keyboard, True))
+
     def test_push_without_a_usable_before_scans_everything(self):
         from subprocess import CalledProcessError
         from unittest.mock import patch
