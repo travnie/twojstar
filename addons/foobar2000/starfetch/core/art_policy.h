@@ -41,8 +41,8 @@ ScalePlan shrink_step(const ScalePlan& previous);
 // JPEG quality ladder tried in order until the result fits max_bytes.
 const std::vector<float>& jpeg_quality_steps();
 
-// Best first: natively fitting and large enough, then oversized (needs resize),
-// then unknown size, then too small. Ties by source_rank, then size.
+// Best first: natively fitting and large enough, then oversized (downscaled), then
+// unknown size, then too small. Ties by source_rank, then size.
 std::vector<ArtCandidate> rank_candidates(std::vector<ArtCandidate> candidates, const ArtLimits& limits);
 
 }  // namespace starfetch

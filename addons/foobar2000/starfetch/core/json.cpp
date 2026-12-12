@@ -148,6 +148,25 @@ private:
         return 0xFFFD;
     }
 
+    // Copies one raw multi-byte sequence whose lead byte was just consumed. JSON text must be
+    // UTF-8: overlong forms, surrogates and values past U+10FFFF are errors.
+    void raw_utf8(std::string& out, unsigned char lead) {
+        const size_t len = (lead >= 0xC2 && lead <= 0xDF) ? 2
+                           : (lead >= 0xE0 && lead <= 0xEF) ? 3
+                           : (lead >= 0xF0 && lead <= 0xF4) ? 4
+                                                            : 0;
+        if (len == 0 || i_ + len - 1 > s_.size()) fail("invalid UTF-8");
+        // The second byte has a narrower range after E0, ED, F0 and F4.
+        const unsigned lo = lead == 0xE0 ? 0xA0 : lead == 0xF0 ? 0x90 : 0x80;
+        const unsigned hi = lead == 0xED ? 0x9F : lead == 0xF4 ? 0x8F : 0xBF;
+        out += static_cast<char>(lead);
+        for (size_t k = 1; k < len; ++k) {
+            const auto b = static_cast<unsigned char>(s_[i_++]);
+            if (b < (k == 1 ? lo : 0x80u) || b > (k == 1 ? hi : 0xBFu)) fail("invalid UTF-8");
+            out += static_cast<char>(b);
+        }
+    }
+
     std::string string() {
         ++i_;  // opening quote
         std::string out;
@@ -156,6 +175,10 @@ private:
             const char c = s_[i_++];
             if (c == '"') return out;
             if (static_cast<unsigned char>(c) < 0x20) fail("control character in string");
+            if (static_cast<unsigned char>(c) >= 0x80) {
+                raw_utf8(out, static_cast<unsigned char>(c));
+                continue;
+            }
             if (c != '\\') { out += c; continue; }
             if (i_ >= s_.size()) fail("unterminated escape");
             switch (s_[i_++]) {
@@ -181,9 +204,8 @@ private:
             while (i_ < s_.size() && s_[i_] >= '0' && s_[i_] <= '9') ++i_;
             return i_ > from;
         };
-        const size_t first = i_;
+        if (i_ + 1 < s_.size() && s_[i_] == '0' && s_[i_ + 1] >= '0' && s_[i_ + 1] <= '9') fail("leading zero");
         if (!digits()) fail("invalid value");
-        if (s_[first] == '0' && i_ - first > 1) fail("leading zero");
         if (i_ < s_.size() && s_[i_] == '.') { ++i_; if (!digits()) fail("bad fraction"); }
         if (i_ < s_.size() && (s_[i_] == 'e' || s_[i_] == 'E')) {
             ++i_;

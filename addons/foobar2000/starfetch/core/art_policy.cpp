@@ -65,6 +65,7 @@ int tier(const ArtCandidate& c, const ArtLimits& limits) {
     const int longest = std::max(c.width, c.height);
     // With crop_square a non-square image needs re-encoding, so it does not fit natively.
     const bool needs_crop = limits.crop_square && c.width != c.height;
+    // The cap is a ceiling, not a target: an original that fits is kept as it is.
     if (longest <= limits.max_side && !needs_crop) return 0;
     return 1;
 }

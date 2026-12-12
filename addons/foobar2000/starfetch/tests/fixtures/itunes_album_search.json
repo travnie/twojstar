@@ -1,0 +1,31 @@
+{
+  "resultCount": 2,
+  "results": [
+    {
+      "wrapperType": "collection",
+      "collectionType": "Album",
+      "collectionId": 697194953,
+      "artistName": "Daft Punk",
+      "collectionName": "Discovery",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/100x100bb.jpg",
+      "trackCount": 14,
+      "country": "USA",
+      "releaseDate": "2001-03-12T08:00:00Z",
+      "primaryGenreName": "Dance",
+      "copyright": "℗ 2001 Daft Life Limited"
+    },
+    {
+      "wrapperType": "collection",
+      "collectionType": "Album",
+      "collectionId": 617154241,
+      "artistName": "Daft Punk",
+      "collectionName": "Random Access Memories",
+      "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e8/43/5f/e8435ffa-b6b9-b171-40ab-4ff3959ab661/886443919266.jpg/100x100bb.jpg",
+      "trackCount": 14,
+      "country": "USA",
+      "releaseDate": "2013-05-17T07:00:00Z",
+      "primaryGenreName": "Pop",
+      "copyright": "℗ 2013 Daft Life Limited under exclusive license to Columbia Records, a Division of Sony Music Entertainment"
+    }
+  ]
+}

@@ -6,8 +6,8 @@ DECLARE_COMPONENT_VERSION(
     "Starfetch",
     STARFETCH_VERSION,
     "Starfetch " STARFETCH_VERSION "\n"
-    "Tag and cover art fetcher for open music databases. In development:\n"
-    "this version does not fetch anything yet.\n"
+    "Fetches front covers from Cover Art Archive, iTunes Search and Deezer.\n"
+    "Tag fetching is in development.\n"
     "\n"
     "https://github.com/travnie/twojstar/tree/main/addons/foobar2000/starfetch\n"
     "ISC License");

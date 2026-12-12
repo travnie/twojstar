@@ -1,0 +1,57 @@
+{
+  "release": "https://musicbrainz.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701",
+  "images": [
+    {
+      "id": 13479423359,
+      "front": true,
+      "back": false,
+      "types": [
+        "Front"
+      ],
+      "approved": true,
+      "image": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/13479423359.png",
+      "thumbnails": {
+        "1200": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/13479423359-1200.jpg",
+        "250": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/13479423359-250.jpg",
+        "500": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/13479423359-500.jpg",
+        "large": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/13479423359-500.jpg",
+        "small": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/13479423359-250.jpg"
+      }
+    },
+    {
+      "id": 1148971965,
+      "front": false,
+      "back": true,
+      "types": [
+        "Back",
+        "Spine"
+      ],
+      "approved": true,
+      "image": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148971965.jpg",
+      "thumbnails": {
+        "1200": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148971965-1200.jpg",
+        "250": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148971965-250.jpg",
+        "500": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148971965-500.jpg",
+        "large": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148971965-500.jpg",
+        "small": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148971965-250.jpg"
+      }
+    },
+    {
+      "id": 1148974023,
+      "front": false,
+      "back": false,
+      "types": [
+        "Medium"
+      ],
+      "approved": true,
+      "image": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148974023.jpg",
+      "thumbnails": {
+        "1200": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148974023-1200.jpg",
+        "250": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148974023-250.jpg",
+        "500": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148974023-500.jpg",
+        "large": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148974023-500.jpg",
+        "small": "http://coverartarchive.org/release/d073287b-d1bd-4f11-a933-a4386f8cf701/1148974023-250.jpg"
+      }
+    }
+  ]
+}
