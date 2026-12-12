@@ -1,4 +1,5 @@
 const TVPI_ORIGIN = "https://tvpi.bartek.lol/";
+const TVPI_HUB = "https://bartek.lol/tv/";
 const LEGACY_PLAYLIST = /^https:\/\/(?:bartek\.lol\/tv\/([a-z0-9-]{1,32})\.m3u8?|tvpi\.travny\.workers\.dev\/([a-z0-9-]{1,32})\.m3u8)$/;
 const NATIVE_PLAYLIST = /^https:\/\/tvpi\.bartek\.lol\/[a-z0-9-]{1,32}\.m3u8$/;
 
@@ -14,6 +15,6 @@ export function nativeTvpiUrl(url: string): string {
 export function tvpiLink(fragment: string) {
   const slug = new URLSearchParams(fragment.slice(1)).get("tvpi");
   return slug && /^[a-z0-9-]{1,32}$/.test(slug)
-    ? { slug, url: `${TVPI_ORIGIN}${slug}.m3u8` }
+    ? { slug, url: `${TVPI_ORIGIN}${slug}.m3u8`, hubAlias: `${TVPI_HUB}${slug}.m3u8` }
     : null;
 }
