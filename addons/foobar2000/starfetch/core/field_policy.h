@@ -30,6 +30,8 @@ struct FieldPolicy {
 std::string serialize_fields(const std::vector<std::string>& fields);
 std::vector<std::string> parse_fields(std::string_view stored);
 std::vector<std::string> default_fields();
+// Drops names that are not in known_fields() (old or hand-edited settings).
+std::vector<std::string> only_known(std::vector<std::string> fields);
 
 // Returns only the fields that must be written: enabled, non-empty fetched value,
 // different from the current one, and (with skip_existing) currently blank.

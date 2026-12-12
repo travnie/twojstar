@@ -1,0 +1,38 @@
+#include "config.h"
+
+#include <cstring>
+
+namespace starfetch {
+
+namespace {
+
+// Stored until the user saves a choice; an empty string means "no fields".
+constexpr const char* kUseDefaults = "?";
+
+// {98E61105-12D5-4BBF-AAE1-B75FC8A8205B}
+constexpr GUID kFieldsGuid = {0x98e61105, 0x12d5, 0x4bbf, {0xaa, 0xe1, 0xb7, 0x5f, 0xc8, 0xa8, 0x20, 0x5b}};
+// {C89A7617-9824-4669-B682-39C44838ACD7}
+constexpr GUID kSkipExistingGuid = {0xc89a7617, 0x9824, 0x4669, {0xb6, 0x82, 0x39, 0xc4, 0x48, 0x38, 0xac, 0xd7}};
+
+cfg_string g_fields(kFieldsGuid, kUseDefaults);
+cfg_bool g_skip_existing(kSkipExistingGuid, true);
+
+}  // namespace
+
+FieldPolicy default_policy() { return {default_fields(), true}; }
+
+FieldPolicy load_policy() {
+    const pfc::string8 stored = g_fields.get();
+    FieldPolicy policy;
+    const bool unset = std::strcmp(stored.get_ptr(), kUseDefaults) == 0;
+    policy.enabled = unset ? default_fields() : only_known(parse_fields(stored.get_ptr()));
+    policy.skip_existing = g_skip_existing.get();
+    return policy;
+}
+
+void save_policy(const FieldPolicy& policy) {
+    g_fields.set(serialize_fields(policy.enabled).c_str());
+    g_skip_existing.set(policy.skip_existing);
+}
+
+}  // namespace starfetch

@@ -2,12 +2,12 @@
 
 foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from open music databases.
 
-**Status: early.** Cover art works: select tracks, then *Tagging > Starfetch > Fetch cover art*. Tag fetching is not in yet. Features are added in steps; the table shows their state.
+**Status: early.** Select tracks, then *Tagging > Starfetch*: *Fetch tags*, *Fetch tags and cover art* or *Fetch cover art*. Features are added in steps; the table shows their state.
 
 | Feature | State |
 | --- | --- |
-| Field picker: choose which tags get written | core logic done, UI pending |
-| Skip existing: never overwrite a non-blank tag | core logic done, UI pending |
+| Field picker: choose which tags get written | works (*Preferences > Tools > Starfetch*) |
+| Skip existing: never overwrite a non-blank tag | works, on by default |
 | Cover art capped at 720×720 and 360 KB, resized locally when needed | works (keyless sources, embedded) |
 | Release / edition picker with cover previews | planned |
 
@@ -25,6 +25,12 @@ Keyless sources come first. Keyed ones are optional fallbacks that use your own 
 | [Last.fm](https://www.last.fm/api) | API key (free) | genres, art |
 
 The Apple Music API needs a paid developer account, so the component doesn't use it. The keyless iTunes Search API (iTunes Store catalog) stands in for it.
+
+## Tags
+
+A MusicBrainz release ID already in the tags is binding: that release is used, or the album is left alone when it cannot be fetched or its tracks do not fit (title and artist are not re-checked, since the tags may spell them differently). An album whose files carry different release IDs is left alone. Without one: a MusicBrainz search, then iTunes, then Deezer. A release is used only when its title and artist match and every selected file maps to one of its tracks (by title, or by track number confirmed by length or a similar title; missing titles and numbers are read from the file name). Otherwise the album is left alone and reported.
+
+Release country, media format and MusicBrainz IDs come from MusicBrainz only. From MusicBrainz, genres are the release group's most voted ones, or the release's own when the group has none; iTunes and Deezer give their own.
 
 ## Cover art
 
@@ -53,6 +59,6 @@ The component needs MSVC (v143/v145) and the foobar2000 SDK pinned in [`sdk-vers
 msbuild foo_starfetch.vcxproj /p:Configuration=Release /p:Platform=x64
 ```
 
-`starfetch_cover_probe "Artist" "Album" [tracks] [out.jpg]`, built by the same CMake project on Windows, runs the cover search against the live APIs.
+`starfetch_cover_probe "Artist" "Album" [tracks] [out.jpg]`, built by the same CMake project on Windows, runs the cover search against the live APIs; with `--tags "Artist" "Album" "Title"...` it shows which release the tag lookup picks.
 
 CI ([`foobar2000-ci.yml`](../../../.github/workflows/foobar2000-ci.yml)) runs the core tests, downloads the SDK, builds and uploads `foo_starfetch.fb2k-component`.

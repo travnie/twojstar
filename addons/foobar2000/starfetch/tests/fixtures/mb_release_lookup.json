@@ -1,0 +1,188 @@
+{
+  "id": "d073287b-d1bd-4f11-a933-a4386f8cf701",
+  "title": "Discovery",
+  "date": "2001-02-26",
+  "country": "FR",
+  "barcode": "724384960629",
+  "status": "Official",
+  "artist-credit": [
+    {
+      "name": "Daft Punk",
+      "joinphrase": "",
+      "artist": {
+        "id": "056e4f3e-d505-4dad-8ec1-d04f521cbb56",
+        "name": "Daft Punk"
+      }
+    }
+  ],
+  "release-group": {
+    "id": "48117b90-a16e-34ca-a514-19c702df1158",
+    "first-release-date": "2001-02-26",
+    "genres": [
+      {
+        "name": "boogie",
+        "count": 1
+      },
+      {
+        "name": "club",
+        "count": 1
+      },
+      {
+        "name": "dance",
+        "count": 3
+      },
+      {
+        "name": "dance-pop",
+        "count": 2
+      },
+      {
+        "name": "disco",
+        "count": 2
+      },
+      {
+        "name": "downtempo",
+        "count": 1
+      },
+      {
+        "name": "electro",
+        "count": 3
+      },
+      {
+        "name": "electro house",
+        "count": 1
+      },
+      {
+        "name": "electro-disco",
+        "count": 1
+      },
+      {
+        "name": "electronic",
+        "count": 14
+      },
+      {
+        "name": "electronica",
+        "count": 2
+      },
+      {
+        "name": "euro house",
+        "count": 2
+      },
+      {
+        "name": "french house",
+        "count": 9
+      },
+      {
+        "name": "funky house",
+        "count": 2
+      },
+      {
+        "name": "house",
+        "count": 21
+      },
+      {
+        "name": "progressive house",
+        "count": 4
+      },
+      {
+        "name": "synth funk",
+        "count": 2
+      },
+      {
+        "name": "tech house",
+        "count": 1
+      }
+    ]
+  },
+  "genres": [
+    {
+      "name": "electronic",
+      "count": 1
+    },
+    {
+      "name": "house",
+      "count": 1
+    }
+  ],
+  "label-info": [
+    {
+      "catalog-number": "8496062",
+      "label": {
+        "name": "Virgin"
+      }
+    }
+  ],
+  "media": [
+    {
+      "position": 1,
+      "format": "CD",
+      "track-count": 14,
+      "tracks": [
+        {
+          "position": 1,
+          "number": "1",
+          "title": "One More Time",
+          "length": 320840,
+          "artist-credit": [
+            {
+              "name": "Daft Punk",
+              "joinphrase": "",
+              "artist": {
+                "id": "056e4f3e-d505-4dad-8ec1-d04f521cbb56"
+              }
+            }
+          ],
+          "recording": {
+            "id": "60fa767a-d85d-4991-82bc-4294e0b11ae7",
+            "isrcs": [
+              "GBAHT1305744",
+              "GBDUW0000053"
+            ]
+          }
+        },
+        {
+          "position": 2,
+          "number": "2",
+          "title": "Aerodynamic",
+          "length": 207533,
+          "artist-credit": [
+            {
+              "name": "Daft Punk",
+              "joinphrase": "",
+              "artist": {
+                "id": "056e4f3e-d505-4dad-8ec1-d04f521cbb56"
+              }
+            }
+          ],
+          "recording": {
+            "id": "7c0e11a3-1c7a-4e6d-a14d-6e86d86dbaad",
+            "isrcs": [
+              "GATIW0000057",
+              "GBDUW0000057"
+            ]
+          }
+        },
+        {
+          "position": 3,
+          "number": "3",
+          "title": "Digital Love",
+          "length": 298333,
+          "artist-credit": [
+            {
+              "name": "Daft Punk",
+              "joinphrase": "",
+              "artist": {
+                "id": "056e4f3e-d505-4dad-8ec1-d04f521cbb56"
+              }
+            }
+          ],
+          "recording": {
+            "id": "15f16efc-8762-4151-95ab-c12d06268640",
+            "isrcs": [
+              "GBDUW0000058"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
