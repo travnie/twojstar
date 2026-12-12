@@ -1,3 +1,5 @@
+import { isNativeTvpiUrl } from "./tvpi-link.js";
+
 const STORAGE_KEY = "streambench.state.v1";
 const MAX_RECENT = 20;
 const MAX_ITEMS = 250;
@@ -110,7 +112,9 @@ export function itemKey(item: StateItem | null | undefined): string {
   const provider = safeText(item?.providerId || "local", 60) || "local";
   const url = safeUrl(item?.url);
   const id = safeText(item?.id, 180);
-  const identity = id && url ? `${id}|${url}` : url;
+  // Preserve saved keys after the bundled TVPI origin changes.
+  const keyUrl = isNativeTvpiUrl(url) ? url.replace("tvpi.bartek.lol", "tvpi.travny.workers.dev") : url;
+  const identity = id && keyUrl ? `${id}|${keyUrl}` : keyUrl;
   return identity ? `${provider}:${identity}` : "";
 }
 

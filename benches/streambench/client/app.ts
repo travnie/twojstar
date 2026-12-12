@@ -12,6 +12,7 @@ import {
   playbackSubmissionContext,
   setActivePlaylistIndex as persistActivePlaylistIndex,
 } from "./playback-submission.js";
+import { nativeTvpiUrl } from "./tvpi-link.js";
 import "./stream-bridge.js";
 
 const ui = {
@@ -320,7 +321,7 @@ ui.form.addEventListener("submit", (event) => {
   persistActivePlaylistIndex(ui.form, activeItemIndex);
   announceChannel(effectivePlaylistEntry(activeItemIndex)?.item || {});
 
-  const parsed = validRemoteUrl(ui.url.value.trim());
+  const parsed = validRemoteUrl(nativeTvpiUrl(ui.url.value.trim()));
   if (!parsed) {
     playbackError("Adres musi używać protokołu HTTP albo HTTPS.");
     return;
