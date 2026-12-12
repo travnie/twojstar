@@ -18,10 +18,10 @@
     "preview:worker": "wrangler versions upload"
   },
   "dependencies": {
-    "hls.js": "1.7.4"
+    "hls.js": "1.7.5"
   },
   "devDependencies": {
     "typescript": "7.0.2",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.172.1"
   }
 }
