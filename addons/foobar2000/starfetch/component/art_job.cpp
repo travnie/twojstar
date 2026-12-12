@@ -47,6 +47,7 @@ bool folder_has_art(const std::string& folder) {
 bool has_embedded_cover(const char* path, abort_callback& abort) {
     try {
         const auto reader = album_art_extractor::g_open(nullptr, path, abort);
+        if (!reader.is_valid()) return false;
         return reader->query(album_art_ids::cover_front, abort).is_valid();
     } catch (const exception_album_art_not_found&) {
         return false;

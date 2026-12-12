@@ -257,6 +257,17 @@ void test_sources() {
     CHECK(match_score(local, other) < kAutoAcceptScore);
     const auto ranked = rank_releases(local, {other, mb[0]});
     CHECK_EQ(ranked[0].release.title, std::string("Discovery"));
+    // Same title and track count by another artist must not be accepted.
+    const LocalAlbum hits{"Madonna", "Greatest Hits", 12, "", ""};
+    ReleaseCandidate wrong;
+    wrong.title = "Greatest Hits";
+    wrong.artist = "Rihanna";
+    wrong.track_count = 12;
+    CHECK(match_score(hits, wrong) < kAutoAcceptScore);
+    wrong.artist = "Madonna feat. Justin Timberlake";
+    CHECK(match_score(hits, wrong) >= kAutoAcceptScore);
+    wrong.artist = "The Madonna";
+    CHECK(match_score(hits, wrong) >= kAutoAcceptScore);
     LocalAlbum tagged = local;
     tagged.mb_album_id = other.id;
     CHECK(match_score(tagged, other) > 0.99);

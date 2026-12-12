@@ -55,8 +55,8 @@ bool download(HttpClient& http, const std::vector<ArtCandidate>& candidates, con
             out = std::move(got);
             return true;
         }
+        // Too small: keep it in reserve and try the next candidate, which may be a larger size.
         if (side > std::max(fallback.image.width, fallback.image.height)) fallback = std::move(got);
-        break;  // Other sizes of the same release are no larger.
     }
     return false;
 }
