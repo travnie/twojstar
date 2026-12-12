@@ -44,7 +44,7 @@ if(WIN32)
     add_test(NAME starfetch_image_tests COMMAND starfetch_image_tests)
 
     # Manual live probe of the real APIs; deliberately not a test.
-    add_executable(starfetch_cover_probe tests/cover_probe.cpp win/cover.cpp win/http.cpp win/image.cpp)
+    add_executable(starfetch_cover_probe tests/cover_probe.cpp win/cover.cpp win/http.cpp win/image.cpp win/lookup.cpp)
     target_link_libraries(starfetch_cover_probe PRIVATE starfetch_core winhttp windowscodecs ole32)
     if(MSVC)
         target_compile_options(starfetch_cover_probe PRIVATE /W4 /WX /utf-8 /permissive-)

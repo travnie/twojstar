@@ -82,7 +82,9 @@ HttpResponse HttpClient::get(const std::string& url, const std::string& headers,
         }
         int retry_after_ms = 0;
         r = get_once(target, headers, max_bytes, retry_after_ms);
-        if (r.status != 429 && r.status != 503) return r;
+        // A timeout or dropped connection (status 0) gets one more try: otherwise a slow
+        // MusicBrainz hands the album to a lesser source.
+        if (r.status != 429 && r.status != 503 && !(r.status == 0 && attempt == 0)) return r;
         const int backoff = retry_after_ms > 0 ? retry_after_ms : 2000 * (attempt + 1);
         if (attempt == 2 || !wait(backoff > 10000 ? 10000 : backoff)) break;
     }

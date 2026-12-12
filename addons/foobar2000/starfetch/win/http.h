@@ -22,7 +22,8 @@ public:
     HttpClient(const HttpClient&) = delete;
     HttpClient& operator=(const HttpClient&) = delete;
 
-    // https:// only (http URLs of known hosts are upgraded). Retries 429/503 twice.
+    // https:// only (http URLs of known hosts are upgraded). Retries 429/503 twice, a
+    // transport error once.
     // `headers`: extra "Name: value" lines joined with CRLF.
     HttpResponse get(const std::string& url, const std::string& headers = {}, size_t max_bytes = 16u * 1024 * 1024);
 

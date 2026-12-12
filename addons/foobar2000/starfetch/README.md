@@ -59,6 +59,6 @@ The component needs MSVC (v143/v145) and the foobar2000 SDK pinned in [`sdk-vers
 msbuild foo_starfetch.vcxproj /p:Configuration=Release /p:Platform=x64
 ```
 
-`starfetch_cover_probe "Artist" "Album" [tracks] [out.jpg]`, built by the same CMake project on Windows, runs the cover search against the live APIs.
+`starfetch_cover_probe "Artist" "Album" [tracks] [out.jpg]`, built by the same CMake project on Windows, runs the cover search against the live APIs; with `--tags "Artist" "Album" "Title"...` it shows which release the tag lookup picks.
 
 CI ([`foobar2000-ci.yml`](../../../.github/workflows/foobar2000-ci.yml)) runs the core tests, downloads the SDK, builds and uploads `foo_starfetch.fb2k-component`.
