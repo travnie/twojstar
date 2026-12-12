@@ -9,6 +9,8 @@ add_library(starfetch_core STATIC
     core/art_policy.cpp
     core/field_policy.cpp
     core/json.cpp
+    core/match.cpp
+    core/sources.cpp
     core/text.cpp
 )
 target_include_directories(starfetch_core PUBLIC core)
@@ -27,4 +29,23 @@ if(MSVC)
 else()
     target_compile_options(starfetch_core_tests PRIVATE -Wall -Wextra -Werror)
 endif()
+target_compile_definitions(starfetch_core_tests PRIVATE
+    STARFETCH_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME starfetch_core_tests COMMAND starfetch_core_tests)
+
+# Windows Imaging Component + WinHTTP layer.
+if(WIN32)
+    add_executable(starfetch_image_tests tests/image_tests.cpp win/image.cpp)
+    target_link_libraries(starfetch_image_tests PRIVATE starfetch_core windowscodecs ole32)
+    if(MSVC)
+        target_compile_options(starfetch_image_tests PRIVATE /W4 /WX /utf-8 /permissive-)
+    endif()
+    add_test(NAME starfetch_image_tests COMMAND starfetch_image_tests)
+
+    # Manual live probe of the real APIs; deliberately not a test.
+    add_executable(starfetch_cover_probe tests/cover_probe.cpp win/cover.cpp win/http.cpp win/image.cpp)
+    target_link_libraries(starfetch_cover_probe PRIVATE starfetch_core winhttp windowscodecs ole32)
+    if(MSVC)
+        target_compile_options(starfetch_cover_probe PRIVATE /W4 /WX /utf-8 /permissive-)
+    endif()
+endif()

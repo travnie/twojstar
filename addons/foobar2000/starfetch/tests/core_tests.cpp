@@ -2,11 +2,15 @@
 #include "../core/art_policy.h"
 #include "../core/field_policy.h"
 #include "../core/json.h"
+#include "../core/match.h"
+#include "../core/sources.h"
 #include "../core/text.h"
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -177,7 +181,7 @@ void test_art_policy() {
     };
     const auto ranked = rank_candidates(cands, lim);
     CHECK_EQ(ranked[0].url, std::string("u2"));  // Fits, earlier source than deezer.
-    CHECK_EQ(ranked[1].url, std::string("u3"));
+    CHECK_EQ(ranked[1].url, std::string("u3"));  // Also fits: smaller than the cap is fine.
     CHECK_EQ(ranked[2].url, std::string("u1"));  // Oversized, source rank 0.
     CHECK_EQ(ranked[3].url, std::string("u6"));
     CHECK_EQ(ranked[4].url, std::string("u4"));  // Unknown.
@@ -199,12 +203,82 @@ void test_art_policy() {
     CHECK_EQ(native[0].url, std::string("native"));
 }
 
+json::Value fixture(const char* name) {
+    std::ifstream in(std::string(STARFETCH_FIXTURES) + "/" + name, std::ios::binary);
+    CHECK(in.good());
+    const std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto parsed = json::parse(body);
+    CHECK(parsed.error.empty());
+    return parsed.value.value_or(json::Value{});
+}
+
+void test_sources() {
+    const LocalAlbum local{"Daft Punk", "Discovery (Deluxe)", 14, "", ""};
+
+    const auto mb = sources::musicbrainz::parse_release_search(fixture("mb_release_search.json"));
+    CHECK_EQ(mb.size(), size_t{2});
+    CHECK_EQ(mb[0].title, std::string("Discovery"));
+    CHECK_EQ(mb[0].artist, std::string("Daft Punk"));
+    CHECK_EQ(mb[0].track_count, 14);
+    CHECK_EQ(mb[0].format, std::string("CD"));
+    CHECK(!mb[0].id.empty() && !mb[0].release_group_id.empty() && !mb[0].artist_id.empty());
+    CHECK(!mb[0].label.empty());
+
+    const auto itunes = sources::itunes::parse_album_search(fixture("itunes_album_search.json"), 720, 1);
+    CHECK(!itunes.empty());
+    CHECK_EQ(itunes[0].title, std::string("Discovery"));
+    CHECK_EQ(itunes[0].date, std::string("2001-03-12"));
+    CHECK_EQ(itunes[0].art.size(), size_t{1});
+    CHECK(itunes[0].art[0].url.ends_with("/720x720bb.jpg"));
+
+    const auto deezer = sources::deezer::parse_album_search(fixture("deezer_album_search.json"), 720, 2);
+    CHECK(!deezer.empty());
+    CHECK_EQ(deezer[0].artist, std::string("Daft Punk"));
+    CHECK_EQ(deezer[0].art.size(), size_t{2});
+    CHECK(deezer[0].art[0].url.find("/720x720-") != std::string::npos);
+
+    const auto caa = sources::caa::parse_release(fixture("caa_release.json"), 0);
+    CHECK_EQ(caa.size(), size_t{2});
+    CHECK(caa[0].url.starts_with("https://"));
+    CHECK_EQ(caa[1].width, 1200);
+
+    CHECK_EQ(sources::itunes::resize_art_url("https://x/a.jpg", 720), std::string("https://x/a.jpg"));
+    CHECK_EQ(sources::prefer_https("http://coverartarchive.org/a"), std::string("https://coverartarchive.org/a"));
+    CHECK_EQ(sources::prefer_https("http://example.com/a"), std::string("http://example.com/a"));
+    CHECK_EQ(sources::host_of("https://API.Deezer.com:443/x"), std::string("api.deezer.com"));
+    CHECK(sources::min_interval_ms("musicbrainz.org") >= 1000);
+    const std::string url = sources::musicbrainz::release_search_url(local, 5);
+    CHECK(url.find("release%3A%22Discovery%22") != std::string::npos);  // Qualifier dropped.
+    CHECK(url.find(' ') == std::string::npos);
+
+    CHECK(match_score(local, mb[0]) >= kAutoAcceptScore);
+    ReleaseCandidate other = mb[0];
+    other.title = "Homework";
+    CHECK(match_score(local, other) < kAutoAcceptScore);
+    const auto ranked = rank_releases(local, {other, mb[0]});
+    CHECK_EQ(ranked[0].release.title, std::string("Discovery"));
+    // Same title and track count by another artist must not be accepted.
+    const LocalAlbum hits{"Madonna", "Greatest Hits", 12, "", ""};
+    ReleaseCandidate wrong;
+    wrong.title = "Greatest Hits";
+    wrong.artist = "Rihanna";
+    wrong.track_count = 12;
+    CHECK(match_score(hits, wrong) < kAutoAcceptScore);
+    wrong.artist = "Madonna feat. Justin Timberlake";
+    CHECK(match_score(hits, wrong) >= kAutoAcceptScore);
+    wrong.artist = "The Madonna";
+    CHECK(match_score(hits, wrong) >= kAutoAcceptScore);
+    LocalAlbum tagged = local;
+    tagged.mb_album_id = other.id;
+    CHECK(match_score(tagged, other) > 0.99);
+}
+
 }  // namespace
 
 int main() {
     const std::vector<std::pair<const char*, std::function<void()>>> tests = {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
-        {"field_policy", test_field_policy}, {"art_policy", test_art_policy},
+        {"field_policy", test_field_policy}, {"art_policy", test_art_policy}, {"sources", test_sources},
     };
     for (const auto& [name, fn] : tests) {
         std::printf("%s\n", name);

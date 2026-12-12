@@ -81,14 +81,29 @@
     <ClCompile Include="core\art_policy.cpp" />
     <ClCompile Include="core\field_policy.cpp" />
     <ClCompile Include="core\json.cpp" />
+    <ClCompile Include="core\match.cpp" />
+    <ClCompile Include="core\sources.cpp" />
     <ClCompile Include="core\text.cpp" />
+    <ClCompile Include="win\cover.cpp" />
+    <ClCompile Include="win\http.cpp" />
+    <ClCompile Include="win\image.cpp" />
+    <ClCompile Include="component\art_job.cpp" />
     <ClCompile Include="component\main.cpp" />
+    <ClCompile Include="component\menu.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="core\art_policy.h" />
     <ClInclude Include="core\field_policy.h" />
     <ClInclude Include="core\json.h" />
+    <ClInclude Include="core\match.h" />
+    <ClInclude Include="core\model.h" />
+    <ClInclude Include="core\sources.h" />
     <ClInclude Include="core\text.h" />
+    <ClInclude Include="win\cover.h" />
+    <ClInclude Include="win\http.h" />
+    <ClInclude Include="win\image.h" />
+    <ClInclude Include="win\wide.h" />
+    <ClInclude Include="component\art_job.h" />
     <ClInclude Include="component\version.h" />
   </ItemGroup>
   <ItemGroup>

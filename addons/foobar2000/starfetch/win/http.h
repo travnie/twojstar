@@ -1,0 +1,39 @@
+// HTTPS GET over WinHTTP with per-host rate limiting, retry and cancellation.
+#pragma once
+
+#include <functional>
+#include <string>
+
+namespace starfetch::win {
+
+struct HttpResponse {
+    int status = 0;     // 0 = no response.
+    std::string body;   // Raw bytes.
+    std::string error;  // Empty when status is 200.
+
+    bool ok() const { return status == 200 && error.empty(); }
+};
+
+class HttpClient {
+public:
+    // `cancelled` is polled between waits and reads; may be empty.
+    HttpClient(const std::string& user_agent, std::function<bool()> cancelled);
+    ~HttpClient();
+    HttpClient(const HttpClient&) = delete;
+    HttpClient& operator=(const HttpClient&) = delete;
+
+    // https:// only (http URLs of known hosts are upgraded). Retries 429/503 twice.
+    // `headers`: extra "Name: value" lines joined with CRLF.
+    HttpResponse get(const std::string& url, const std::string& headers = {}, size_t max_bytes = 16u * 1024 * 1024);
+
+    bool is_cancelled() const { return cancelled_ && cancelled_(); }
+
+private:
+    HttpResponse get_once(const std::string& url, const std::string& headers, size_t max_bytes, int& retry_after_ms);
+    bool wait(int ms) const;  // False when cancelled.
+
+    void* session_ = nullptr;
+    std::function<bool()> cancelled_;
+};
+
+}  // namespace starfetch::win
