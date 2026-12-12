@@ -30,7 +30,7 @@ The Apple Music API needs a paid developer account, so the component doesn't use
 
 Lookup order: the MusicBrainz release ID already in the tags, then a MusicBrainz search, then iTunes, then Deezer. A release is used only when its title and artist match and every selected file maps to one of its tracks (by title, or by track number confirmed by length; missing titles and numbers are read from the file name). Otherwise the album is left alone and reported.
 
-Release country, media format and MusicBrainz IDs come from MusicBrainz only. Genres are the release group's most voted ones.
+Release country, media format and MusicBrainz IDs come from MusicBrainz only. From MusicBrainz, genres are the release group's most voted ones; iTunes and Deezer give their own.
 
 ## Cover art
 
