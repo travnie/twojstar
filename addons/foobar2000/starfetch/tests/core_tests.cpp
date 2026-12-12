@@ -353,6 +353,11 @@ void test_plan_writes() {
     CHECK_EQ(moved.at("MUSICBRAINZ_ALBUMID"), (std::vector<std::string>{"new"}));
     CHECK(moved.at("BARCODE").empty());  // The pick has none: removed.
     CHECK(moved.count("DATE") == 0 && moved.count("GENRE") == 0 && moved.count("LABEL") == 0);
+    // Fetched values are cleaned here too: padding is no change, blanks mean remove.
+    const TagMap messy{{"DATE", {" 2001 ", "2001"}}, {"BARCODE", {"  "}}};
+    const TagMap tidy = plan_writes(current, messy, policy, true);
+    CHECK(tidy.count("DATE") == 0);
+    CHECK(tidy.at("BARCODE").empty());
 }
 
 void test_retagged() {
