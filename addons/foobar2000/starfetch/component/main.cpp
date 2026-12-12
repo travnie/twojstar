@@ -1,0 +1,15 @@
+#include <foobar2000/SDK/foobar2000.h>
+
+#include "version.h"
+
+DECLARE_COMPONENT_VERSION(
+    "Starfetch",
+    STARFETCH_VERSION,
+    "Starfetch " STARFETCH_VERSION "\n"
+    "Tag and cover art fetcher for open music databases. In development:\n"
+    "this version does not fetch anything yet.\n"
+    "\n"
+    "https://github.com/travnie/twojstar/tree/main/addons/foobar2000/starfetch\n"
+    "ISC License");
+
+VALIDATE_COMPONENT_FILENAME("foo_starfetch.dll");

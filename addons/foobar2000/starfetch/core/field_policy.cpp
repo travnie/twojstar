@@ -1,0 +1,98 @@
+#include "field_policy.h"
+
+#include "text.h"
+
+#include <algorithm>
+#include <set>
+
+namespace starfetch {
+
+const std::vector<FieldInfo>& known_fields() {
+    static const std::vector<FieldInfo> fields = {
+        {"ARTIST", "Artist", true},
+        {"ALBUM ARTIST", "Album artist", true},
+        {"ALBUM", "Album", true},
+        {"TITLE", "Title", true},
+        {"TRACKNUMBER", "Track number", true},
+        {"TOTALTRACKS", "Total tracks", true},
+        {"DISCNUMBER", "Disc number", true},
+        {"TOTALDISCS", "Total discs", true},
+        {"DATE", "Date / year", true},
+        {"GENRE", "Genre", true},
+        {"LABEL", "Label", false},
+        {"CATALOGNUMBER", "Catalog number", false},
+        {"BARCODE", "Barcode", false},
+        {"RELEASECOUNTRY", "Release country", false},
+        {"MEDIA", "Media format", false},
+        {"ISRC", "ISRC", false},
+        {"MUSICBRAINZ_ALBUMID", "MusicBrainz release ID", false},
+        {"MUSICBRAINZ_RELEASEGROUPID", "MusicBrainz release group ID", false},
+        {"MUSICBRAINZ_TRACKID", "MusicBrainz recording ID", false},
+        {"MUSICBRAINZ_ARTISTID", "MusicBrainz artist ID", false},
+        {"DISCOGS_RELEASE_ID", "Discogs release ID", false},
+    };
+    return fields;
+}
+
+std::string serialize_fields(const std::vector<std::string>& fields) {
+    std::string out;
+    for (const auto& f : fields) {
+        if (f.empty()) continue;
+        if (!out.empty()) out += ';';
+        out += f;
+    }
+    return out;
+}
+
+std::vector<std::string> parse_fields(std::string_view stored) {
+    std::vector<std::string> out;
+    std::set<std::string> seen;
+    for (auto& part : text::split(stored, ';')) {
+        std::string f = text::trim(part);
+        std::transform(f.begin(), f.end(), f.begin(), [](char c) {
+            return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+        });
+        if (!f.empty() && seen.insert(f).second) out.push_back(std::move(f));
+    }
+    return out;
+}
+
+std::vector<std::string> default_fields() {
+    std::vector<std::string> out;
+    for (const auto& f : known_fields()) {
+        if (f.default_on) out.emplace_back(f.name);
+    }
+    return out;
+}
+
+bool has_value(const TagMap& tags, const std::string& field) {
+    const auto it = tags.find(field);
+    if (it == tags.end()) return false;
+    return std::any_of(it->second.begin(), it->second.end(),
+                       [](const std::string& v) { return !text::trim(v).empty(); });
+}
+
+TagMap plan_changes(const TagMap& current, const TagMap& fetched, const FieldPolicy& policy) {
+    TagMap out;
+    for (const auto& field : policy.enabled) {
+        // A stale or hand-edited setting must not write fields outside the supported list.
+        const auto& known = known_fields();
+        if (std::none_of(known.begin(), known.end(), [&](const FieldInfo& f) { return field == f.name; })) continue;
+        const auto src = fetched.find(field);
+        if (src == fetched.end()) continue;
+        std::vector<std::string> values;
+        for (const auto& v : src->second) {
+            std::string t = text::trim(v);
+            if (!t.empty() && std::find(values.begin(), values.end(), t) == values.end()) values.push_back(std::move(t));
+        }
+        if (values.empty()) continue;
+        if (has_value(current, field)) {
+            if (policy.skip_existing) continue;
+            if (current.at(field) == values) continue;
+        }
+        out.emplace(field, std::move(values));
+    }
+    return out;
+}
+
+}  // namespace starfetch

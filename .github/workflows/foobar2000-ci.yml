@@ -1,0 +1,123 @@
+---
+name: foobar2000 CI
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+    paths:
+      - addons/foobar2000/**
+      - .github/workflows/foobar2000-ci.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - addons/foobar2000/**
+      - .github/workflows/foobar2000-ci.yml
+  workflow_dispatch:
+
+concurrency:
+  group: foobar2000-ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  starfetch:
+    name: Starfetch - test, build and package
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      COMPONENT_DIR: addons/foobar2000/starfetch
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Core unit tests
+        shell: pwsh
+        run: |
+          cmake -S $env:COMPONENT_DIR -B "$env:RUNNER_TEMP/core-build"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build "$env:RUNNER_TEMP/core-build" --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir "$env:RUNNER_TEMP/core-build" -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Download foobar2000 SDK
+        shell: pwsh
+        run: |
+          $sdkVersion = (Get-Content "$env:COMPONENT_DIR/sdk-version.txt" -Raw).Trim()
+          if ($sdkVersion -notmatch '^\d{4}-\d{2}-\d{2}$') { throw 'Invalid foobar2000 SDK version' }
+          $sdkDir = Join-Path $env:RUNNER_TEMP 'foobar-sdk'
+          $downloaded = $false
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            try {
+              New-Item -ItemType Directory -Force $sdkDir | Out-Null
+              $archive = Join-Path $env:RUNNER_TEMP 'foobar-sdk.7z'
+              Invoke-WebRequest -Uri "https://www.foobar2000.org/downloads/SDK-$sdkVersion.7z" `
+                -OutFile $archive -TimeoutSec 35 -OperationTimeoutSeconds 35
+              7z x $archive "-o$sdkDir" -y | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw 'Official SDK archive extraction failed' }
+              $downloaded = $true
+              break
+            } catch {
+              Write-Warning "Official SDK download attempt $attempt failed: $_"
+              Remove-Item $sdkDir -Recurse -Force -ErrorAction SilentlyContinue
+              if ($attempt -lt 2) { Start-Sleep -Seconds 3 }
+            }
+          }
+          if (-not $downloaded) {
+            # Unmodified SDK mirror pinned to the SDK-2026-12-03-v2 commit (same as travnie/wambridge).
+            if ($sdkVersion -ne '2026-12-03') { throw "No verified SDK mirror for version $sdkVersion" }
+            $mirrorSha = '17400711e3b770505de113936eb32caa9e9a8ad3'
+            $zip = Join-Path $env:RUNNER_TEMP 'foobar-sdk-mirror.zip'
+            Invoke-WebRequest -Uri "https://codeload.github.com/reupen/foobar2000-sdk-unmodified/zip/$mirrorSha" `
+              -OutFile $zip -TimeoutSec 60 -OperationTimeoutSeconds 35
+            Expand-Archive -LiteralPath $zip -DestinationPath $sdkDir -Force
+          }
+          $readme = Get-ChildItem $sdkDir -Recurse -Filter sdk-readme.html | Select-Object -First 1
+          if (-not $readme -or (Get-Content $readme.FullName -Raw) -notmatch "version $sdkVersion") {
+            throw "SDK does not match version $sdkVersion"
+          }
+          $sdkProject = Get-ChildItem $sdkDir -Recurse -Filter foobar2000_SDK.vcxproj | Select-Object -First 1
+          if (-not $sdkProject) { throw 'foobar2000 SDK project not found after extraction' }
+          $sdkRoot = Split-Path (Split-Path (Split-Path $sdkProject.FullName -Parent) -Parent) -Parent
+          "FOOBAR_SDK_ROOT=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $global:LASTEXITCODE = 0
+
+      - name: Build x64 component
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild `
+            -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+          if (-not $msbuild) { throw 'MSBuild not found' }
+          & $msbuild "$env:COMPONENT_DIR/foo_starfetch.vcxproj" /t:Rebuild /m `
+            /p:Configuration=Release /p:Platform=x64 "/p:FoobarSdkRoot=$env:FOOBAR_SDK_ROOT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package component
+        shell: pwsh
+        run: |
+          $dll = "$env:COMPONENT_DIR/build/x64/Release/foo_starfetch.dll"
+          if (-not (Test-Path $dll)) { throw 'foo_starfetch.dll was not produced' }
+          $stage = Join-Path $env:RUNNER_TEMP 'stage'
+          New-Item -ItemType Directory -Force "$stage/x64", dist | Out-Null
+          # 64-bit foobar2000 loads DLLs from the archive's x64/ folder.
+          Copy-Item $dll "$stage/x64/foo_starfetch.dll"
+          Copy-Item "$env:COMPONENT_DIR/README.md" "$stage/README.md"
+          Push-Location $stage
+          7z a -tzip "$env:GITHUB_WORKSPACE/dist/foo_starfetch.fb2k-component" * | Out-Null
+          $packed = $LASTEXITCODE
+          Pop-Location
+          if ($packed -ne 0) { exit $packed }
+          7z l dist/foo_starfetch.fb2k-component
+
+      - name: Upload component
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: foobar2000-starfetch-release
+          path: dist/foo_starfetch.fb2k-component
+          if-no-files-found: error
