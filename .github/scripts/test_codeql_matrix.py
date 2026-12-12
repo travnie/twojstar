@@ -115,9 +115,28 @@ class MatrixSelectionTests(unittest.TestCase):
             run.side_effect = CalledProcessError(128, ["git"])
             self.assertEqual(len(codeql_matrix.plan("pull_request", "event-base")), 7)
 
-    def test_full_scans_outside_pull_requests(self):
-        for event in ("push", "schedule", "workflow_dispatch"):
-            self.assertEqual(len(codeql_matrix.plan(event, "")), 7)
+    def test_full_scans_on_schedule_and_manual_runs(self):
+        for event in ("schedule", "workflow_dispatch"):
+            self.assertEqual(len(codeql_matrix.plan(event, "", "abc123")), 7)
+
+    def test_push_scans_only_what_it_changed(self):
+        from unittest.mock import patch
+        for stdout, expected in ((b"addons/foobar2000/x.cpp\0README.md\0", ["c-cpp"]),
+                                 (b"README.md\0", [])):
+            with patch.object(codeql_matrix.subprocess, "run") as run:
+                run.return_value = type("Completed", (), {"stdout": stdout})()
+                rows = codeql_matrix.plan("push", "", "abc123")
+                self.assertEqual([row["language"] for row in rows], expected)
+                self.assertEqual(run.call_args.args[0][-2:], ["abc123", "HEAD"])
+
+    def test_push_without_a_usable_before_scans_everything(self):
+        from subprocess import CalledProcessError
+        from unittest.mock import patch
+        for before in ("", "0" * 40):
+            self.assertEqual(len(codeql_matrix.plan("push", "", before)), 7)
+        with patch.object(codeql_matrix.subprocess, "run") as run:
+            run.side_effect = CalledProcessError(128, ["git"])
+            self.assertEqual(len(codeql_matrix.plan("push", "", "gone-after-force-push")), 7)
 
 
 if __name__ == "__main__":

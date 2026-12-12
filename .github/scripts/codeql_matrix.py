@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scope PR CodeQL jobs to changed code. Scan all languages on main/schedule."""
+"""Scope PR and push CodeQL jobs to changed code. Scan all languages on schedule or manual runs."""
 
 import json
 import os
@@ -83,12 +83,18 @@ def choose(paths):
             selected.add("python")
     return matrix(selected, keyboard=keyboard, xiaomi=xiaomi)
 
-def plan(event, base_sha):
-    if event != "pull_request":
-        return matrix(lang for lang, _, _ in LANGUAGES)
-    # Synthetic PR merge: first parent is the current base, unlike stale event SHA.
-    for base in ("HEAD^1", base_sha):
-        if not base:
+def plan(event, base_sha, before=""):
+    if event == "pull_request":
+        # Synthetic PR merge: first parent is the current base, unlike stale event SHA.
+        bases = ("HEAD^1", base_sha)
+    elif event == "push":
+        # A category this push skips keeps its last results; the weekly run refreshes all.
+        bases = (before,)
+    else:
+        bases = ()
+    for base in bases:
+        # An all-zero "before" means a new ref: nothing to compare with.
+        if not base or not base.strip("0"):
             continue
         try:
             changed = subprocess.run(
@@ -98,10 +104,11 @@ def plan(event, base_sha):
             return choose(os.fsdecode(p) for p in changed.stdout.split(b"\0") if p)
         except subprocess.CalledProcessError:
             continue
-    # Never lose coverage if both Git references are unavailable.
+    # Never lose coverage if there is nothing usable to compare with.
     return matrix(lang for lang, _, _ in LANGUAGES)
 
 
 if __name__ == "__main__":
-    selected = plan(os.environ.get("EVENT_NAME", ""), os.environ.get("BASE_SHA", ""))
+    selected = plan(os.environ.get("EVENT_NAME", ""), os.environ.get("BASE_SHA", ""),
+                    os.environ.get("BEFORE_SHA", ""))
     print(f"include={json.dumps(selected, separators=(',', ':'))}")
