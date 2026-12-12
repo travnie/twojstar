@@ -56,6 +56,13 @@ void test_json_errors() {
     CHECK(!json::parse(deep).error.empty());
     CHECK(json::parse("\xEF\xBB\xBF{}").error.empty());
     CHECK(json::parse("  [ ]  ").error.empty());
+    // Raw bytes inside strings must be well-formed UTF-8.
+    CHECK(!json::parse("\"\xC0\xAF\"").error.empty());
+    CHECK(!json::parse("\"\xED\xA0\x80\"").error.empty());
+    CHECK(!json::parse("\"\xF4\x90\x80\x80\"").error.empty());
+    CHECK(!json::parse("\"\x80\"").error.empty());
+    CHECK(!json::parse("\"\xC3\"").error.empty());
+    CHECK(json::parse("\"\xC3\xA9\xF0\x9F\x8E\xB5\"").error.empty());
 }
 
 void test_text() {
