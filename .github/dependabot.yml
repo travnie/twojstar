@@ -37,6 +37,11 @@ updates:
       interval: "weekly"
       time: "21:37"
       timezone: "Europe/Warsaw"
+    ignore:
+      # 0.8.4 streaming Zip omits the data-descriptor flag from the central directory
+      # (101arrowz/fflate issue 325), so Docbench cannot extract its own archives.
+      - dependency-name: "fflate"
+        versions: ["0.8.4"]
     groups:
       benches: { patterns: ["*"] }
 

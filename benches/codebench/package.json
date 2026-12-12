@@ -14,14 +14,14 @@
     "preview:worker": "wrangler versions upload"
   },
   "dependencies": {
-    "@fontsource-variable/space-grotesk": "5.3.0",
-    "@fontsource/space-mono": "5.3.0",
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "@fontsource/space-mono": "5.3.1",
     "bwip-js": "4.11.4",
     "qr-code-styling": "1.9.2",
     "zxing-wasm": "3.1.8"
   },
   "devDependencies": {
     "typescript": "7.0.2",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.172.1"
   }
 }
