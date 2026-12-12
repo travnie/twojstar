@@ -6,6 +6,7 @@
 
 #include "../win/wide.h"
 #include "config.h"
+#include "window.h"
 
 #include <algorithm>
 #include <vector>
@@ -24,7 +25,7 @@ class Page : public preferences_page_instance {
 public:
     Page(fb2k::hwnd_t parent, preferences_page_callback::ptr callback) : callback_(std::move(callback)) {
         const HINSTANCE instance = core_api::get_my_instance();
-        register_class(instance);
+        register_window_class(kWindowClass, &window_proc, instance);
         RECT client{};
         GetClientRect(parent, &client);
         window_ = CreateWindowExW(WS_EX_CONTROLPARENT, kWindowClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0,
@@ -66,53 +67,23 @@ private:
         return v;
     }
 
-    static void register_class(HINSTANCE instance) {
-        static bool registered = false;
-        if (registered) return;
-        WNDCLASSEXW wc{};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = &window_proc;
-        wc.hInstance = instance;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.hbrBackground = reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1));
-        wc.lpszClassName = kWindowClass;
-        registered = RegisterClassExW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-    }
-
     static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
-        if (message == WM_NCCREATE) {
-            const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lp);
-            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
-        }
-        auto* self = reinterpret_cast<Page*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        auto* self = window_object<Page>(window, message, lp);
         if (self) {
             if (message == WM_COMMAND && HIWORD(wp) == BN_CLICKED) self->callback_->on_state_changed();
             if (message == WM_DESTROY) self->window_ = nullptr;
-            if (message == WM_ERASEBKGND) {
-                // Ask for the dialog brush so the dark mode hook can supply its own.
-                RECT rc{};
-                GetClientRect(window, &rc);
-                auto brush = reinterpret_cast<HBRUSH>(SendMessageW(window, WM_CTLCOLORDLG, wp,
-                                                                   reinterpret_cast<LPARAM>(window)));
-                FillRect(reinterpret_cast<HDC>(wp), &rc, brush ? brush : GetSysColorBrush(COLOR_BTNFACE));
-                return 1;
-            }
+            if (message == WM_ERASEBKGND) return erase_dialog_background(window, wp);
         }
         return DefWindowProcW(window, message, wp, lp);
     }
 
     void create_controls(HINSTANCE instance, HWND parent) {
-        auto font = reinterpret_cast<HFONT>(SendMessageW(parent, WM_GETFONT, 0, 0));
-        if (!font) font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+        const HFONT font = dialog_font(parent);
         const int dpi = static_cast<int>(GetDpiForWindow(window_));
         const auto px = [dpi](int v) { return MulDiv(v, dpi, 96); };
 
         const auto add = [&](const wchar_t* type, const std::wstring& text, DWORD style, int id, int x, int y, int w) {
-            const HWND control =
-                CreateWindowExW(0, type, text.c_str(), WS_CHILD | WS_VISIBLE | style, px(x), px(y), px(w), px(20),
-                                window_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
-            SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
-            return control;
+            return add_control(window_, instance, font, type, text.c_str(), style, id, px(x), px(y), px(w), px(20));
         };
         constexpr DWORD kCheck = BS_AUTOCHECKBOX | WS_TABSTOP;
 
@@ -125,7 +96,7 @@ private:
         }
         const int below = 32 + rows * 21 + 10;
         skip_ = add(L"BUTTON", L"Skip fields that already have a value (never overwrite)", kCheck, kSkipId, 8, below, 420);
-        add(L"STATIC", L"Cover art is only added where there is none.", SS_LEFT, 0, 8, below + 28, 420);
+        add(L"STATIC", L"The fetch commands add cover art only where there is none.", SS_LEFT, 0, 8, below + 28, 420);
     }
 
     void show(const FieldPolicy& policy) {

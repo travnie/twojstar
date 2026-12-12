@@ -30,6 +30,29 @@ std::string hr_text(const char* what, HRESULT hr) {
     return std::string(what) + " failed (" + buf + ")";
 }
 
+// The first frame of an image held in memory. The buffer and the stream must outlive it.
+struct Frame {
+    ComPtr<IWICStream> stream;
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> image;
+    UINT width = 0;
+    UINT height = 0;
+};
+
+HRESULT open_frame(IWICImagingFactory* factory, const void* data, size_t size, Frame& out) {
+    HRESULT hr = factory->CreateStream(&out.stream);
+    if (SUCCEEDED(hr)) {
+        // WIC only reads from this buffer.
+        hr = out.stream->InitializeFromMemory(static_cast<BYTE*>(const_cast<void*>(data)), static_cast<DWORD>(size));
+    }
+    if (SUCCEEDED(hr)) {
+        hr = factory->CreateDecoderFromStream(out.stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &out.decoder);
+    }
+    if (SUCCEEDED(hr)) hr = out.decoder->GetFrame(0, &out.image);
+    if (SUCCEEDED(hr)) hr = out.image->GetSize(&out.width, &out.height);
+    return hr;
+}
+
 // Crops, scales and flattens transparency onto white.
 HRESULT render(IWICImagingFactory* factory, IWICBitmapSource* source, const ScalePlan& plan, Pixels& out) {
     ComPtr<IWICBitmapSource> current = source;
@@ -153,22 +176,11 @@ bool fit_image(const void* data, size_t size, const ArtLimits& limits, FittedIma
         error = hr_text("WIC startup", hr);
         return false;
     }
-    ComPtr<IWICStream> stream;
-    hr = factory->CreateStream(&stream);
-    if (SUCCEEDED(hr)) {
-        // WIC only reads from this buffer.
-        hr = stream->InitializeFromMemory(static_cast<BYTE*>(const_cast<void*>(data)), static_cast<DWORD>(size));
-    }
-    ComPtr<IWICBitmapDecoder> decoder;
-    if (SUCCEEDED(hr)) {
-        hr = factory->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder);
-    }
-    ComPtr<IWICBitmapFrameDecode> frame;
-    if (SUCCEEDED(hr)) hr = decoder->GetFrame(0, &frame);
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(hr)) hr = frame->GetSize(&width, &height);
+    Frame frame;
+    hr = open_frame(factory.Get(), data, size, frame);
+    const UINT width = frame.width, height = frame.height;
     GUID container{};
-    if (SUCCEEDED(hr)) hr = decoder->GetContainerFormat(&container);
+    if (SUCCEEDED(hr)) hr = frame.decoder->GetContainerFormat(&container);
     if (FAILED(hr)) {
         error = hr_text("image decoding", hr);
         return false;
@@ -190,7 +202,7 @@ bool fit_image(const void* data, size_t size, const ArtLimits& limits, FittedIma
 
     for (int step = 0; step <= kMaxShrinkSteps; ++step) {
         Pixels pixels;
-        hr = render(factory.Get(), frame.Get(), plan, pixels);
+        hr = render(factory.Get(), frame.image.Get(), plan, pixels);
         if (FAILED(hr)) {
             error = hr_text("image scaling", hr);
             return false;
@@ -220,22 +232,12 @@ bool fit_image(const void* data, size_t size, const ArtLimits& limits, FittedIma
 void* decode_bitmap(const void* data, size_t size, int max_side) {
     if (!data || size == 0 || size > kMaxInputBytes || max_side <= 0) return nullptr;
     ComPtr<IWICImagingFactory> factory;
-    ComPtr<IWICStream> stream;
-    ComPtr<IWICBitmapDecoder> decoder;
-    ComPtr<IWICBitmapFrameDecode> frame;
+    Frame frame;
     ComPtr<IWICBitmapScaler> scaler;
     ComPtr<IWICFormatConverter> converter;
     HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
-    if (SUCCEEDED(hr)) hr = factory->CreateStream(&stream);
-    if (SUCCEEDED(hr)) {
-        hr = stream->InitializeFromMemory(static_cast<BYTE*>(const_cast<void*>(data)), static_cast<DWORD>(size));
-    }
-    if (SUCCEEDED(hr)) {
-        hr = factory->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder);
-    }
-    if (SUCCEEDED(hr)) hr = decoder->GetFrame(0, &frame);
-    UINT width = 0, height = 0;
-    if (SUCCEEDED(hr)) hr = frame->GetSize(&width, &height);
+    if (SUCCEEDED(hr)) hr = open_frame(factory.Get(), data, size, frame);
+    const UINT width = frame.width, height = frame.height;
     if (FAILED(hr) || width == 0 || height == 0 || width > kMaxSide || height > kMaxSide) return nullptr;
 
     const UINT longest = width > height ? width : height;
@@ -243,7 +245,7 @@ void* decode_bitmap(const void* data, size_t size, int max_side) {
     const UINT w = longest <= box ? width : (width * box / longest ? width * box / longest : 1);
     const UINT h = longest <= box ? height : (height * box / longest ? height * box / longest : 1);
     hr = factory->CreateBitmapScaler(&scaler);
-    if (SUCCEEDED(hr)) hr = scaler->Initialize(frame.Get(), w, h, WICBitmapInterpolationModeHighQualityCubic);
+    if (SUCCEEDED(hr)) hr = scaler->Initialize(frame.image.Get(), w, h, WICBitmapInterpolationModeHighQualityCubic);
     if (SUCCEEDED(hr)) hr = factory->CreateFormatConverter(&converter);
     if (SUCCEEDED(hr)) {
         hr = converter->Initialize(scaler.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,

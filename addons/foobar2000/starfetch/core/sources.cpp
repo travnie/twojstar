@@ -244,17 +244,26 @@ std::string resize_art_url(std::string_view url, int side) {
     return replace_size_token(url, side, 'b');
 }
 
+namespace {
+
+// What a search hit and a lookup both say about a collection.
+void read_collection(const json::Value& r, ReleaseCandidate& c) {
+    c.id = r.text("collectionId");
+    c.title = r.text("collectionName");
+    c.artist = r.text("artistName");
+    c.date = r.text("releaseDate").substr(0, 10);
+    if (const auto g = r.text("primaryGenreName"); !g.empty()) c.genres = {g};
+}
+
+}  // namespace
+
 std::vector<ReleaseCandidate> parse_album_search(const json::Value& root, int art_side, int source_rank) {
     std::vector<ReleaseCandidate> out;
     for (const auto& r : root.list("results")) {
         if (r.text("wrapperType") != "collection") continue;
         ReleaseCandidate c;
         c.source = "itunes";
-        c.id = r.text("collectionId");
-        c.title = r.text("collectionName");
-        c.artist = r.text("artistName");
-        c.date = r.text("releaseDate").substr(0, 10);
-        if (const auto g = r.text("primaryGenreName"); !g.empty()) c.genres = {g};
+        read_collection(r, c);
         c.track_count = int_of(r, "trackCount");
         c.format = "Digital Media";
         const std::string art = r.text("artworkUrl100");
@@ -276,11 +285,7 @@ std::optional<ReleaseCandidate> parse_lookup(const json::Value& root) {
     c.source = "itunes";
     for (const auto& r : root.list("results")) {
         if (r.text("wrapperType") == "collection") {
-            c.id = r.text("collectionId");
-            c.title = r.text("collectionName");
-            c.artist = r.text("artistName");
-            c.date = r.text("releaseDate").substr(0, 10);
-            if (const auto g = r.text("primaryGenreName"); !g.empty()) c.genres = {g};
+            read_collection(r, c);
         } else if (r.text("wrapperType") == "track" && r.text("kind") == "song") {
             TrackInfo track;
             track.title = r.text("trackName");

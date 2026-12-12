@@ -17,6 +17,7 @@
 #include "../win/wide.h"
 #include "albums.h"
 #include "config.h"
+#include "window.h"
 #include "job.h"
 #include "version.h"
 
@@ -107,7 +108,7 @@ public:
 
     bool create() {
         const HINSTANCE instance = core_api::get_my_instance();
-        register_class(instance);
+        register_window_class(kWindowClass, &window_proc, instance);
         const HWND owner = core_api::get_main_window();
         dpi_ = static_cast<int>(GetDpiForWindow(owner));
         const std::string name = group_.album.artist.empty() ? group_.album.album
@@ -137,25 +138,8 @@ public:
 private:
     int px(int v) const { return MulDiv(v, dpi_, 96); }
 
-    static void register_class(HINSTANCE instance) {
-        static bool registered = false;
-        if (registered) return;
-        WNDCLASSEXW wc{};
-        wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = &window_proc;
-        wc.hInstance = instance;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.hbrBackground = reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1));
-        wc.lpszClassName = kWindowClass;
-        registered = RegisterClassExW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-    }
-
     static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
-        if (message == WM_NCCREATE) {
-            const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lp);
-            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
-        }
-        auto* self = reinterpret_cast<Picker*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        auto* self = window_object<Picker>(window, message, lp);
         if (!self) return DefWindowProcW(window, message, wp, lp);
         switch (message) {
             case WM_COMMAND:
@@ -169,15 +153,8 @@ private:
                 }
                 break;
             }
-            case WM_ERASEBKGND: {
-                // Ask for the dialog brush so the dark mode hook can supply its own.
-                RECT rc{};
-                GetClientRect(window, &rc);
-                auto brush = reinterpret_cast<HBRUSH>(
-                    SendMessageW(window, WM_CTLCOLORDLG, wp, reinterpret_cast<LPARAM>(window)));
-                FillRect(reinterpret_cast<HDC>(wp), &rc, brush ? brush : GetSysColorBrush(COLOR_BTNFACE));
-                return 1;
-            }
+            case WM_ERASEBKGND:
+                return erase_dialog_background(window, wp);
             case WM_TIMER:
                 if (wp == kSettleTimer) {
                     KillTimer(window, kSettleTimer);
@@ -202,15 +179,9 @@ private:
     }
 
     void create_controls(HINSTANCE instance, HWND owner) {
-        auto font = reinterpret_cast<HFONT>(SendMessageW(owner, WM_GETFONT, 0, 0));
-        if (!font) font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-        font_ = font;
+        font_ = dialog_font(owner);
         const auto add = [&](const wchar_t* type, const wchar_t* text, DWORD style, int id, int x, int y, int w, int h) {
-            const HWND control =
-                CreateWindowExW(0, type, text, WS_CHILD | WS_VISIBLE | style, px(x), px(y), px(w), px(h), window_,
-                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
-            SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
-            return control;
+            return add_control(window_, instance, font_, type, text, style, id, px(x), px(y), px(w), px(h));
         };
         constexpr DWORD kCheck = BS_AUTOCHECKBOX | WS_TABSTOP;
 
@@ -297,7 +268,7 @@ private:
         searching_ = true;
         const LocalAlbum album = group_.album;
         in_background(link_, [link = link_, album](win::HttpClient& http) {
-            const auto publish = [&](std::vector<ReleaseCandidate> found, const std::vector<std::string>& notes) {
+            const auto publish = [&](const std::vector<ReleaseCandidate>& found, const std::vector<std::string>& notes) {
                 log_notes(notes);
                 post(link, [found](Picker& ui) { ui.add_hits(found); });
             };
@@ -320,7 +291,7 @@ private:
                 if (found.empty() && !notes.empty()) {
                     post(link, [name](Picker& ui) { ui.silent_ += (ui.silent_.empty() ? "" : ", ") + std::string(name); });
                 }
-                publish(std::move(found), notes);
+                publish(found, notes);
             }
             post(link, [](Picker& ui) {
                 ui.searching_ = false;

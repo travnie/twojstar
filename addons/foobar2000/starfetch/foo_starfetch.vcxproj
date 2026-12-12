@@ -113,6 +113,7 @@
     <ClInclude Include="win\lookup.h" />
     <ClInclude Include="win\wide.h" />
     <ClInclude Include="component\albums.h" />
+    <ClInclude Include="component\window.h" />
     <ClInclude Include="component\config.h" />
     <ClInclude Include="component\job.h" />
     <ClInclude Include="component\picker.h" />
