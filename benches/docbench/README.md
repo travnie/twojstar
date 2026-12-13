@@ -66,7 +66,7 @@ verified before execution. Unsupported methods and damaged archives fail closed.
 Links/special files and ambiguous paths are not exported. WASM internal
 dictionary memory is engine-dependent.
 
-PAR2 verify core (read-only, no repair yet): `public/par2-index.mjs` walks
+PAR2 verify, repair and parity generation: `public/par2-index.mjs` walks
 PAR2 v2 packet headers of the main `.par2` plus `.volNN+MM.par2` volumes
 without loading recovery payloads (512 MiB per-volume header-walk budget,
 100k packets, 2,000 files, 32,768 source blocks per set).
@@ -80,9 +80,17 @@ slices by GF(2^16) Vandermonde inversion (primitive polynomial 0x1100B, generato
 move to the right-hand side, and every reconstructed file is re-verified
 (slice CRC-32/MD5-16k + full MD5) before being returned as a new Blob — the
 damaged original is never overwritten. Cross-checked against par2cmdline-turbo:
-repaired files pass `par2 v`. Budgets: 512 MiB source data, 256 MiB recovery
-payload, 4,096 damaged blocks. Parity generation and the Files UI are not
-shipped.
+repaired files pass `par2 v`. `public/par2-create.mjs` generates standard
+`.par2` index + `.volNN+MM.par2` volumes locally (same GF(2^16) math, encoder
+side: recovery slice e is the XOR of source blocks scaled by the coprime-log
+coefficient for exponent e; every packet MD5 covers bytes 32..end, IFSC stores
+slice MD5 then CRC-32, each slice zero-padded to the block size).
+Cross-checked the other direction too: sets created in the browser pass
+`par2 v` and `par2 r` from par2cmdline-turbo v1.5.0. Verify/repair budgets:
+512 MiB source data, 256 MiB recovery payload, 4,096 damaged blocks.
+Generation budgets: 2,000 files, 32,768 source blocks, 256 MiB recovery,
+512 MiB source, block size 16 B–16 MiB (multiple of 4). The Files UI for
+verify/generate/repair is not shipped yet.
 
 ## Security
 
@@ -101,6 +109,7 @@ URL opening needs HTTPS connections in the HTML CSP. Any injected script could u
 | 7z/RAR job runner | `public/archive-engine.mjs` |
 | 7z/RAR CLI | `public/archive-7zip-core.mjs`, `public/archive-worker.mjs` |
 | ZIP validation/extraction and AES worker | `public/zip-extract.mjs`, `public/zip-aes-worker.js` |
+| PAR2 index, verify, repair and generation | `public/par2-index.mjs`, `public/par2-verify.mjs`, `public/gf16.mjs`, `public/par2-repair.mjs`, `public/par2-create.mjs` |
 | Browser WebMCP tools and discovery | `public/webmcp.js`, [Bench agent discovery](../shared/agent-discovery.ts) |
 | Document formats, merges and JSON conversion | `public/document-formats.js`, `public/document-merge.mjs`, `public/document-json-convert.mjs` |
 | Undo/Redo | `public/document-history.js` |
