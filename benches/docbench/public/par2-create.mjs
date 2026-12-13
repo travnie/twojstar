@@ -58,6 +58,18 @@ function hexToBytes(hex) {
   return Uint8Array.from(hex.match(/../gu).map((pair) => Number.parseInt(pair, 16)));
 }
 
+// PAR2 file ID: MD5(md5-16k raw || file size u64 LE || UTF-8 name), as in
+// par2cmdline's DescriptionPacket::ComputeFileId.
+function deriveFileId(md5First16kHex, size, name, spark) {
+  const md = new spark.ArrayBuffer();
+  md.append(toBuffer(hexToBytes(md5First16kHex)));
+  const sizeBytes = new Uint8Array(8);
+  new DataView(sizeBytes.buffer).setBigUint64(0, BigInt(size), true);
+  md.append(sizeBytes.buffer);
+  md.append(textEncoder.encode(name).buffer);
+  return hexToBytes(md.end());
+}
+
 async function sliceHashes(blob, sliceCount, blockSize, spark) {
   const slices = [];
   for (let i = 0; i < sliceCount; i++) {
@@ -119,18 +131,28 @@ export async function createPar2(files, {
   if (totalBytes > limits.maxTotalSourceBytes) throw new Error("PAR2 source data exceeds the 512 MiB budget.");
 
   const recoverySetId = crypto.getRandomValues(new Uint8Array(16));
+  // Check the source-block budget up front: slice hashing below would
+  // otherwise read and retain every slice before the limit is applied.
+  let plannedBlocks = 0;
+  for (const file of files) plannedBlocks += Math.ceil(file.blob.size / blockSize);
+  if (plannedBlocks > limits.maxSourceBlocks) {
+    throw new Error(`PAR2 v2 supports at most ${limits.maxSourceBlocks} source blocks per set.`);
+  }
+
   const entries = [];
   let blockOffset = 0;
   for (const file of files) {
-    const sliceCount = Math.max(1, Math.ceil(file.blob.size / blockSize));
+    // Empty files have zero slices per the PAR2 v2 spec (ceil(0 / blockSize)).
+    const sliceCount = Math.ceil(file.blob.size / blockSize);
     const slices = await sliceHashes(file.blob, sliceCount, blockSize, spark);
+    const md5First16k = await md5Prefix(file.blob, 16384, spark);
     const entry = {
       name: file.name,
       blob: file.blob,
       size: file.blob.size,
-      id: crypto.getRandomValues(new Uint8Array(16)),
+      id: deriveFileId(md5First16k, file.blob.size, file.name, spark),
       md5: await fullMd5(file.blob, spark, limits),
-      md5First16k: await md5Prefix(file.blob, 16384, spark),
+      md5First16k,
       slices,
       blockOffset,
     };
@@ -138,9 +160,6 @@ export async function createPar2(files, {
     entries.push(entry);
   }
   const sourceBlocks = blockOffset;
-  if (sourceBlocks > limits.maxSourceBlocks) {
-    throw new Error(`PAR2 v2 supports at most ${limits.maxSourceBlocks} source blocks per set.`);
-  }
   let recoveryCount = redundancy > 0 ? Math.max(1, Math.ceil(sourceBlocks * redundancy)) : 0;
   if (recoveryCount > limits.maxRecoverySlices) recoveryCount = limits.maxRecoverySlices;
   const recoveryBytes = recoveryCount * blockSize;
@@ -158,6 +177,7 @@ export async function createPar2(files, {
       const words = new Uint16Array(wordsPerBlock);
       const view = new DataView(slice.padded.buffer);
       for (let w = 0; w < wordsPerBlock; w++) words[w] = view.getUint16(w * 2, true);
+      slice.padded = null; // release the padded copy; IFSC only needs md5/crc32
       for (let e = 0; e < recoveryCount; e++) {
         const coeff = recoveryCoefficient(globalBlock, e);
         if (coeff === 0) continue;
@@ -211,6 +231,7 @@ export async function createPar2(files, {
       new DataView(body.buffer).setUint32(0, exponent, true);
       body.set(payload, 4);
       parts.push(packet("PAR 2.0\0RecvSlic", recoverySetId, body, spark));
+      recovery[exponent] = null; // release each recovery row once emitted
     }
     parts.push(...indexPackets);
     const name = `${baseName}.vol${start}+${count}.par2`;
