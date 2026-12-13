@@ -15,6 +15,8 @@ Baseline compact/medium/expanded windows, rotation, font scale, keyboard and poi
 - Run relevant previews/screenshots and behavioral checks. Inspect screenshot diffs before updating baselines; never overwrite them just to get green tests.
 
 ## State across configuration changes
+Letterboxing / size-compat on large screens: remove `resizeableActivity="false"`, `maxAspectRatio`/`minAspectRatio`, fixed `screenOrientation` values and runtime `requestedOrientation` locks (`SCREEN_ORIENTATION_*PORTRAIT|*LANDSCAPE`), then fix the layout.
+
 Never add `android:configChanges` or `android:screenOrientation` to dodge recreation — it hides state-loss bugs and breaks adaptive resource reloading. Fix the state instead; audit every `remember`, not just `mutableStateOf`:
 - User input and interactive UI state (drafts, queries, toggles) → `rememberSaveable`, keyed on the owning ID where relevant. Custom types: `Saver` via `stateSaver =` when the block returns `MutableState<T>` (not `saver =`), or `@Serializable` + `rememberSerializable`.
 - Scroll: `remember { LazyListState() }` / `LazyGridState()` / `ScrollState(0)` lose position — use `rememberLazyListState()`, `rememberLazyGridState()`, `rememberLazyStaggeredGridState()`, `rememberScrollState()`.
