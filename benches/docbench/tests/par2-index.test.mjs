@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readPar2Index } from "../public/par2-index.mjs";
 import { verifyPar2File } from "../public/par2-verify.mjs";
-import { par2FixtureBlobs } from "./par2-fixture.mjs";
+import { par2FixtureBlobs, par2Fixture2Blobs } from "./par2-fixture.mjs";
 
 const spark = (await import("spark-md5")).default;
 
@@ -73,6 +73,19 @@ test("PAR2 verify rejects an oversized block size before allocating", async () =
     verifyPar2File({ ...index, blockSize: 4 * 2 ** 30 }, sample, files["sample.bin"], { spark }),
     /block size exceeds/u,
   );
+});
+
+test("PAR2 source-block order comes from the Main packet, not FileDesc order", async () => {
+  const files = par2Fixture2Blobs();
+  const bytes = new Uint8Array(await files["base2.par2"].arrayBuffer());
+  // rebuild with the two FileDesc packets swapped (offsets 108 len 128, 236 len 132)
+  const reordered = new Uint8Array(bytes.length);
+  reordered.set(bytes.subarray(0, 108), 0); // Main
+  reordered.set(bytes.subarray(236, 368), 108); // second FileDesc first
+  reordered.set(bytes.subarray(108, 236), 240);
+  reordered.set(bytes.subarray(368), 368);
+  const index = await readPar2Index([new Blob([reordered]), files["base2.vol0_4.par2"]]);
+  assert.deepEqual(index.files.map((file) => file.name), ["beta.txt", "alpha.bin"]);
 });
 
 test("PAR2 index rejects corrupted packet framing", async () => {

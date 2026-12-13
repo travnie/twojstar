@@ -531,17 +531,21 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
 Performance work covers lazy document parsers and repairs, PDF runtime reuse
 and faster file-list updates. See the [README](README.md) for shipped limits.
 
-9. **PAR2 verify core.** Read-only index walk (`par2-index.mjs`) plus slice
-   CRC-32/MD5-16k and full-file MD5 verification (`par2-verify.mjs`,
-   spark-md5), tested against par2cmdline-turbo v1.5.0 CLI fixtures. No parity
-   generation, no repair, no UI yet.
+9. **PAR2 verify + repair core.** Read-only index walk (`par2-index.mjs`),
+   slice CRC-32/MD5-16k and full-file MD5 verify (`par2-verify.mjs`, spark-md5),
+   and CLI-compatible repair (`gf16.mjs` + `par2-repair.mjs`: GF(2^16)
+   Vandermonde inversion over recovery slices, reconstructed files re-verified
+   and returned as new Blobs, originals untouched). All cross-checked against
+   par2cmdline-turbo v1.5.0 fixtures (`par2 v` passes on repaired output). No
+   parity generation, no Files UI yet.
 
 ### Proposed order
 
-10. **PAR2 generation, repair and UI.** Extend the verify core with
-    Reed-Solomon recovery (see engine gate below) and expose verify/generate/
-    repair in Files. Measure browser memory and mobile usability before
-    adding UI.
+10. **PAR2 parity generation and Files UI.** Verify/repair core ships
+    (baseline 9). Remaining: generate standard .par2 index + .volNN+MM.par2
+    parity locally (same GF16 math, encoder side) and expose verify/generate/
+    repair in the Files UI with explicit save destination — never overwrite a
+    damaged original.
     See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 11. **WebMCP for everything above.** Last, once the UI features exist: expose
     embedded metadata and each newly shipped Files/archive capability by
