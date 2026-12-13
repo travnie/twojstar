@@ -1,5 +1,14 @@
 # SpaceMolt compatibility audit
 
+## Upstream follow-up (2026-12-13)
+
+- Official game server v0.783.1 (published changelog); official client-v2 v1.5.151 (release and generated OpenAPI). Client changes since v1.5.135: spec syncs, plus array/object arguments sent as JSON (v1.5.150).
+- v0.767.0 one battle per POI: `get_system` `active_battle` became a list (`poi_id` per entry, omitted when none). `smx survive`/`autodock` still read it as one object, so they missed the pilot's own battle and autodock could move mid-fight; the scheduled contract job flagged `active_battle.participants[].player_id` removed from 2026-12-10. Both now read the list (older single object still accepted) and fail closed on unreadable shapes; contract path is `active_battle[].participants[].player_id`. Gateway explorer check (`active_battle` present = battle) unaffected.
+- v0.775.0–v0.779.0 diplomacy → treaties (`spacemolt_faction` `treaty_*`); `spacemolt_facility` `allow_faction`/`remove_faction` and the `allies` access level removed. No SMX/gateway use; skill and combat card note per-POI battles and treaties.
+- v0.774.1 tow docks only at a public station selling fuel; v0.771.0 `subscribe_observation` lists every player (`resync`, `ended`). Reached through passthrough.
+- SMX 0.3.6; source-reviewed baseline 1.5.151; binary-tested baseline unchanged (1.5.93). Contract check clean against the v0.783.1 OpenAPI.
+- No pilot login, live game mutation or credentials used.
+
 ## Upstream follow-up (2026-12-04)
 
 - Official game server v0.751.0 (published changelog); official client-v2 v1.5.135 (release and generated OpenAPI, server v0.750.0).

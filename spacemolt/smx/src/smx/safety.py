@@ -73,6 +73,25 @@ def _emit(report: dict[str, Any], json_output: bool) -> None:
 LOW_FUEL = 0.3  # heuristic, not a game rule
 
 
+def _battles(value: Any) -> list[dict[str, Any]] | None:
+    """`get_system` `active_battle`: one entry per POI since server v0.767.0, one object before.
+
+    Absent means no battle. None marks a shape this code cannot read.
+    """
+    if value is None:
+        return []
+    if isinstance(value, dict):
+        return [value]
+    if isinstance(value, list) and all(isinstance(item, dict) for item in value):
+        return value
+    return None
+
+
+def _in_battle(battles: list[dict[str, Any]], player_id: str) -> bool:
+    return any(isinstance(row, dict) and row.get("player_id") == player_id
+               for battle in battles for row in battle["participants"])
+
+
 def _mark_unknown(report: dict[str, Any]) -> None:
     if report["status"] != "danger":
         report["status"] = "unknown"
@@ -160,17 +179,15 @@ def cmd_survive(backend: Any, argv: list[str]) -> int:
         _mark_unknown(report)
         report["messages"].append(f"battle presence unknown: {error}")
     else:
-        active = system.get("active_battle")
+        battles = _battles(system.get("active_battle"))
         player_id = player.get("id")
-        members = active.get("participants") if isinstance(active, dict) else []
-        if isinstance(active, dict) and (not isinstance(player_id, str) or not player_id):
-            _mark_unknown(report)
-            report["messages"].append("pilot identity unknown during active battle")
-        elif isinstance(active, dict) and not isinstance(members, list):
+        if battles is None or any(not isinstance(b.get("participants"), list) for b in battles):
             _mark_unknown(report)
             report["messages"].append("battle participants unknown")
-        elif isinstance(player_id, str) and isinstance(members, list) and any(
-                isinstance(row, dict) and row.get("player_id") == player_id for row in members):
+        elif battles and (not isinstance(player_id, str) or not player_id):
+            _mark_unknown(report)
+            report["messages"].append("pilot identity unknown during active battle")
+        elif battles and _in_battle(battles, player_id):
             report["combat"] = "active"
             report["status"] = "danger"
             rc, battle, error = _data(backend, ["spacemolt_battle/status"])
@@ -191,7 +208,7 @@ def cmd_survive(backend: Any, argv: list[str]) -> int:
                         report["messages"].append("escape blocked; check warp/intercept/crew flags")
                 else:
                     report["messages"].append("combat blockers unknown")
-        elif active is None:
+        elif not battles:
             report["combat"] = "none"
         else:
             report["combat"] = "not_participating"
@@ -291,15 +308,14 @@ def cmd_autodock(backend: Any, argv: list[str]) -> int:
     if rc or chart is None:
         return finish("blocked", f"system chart unavailable: {error}", rc or 1)
     # Refuse movement when the system chart shows this pilot in a live battle.
-    battle = chart.get("active_battle")
+    battles = _battles(chart.get("active_battle"))
     player = state.get("player")
-    if isinstance(battle, dict):
-        participants = battle.get("participants")
+    if battles is None or battles:
         player_id = player.get("id") if isinstance(player, dict) else None
-        if not isinstance(participants, list) or not isinstance(player_id, str):
+        if (battles is None or not isinstance(player_id, str)
+                or any(not isinstance(b.get("participants"), list) for b in battles)):
             return finish("blocked", "cannot verify battle participation", 1)
-        if any(isinstance(row, dict) and row.get("player_id") == player_id
-               for row in participants):
+        if _in_battle(battles, player_id):
             return finish("blocked", "pilot is in an active battle", 1)
     stations = _stations(chart)
     if not stations:
