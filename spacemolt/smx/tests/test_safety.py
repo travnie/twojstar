@@ -19,15 +19,23 @@ def status(*, poi="base_poi", docked=None, transit=False, pending=False, fuel=35
     }}
 
 
-def chart(*, multi=False, battle=False):
+def chart(*, multi=False, battle=False, legacy=False, others=False):
     pois = [{"id": "base_poi", "name": "Home", "base_id": "base_1",
              "base_name": "Base One", "has_base": True}]
     if multi:
         pois.append({"id": "other_poi", "name": "Other", "base_id": "base_2",
                      "base_name": "Base Two", "has_base": True})
     doc = {"system": {"pois": pois}}
+    # Server v0.767.0+: one battle per POI, as a list. `legacy` keeps the old single object.
+    battles = []
+    if others:
+        battles.append({"battle_id": "far", "poi_id": "other_poi",
+                        "participants": [{"player_id": "stranger"}]})
     if battle:
-        doc["active_battle"] = {"participants": [{"player_id": "captain"}]}
+        battles.append({"battle_id": "here", "poi_id": "belt",
+                        "participants": [{"player_id": "captain"}]})
+    if battles:
+        doc["active_battle"] = battles[-1] if legacy else battles
     return {"structuredContent": doc}
 
 
@@ -112,6 +120,35 @@ class SurviveTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("smx spacemolt_battle/stance id=flee", json.loads(out)["suggestions"])
         self.assertTrue(all(call[0] == "query" for call in backend.calls))
+
+    def test_legacy_single_battle_object_still_detected(self):
+        backend = Backend({("get_status",): [status()],
+                           ("get_system",): [chart(battle=True, legacy=True)],
+                           ("spacemolt_battle/status",): [{"structuredContent": {"is_participant": True}}]})
+        rc, out, _ = run(cmd_survive, backend, ["--json", "--check"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(json.loads(out)["combat"], "active")
+
+    def test_pilot_found_in_second_battle_of_system(self):
+        backend = Backend({("get_status",): [status()],
+                           ("get_system",): [chart(battle=True, others=True)],
+                           ("spacemolt_battle/status",): [{"structuredContent": {"is_participant": True}}]})
+        rc, out, _ = run(cmd_survive, backend, ["--json", "--check"])
+        self.assertEqual(json.loads(out)["combat"], "active")
+
+    def test_battle_elsewhere_in_system_is_not_participating(self):
+        backend = Backend({("get_status",): [status()],
+                           ("get_system",): [chart(others=True)]})
+        rc, out, _ = run(cmd_survive, backend, ["--json", "--check"])
+        self.assertEqual(json.loads(out)["combat"], "not_participating")
+
+    def test_unreadable_battle_shape_is_unknown(self):
+        doc = chart()
+        doc["structuredContent"]["active_battle"] = "here"
+        backend = Backend({("get_status",): [status()], ("get_system",): [doc]})
+        rc, out, _ = run(cmd_survive, backend, ["--json", "--check"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(json.loads(out)["combat"], "unknown")
 
     def test_battle_presence_unknown_fails_check(self):
         backend = Backend({("get_status",): [status()],
@@ -295,6 +332,14 @@ class AutodockTests(unittest.TestCase):
         rc, out, _ = run(cmd_autodock, backend, ["--execute", "--json"])
         self.assertEqual(rc, 1)
         self.assertEqual(json.loads(out)["status"], "blocked")
+        self.assertTrue(all(c[0] == "query" for c in backend.calls))
+
+    def test_in_later_battle_of_list_blocks_travel(self):
+        backend = Backend({("get_status",): [status(poi="belt")],
+                           ("get_system",): [chart(battle=True, others=True)]})
+        rc, out, _ = run(cmd_autodock, backend, ["--execute", "--json"])
+        self.assertEqual(rc, 1)
+        self.assertIn("active battle", out)
         self.assertTrue(all(c[0] == "query" for c in backend.calls))
 
     def test_explicit_charted_target_selection(self):

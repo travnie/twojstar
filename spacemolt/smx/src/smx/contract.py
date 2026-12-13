@@ -90,7 +90,7 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
         "response": (
             "system.id", "system.name", "system.pois[].id", "system.pois[].name",
             "system.pois[].has_base", "system.pois[].base_id", "system.pois[].base_name",
-            "active_battle.participants[].player_id",
+            "active_battle[].participants[].player_id",
         ),
     },
     "spacemolt/get_poi": {
