@@ -232,6 +232,16 @@
   object-fit: contain;
 }
 
+.files-pdf-page {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
 .files-preview audio,
 .files-preview video {
   width: 100%;

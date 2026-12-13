@@ -878,7 +878,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       const info = await inspectLocalFile(extracted);
       if (!isCurrent()) return;
       if (resolveFileTool(info, extracted.size)?.mode === "pdf") {
-        emptyPreview("Extract this file to open it in PDF tools.", entryBody);
+        await renderPdfEntryPreview(extracted, entryBody, isCurrent, controller.signal);
       } else if (["zip", "tar", "sevenz", "rar"].includes(info.format) || isCompressedTar(extracted, info)) {
         if (depth >= MAX_NESTED_ARCHIVES) {
           emptyPreview("Nested archive depth limit reached. Extract this archive to browse it separately.", entryBody);
@@ -1355,6 +1355,56 @@ async function renderPreview(file, info, revision, target = preview) {
     return;
   }
   await renderFileContent(file, info, target, isCurrent);
+}
+
+let pdfJsModule = null;
+
+function pdfAsset(name, fallback) {
+  return globalThis.__docbenchPdfAssets?.[name] || fallback;
+}
+
+async function ensurePdfJs() {
+  if (pdfJsModule) return pdfJsModule;
+  pdfJsModule = await import(pdfAsset("pdfModuleUrl", "/vendor/pdfjs/pdf.mjs"));
+  pdfJsModule.GlobalWorkerOptions.workerSrc = pdfAsset("pdfWorkerUrl", "/vendor/pdfjs/pdf.worker.mjs");
+  return pdfJsModule;
+}
+
+async function renderPdfEntryPreview(file, target, isCurrent, signal) {
+  const pdfjs = await ensurePdfJs();
+  if (!isCurrent()) return;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isCurrent()) return;
+  const loadingTask = pdfjs.getDocument({ data: bytes, enableScripting: false, isEvalSupported: false });
+  const onAbort = () => loadingTask.destroy().catch(() => {});
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    const pdf = await loadingTask.promise;
+    if (!isCurrent()) return;
+    const page = await pdf.getPage(1);
+    if (!isCurrent()) return;
+    const base = page.getViewport({ scale: 1 });
+    const maxWidth = Math.max(280, Math.min(720, target.clientWidth || 640));
+    const pixelRatio = Math.min(2, globalThis.devicePixelRatio || 1);
+    const viewport = page.getViewport({ scale: Math.min(2, maxWidth / base.width) * pixelRatio });
+    const canvas = element("canvas", "files-pdf-page");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    canvas.style.width = `${Math.ceil(viewport.width / pixelRatio)}px`;
+    canvas.style.height = `${Math.ceil(viewport.height / pixelRatio)}px`;
+    const context = canvas.getContext("2d", { alpha: false });
+    await page.render({ canvasContext: context, viewport, background: "#ffffff" }).promise;
+    if (!isCurrent()) return;
+    target.append(
+      element("p", "files-note", `Page 1 of ${pdf.numPages}, rendered locally from the archive entry. Extract to use full PDF tools.`),
+      canvas,
+    );
+  } catch (error) {
+    if (isCurrent()) emptyPreview(`PDF preview unavailable. ${error?.message || error}`, target);
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    loadingTask.destroy().catch(() => {});
+  }
 }
 
 async function renderFileContent(file, info, target, isCurrent) {

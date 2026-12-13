@@ -513,17 +513,18 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
 5. **Embedded metadata inspector.** EXIF, orientation, ICC and GPS in JPEG,
    TIFF, PNG and HEIF via exifr 7.1.3; audio/video tags, cover art, codecs
    and track properties via Mediabunny 1.66.6, both in a disposable worker
-   with bounded read budgets. UI only for now; WebMCP exposure is next.
+   with bounded read budgets. UI only for now; WebMCP exposure is last.
+6. **PDF preview inside archives.** The first page of a PDF entry renders
+   locally in the archive entry preview under the existing 8 MiB entry
+   budget; larger entries fall back to extraction. Rendering resources are
+   released on Back or cancel and the active PDF editor document stays
+   intact.
 
 Performance work covers lazy document parsers and repairs, PDF runtime reuse
 and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-6. **PDF preview inside archives.** Render the first page in the archive
-   entry preview under the existing entry budget. Keep the active PDF editor
-   document intact. Release rendering resources on Back or cancel.
-   Currently the entry preview only offers extraction to the PDF tools.
 7. **TAR GNU long names.** Read long path records within the existing TAR
    metadata budget. Preserve path checks and link exclusions. The current
    reader covers POSIX ustar, basic GNU TAR and PAX only.
