@@ -115,9 +115,6 @@ class AppBindingTests(unittest.TestCase):
                     PACK["stage"](ROOT / "plugins" / name, Path(tmp) / "again", "asdk_app_" + "a" * 32)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 ANTIGRAVITY_ALLOWED = {"$schema", "name", "displayName", "description", "version", "logo", "suggestedPrompts",
                        "skills", "disabled", "author", "homepage", "repository", "license", "keywords", "extensions"}
@@ -164,3 +161,7 @@ class HostOverlayTests(unittest.TestCase):
         manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"] = "Check this PR"
         agy = overlays(manifest, None)[".antigravity-plugin/plugin.json"]
         self.assertEqual(agy["suggestedPrompts"], ["Check this PR"])
+
+
+if __name__ == "__main__":
+    unittest.main()
