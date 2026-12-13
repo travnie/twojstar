@@ -30,7 +30,7 @@ images. Read tags, cover art, codecs, dimensions and track properties in
 supported audio/video containers. Covers up to 2 MiB, first 16 media tracks,
 24 MiB media read budget and 48 MiB image limit. No geocoding or metadata edits.
 [exifr source](https://github.com/MikeKovarik/exifr/tree/v7.1.3) ·
-[Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.5).
+[Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.6).
 
 ZIP and single-volume ZIP64 folder previews read the central directory by range
 (up to 2,000 entries). Stored and DEFLATE entries support CRC-32 verification
@@ -70,6 +70,8 @@ URL opening needs HTTPS connections in the HTML CSP. Any injected script could u
 | Concern | Source |
 | --- | --- |
 | File selection/preview | `public/file-store.mjs`, `public/file-routing.mjs`, `public/files-workspace.mjs` |
+| Signature/MIME detection and header inspection | `public/file-signatures.mjs` |
+| Embedded image/media metadata | `public/file-metadata.mjs`, `public/file-metadata-worker.mjs` |
 | Local SHA-256 hashing and duplicate grouping | `public/file-hash.mjs` |
 | Local ZIP packing | `public/zip-pack.mjs` |
 | Archive indexes and folder tree | `public/zip-index.mjs`, `public/tar-index.mjs`, `public/zip-tree.mjs` |

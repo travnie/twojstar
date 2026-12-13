@@ -34,8 +34,10 @@ Compile, run, use real files, then keep only genuinely useful discoveries.
 responsive explorer/preview/inspector panes and contextual links to the existing
 text editor, PDF tools and DOCX converter. The shared file store handles up to
 100 files, bounded header inspection, preview, multiselection and read-only ZIP
-listing. Remaining goals include batch operations, navigable directory trees,
-selective extraction, packing and richer format-specific inspectors.
+listing. Shipped since: tree navigation with breadcrumbs, selective extraction,
+ZIP packing from a selection, batch extraction for 7z/RAR, and the embedded
+metadata inspector (EXIF/ICC/GPS, media tags and cover art). What remains is
+the numbered list under [Practical sequencing](#practical-sequencing).
 
 - **Desktop:** source/tree and breadcrumbs on the left; searchable sortable
   file table or thumbnail grid in the center; contextual inspector on the right.
@@ -401,8 +403,8 @@ a generic magic Fix ZIP action or upload the archive without explicit consent.
 | Image codecs | [jSquash](https://github.com/jamsinclair/jSquash) | WASM modules including JXL, AVIF, QOI, WebP, JPEG; load only required codec. |
 | Image codec fork | [ckellet/jSquash](https://github.com/ckellet/jSquash) | Investigate claimed SIMD/memory/ICC improvements. Fork is **not** automatically more current or safer than upstream. |
 | Rich image engine | [wasm-vips](https://github.com/kleisauke/wasm-vips) | libvips pipelines; early development, WASM SIMD/exception handling and **COOP/COEP + SharedArrayBuffer** requirements can affect Docbench deployment. |
-| HEIF and properties | libheif WASM builds; [exifr](https://github.com/MikeKovarik/exifr) | Verify HEIC/HEIF support, patent/licensing/build size; exifr for EXIF/XMP-style metadata, not full image rendering. |
-| Media container tooling | [Mediabunny](https://mediabunny.dev/) | Browser-native TypeScript/WebCodecs-driven MP4, WebM/Matroska, MP3, WAV, Ogg, FLAC, AAC etc.; inspect tracks, metadata, extraction and later conversion. Actual codec availability is browser-dependent. |
+| HEIF and properties | libheif WASM builds; [exifr](https://github.com/MikeKovarik/exifr) | **Selected: exifr 7.1.3** for EXIF/XMP/IPTC/ICC/GPS reading, not full image rendering. Still verify HEIC/HEIF rendering support, patent/licensing/build size. |
+| Media container tooling | [Mediabunny](https://mediabunny.dev/) | **Selected: 1.66.6** for audio/video container, track and tag metadata in a disposable worker. Browser-native TypeScript/WebCodecs-driven MP4, WebM/Matroska, MP3, WAV, Ogg, FLAC, AAC etc. remain candidates for extraction and conversion. Actual codec availability is browser-dependent. |
 | Deep media inspection | [MediaInfo.js](https://github.com/buzz/mediainfo.js), [music-metadata](https://github.com/Borewit/music-metadata) | Compare technical format/container details, ID3/Vorbis tags and art; no need to decode everything to inspect it. |
 | Heavy conversion fallback | [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) | Optional, heavyweight and device-sensitive; not the default just to play Opus/MP3. |
 
@@ -453,11 +455,11 @@ interop/maintenance cost pays for itself; never duplicate the main file state.
 
 **Engine shortlist for first experiments:** keep current fflate for existing
 small ZIP/PDF tasks; compare zip.js for large streaming ZIP/ZIP64/encryption.
-Try [Mediabunny](https://mediabunny.dev/guide/reading-media-files) for lazy
-container/track inspection and conversion;
+Selected already: [exifr](https://github.com/MikeKovarik/exifr) 7.1.3 for
+EXIF/GPS/ICC and [Mediabunny](https://mediabunny.dev/guide/reading-media-files)
+1.66.6 for container/track metadata. Still to evaluate:
 [music-metadata](https://github.com/Borewit/music-metadata) for rich audio
-tags and covers;
-[exifr](https://github.com/MikeKovarik/exifr) for EXIF/GPS/ICC; and
+tags and covers, and
 [jSquash](https://github.com/jamsinclair/jSquash) for JXL/AVIF/QOI previews
 where native browser decoding fails. Use format and browser capability tests
 to select the engine; no automatic dependency installation from this list.
@@ -508,25 +510,32 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
    TAR/TAR.GZ, 7z and RAR. ZIP creation and safe extraction.
 4. **Browser WebMCP.** SHA-256 and duplicate tools share the visible Files
    jobs. Header inspection, focus and selection also available.
+5. **Embedded metadata inspector.** EXIF, orientation, ICC and GPS in JPEG,
+   TIFF, PNG and HEIF via exifr 7.1.3; audio/video tags, cover art, codecs
+   and track properties via Mediabunny 1.66.6, both in a disposable worker
+   with bounded read budgets. UI only for now; WebMCP exposure is next.
 
 Performance work covers lazy document parsers and repairs, PDF runtime reuse
 and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-5. **Embedded metadata via WebMCP.** Read image and media properties by
-   existing Files ID. Reuse the inspector's reader and limits. Explicit opt-in
-   for GPS. Return typed metadata without cover bytes.
-6. **PDF preview inside archives.** Render the first page in the archive
+6. **Embedded metadata via WebMCP.** The inspector UI already ships (baseline
+   5); expose the same bounded image/media metadata by existing Files ID.
+   Reuse the inspector's reader and limits. Explicit opt-in for GPS. Return
+   typed metadata without cover bytes.
+7. **PDF preview inside archives.** Render the first page in the archive
    entry preview under the existing entry budget. Keep the active PDF editor
    document intact. Release rendering resources on Back or cancel.
-7. **TAR GNU long names.** Read long path records within the existing TAR
-   metadata budget. Preserve path checks and link exclusions.
-8. **Text diagnostics inside archives.** Reuse token and Unicode inspection
+   Currently the entry preview only offers extraction to the PDF tools.
+8. **TAR GNU long names.** Read long path records within the existing TAR
+   metadata budget. Preserve path checks and link exclusions. The current
+   reader covers POSIX ustar, basic GNU TAR and PAX only.
+9. **Text diagnostics inside archives.** Reuse token and Unicode inspection
    for bounded text entry previews. Retain the parent archive navigation.
-9. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
-   fixtures. Measure browser memory and mobile usability before adding UI.
-   See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
+10. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
+    fixtures. Measure browser memory and mobile usability before adding UI.
+    See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
