@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+import runpy
 import stat
 import struct
 import tempfile
@@ -15,6 +16,7 @@ from pathlib import Path
 from xml.parsers import expat
 
 ROOT = Path(__file__).resolve().parents[2] / "plugins" / "spacemolt"
+WRITE_OVERLAYS = runpy.run_path(str(ROOT.parent / "_shared" / "host_overlays.py"))["write_overlays"]
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
 
@@ -198,6 +200,7 @@ def stage(source: Path, target: Path, apps: dict[str, str] | None = None) -> Non
     (target / ".codex-plugin/plugin.json").write_text(json.dumps(overlay, indent=2) + "\n", encoding="utf-8")
     legacy = {"mcpServers": {name: {"type": "http", "url": value["url"]} for name, value in servers["mcpServers"].items()}}
     (target / ".mcp.json").write_text(json.dumps(legacy, indent=2) + "\n", encoding="utf-8")
+    WRITE_OVERLAYS(target, manifest, servers["mcpServers"])
 
 
 def package(output: Path, apps: dict[str, str] | None = None) -> dict:

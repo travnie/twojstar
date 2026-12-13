@@ -117,3 +117,43 @@ class AppBindingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+ANTIGRAVITY_ALLOWED = {"$schema", "name", "displayName", "description", "version", "logo", "suggestedPrompts",
+                       "skills", "disabled", "author", "homepage", "repository", "license", "keywords", "extensions"}
+
+
+class HostOverlayTests(unittest.TestCase):
+    def test_antigravity_and_gemini_adapters_mirror_portable_sources(self):
+        for name in (*SOURCES, *MULTI_SERVER, *SKILLS_ONLY, "allin"):
+            source = ROOT / "plugins" / name
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                dest = Path(tmp) / "staged"
+                dest.mkdir()
+                PACK["stage"](source, dest)
+                manifest = json.loads((source / "plugin.json").read_text())
+                agy = json.loads((dest / ".antigravity-plugin/plugin.json").read_text())
+                self.assertLessEqual(set(agy), ANTIGRAVITY_ALLOWED)
+                self.assertEqual((agy["name"], agy["version"]), (manifest["name"], manifest["version"]))
+                self.assertTrue((dest / agy["logo"]).is_file())
+                self.assertLessEqual(len(agy.get("suggestedPrompts", [])), 3)
+                gemini = json.loads((dest / "gemini-extension.json").read_text())
+                self.assertEqual(gemini["name"], manifest["name"])
+                mcp_path = source / "mcp.json"
+                if mcp_path.is_file():
+                    urls = {k: v["url"] for k, v in json.loads(mcp_path.read_text())["mcpServers"].items()}
+                    agy_mcp = json.loads((dest / "mcp_config.json").read_text())["mcpServers"]
+                    self.assertEqual({k: v["url"] for k, v in agy_mcp.items()}, urls)
+                    self.assertEqual({k: v["httpUrl"] for k, v in gemini["mcpServers"].items()}, urls)
+                else:
+                    self.assertFalse((dest / "mcp_config.json").exists())
+                    self.assertNotIn("mcpServers", gemini)
+
+    def test_private_extra_server_reaches_every_host(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "staged"
+            dest.mkdir()
+            PACK["stage"](ROOT / "plugins/github", dest, extra_mcp={"private": "https://example.org/mcp"})
+            self.assertIn("private", json.loads((dest / "mcp_config.json").read_text())["mcpServers"])
+            self.assertIn("private", json.loads((dest / "gemini-extension.json").read_text())["mcpServers"])
+            self.assertIn("private", json.loads((dest / ".mcp.json").read_text())["mcpServers"])
