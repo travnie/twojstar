@@ -270,6 +270,48 @@
         return files.par2Create(ids, { redundancy, baseName, signal });
       },
     });
+
+    register({
+      name: "list_archive_entries",
+      title: "List archive entries in the Files workspace",
+      description: "List entries of a ZIP, TAR, TAR.GZ, 7z or RAR file already imported into the Files workspace, by file ID. Returns bounded metadata only (names, sizes, flags) — never entry content. Encrypted 7z/RAR headers may need a password.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string", maxLength: 128 },
+          password: { type: "string", maxLength: 256 },
+          maxEntries: { type: "integer", minimum: 1, maximum: 2000, default: 2000 },
+        },
+        required: ["id"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      async execute({ id, password, maxEntries } = {}, { signal } = {}) {
+        if (typeof id !== "string" || !id || id.length > 128) return { ok: false, error: "Invalid file ID." };
+        return files.archiveList(id, { password, maxEntries }, signal);
+      },
+    });
+
+    register({
+      name: "read_embedded_metadata",
+      title: "Read embedded metadata of a workspace file",
+      description: "Read bounded embedded metadata (EXIF/media tags) of an image or media file in the Files workspace, by file ID. GPS coordinates require explicit includeGps opt-in; cover art bytes are never returned.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string", maxLength: 128 },
+          includeGps: { type: "boolean", default: false },
+        },
+        required: ["id"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      async execute({ id, includeGps = false } = {}, { signal } = {}) {
+        if (typeof id !== "string" || !id || id.length > 128) return { ok: false, error: "Invalid file ID." };
+        if (typeof includeGps !== "boolean") return { ok: false, error: "includeGps must be a boolean." };
+        return files.readEmbeddedMetadata(id, { includeGps }, signal);
+      },
+    });
   }
   document.addEventListener("docbench:files-ready", registerFilesTools, { once: true });
   registerFilesTools();

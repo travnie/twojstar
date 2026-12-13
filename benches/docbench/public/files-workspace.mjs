@@ -13,6 +13,7 @@ import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from ".
 import { sha256File, findDuplicateGroups } from "./file-hash.mjs";
 import { createPar2 } from "./par2-create.mjs";
 import { createPar2Workspace, isPar2FileName, par2BaseName, par2WorkspaceCapabilities } from "./par2-workspace.mjs";
+import { createArchiveWorkspace, sanitizeEmbeddedMetadata } from "./workspace-inspect.mjs";
 
 const getNode = (selector) => document.querySelector(selector);
 const { formatBytes, bindFileDrop } = globalThis.BenchLocalFiles;
@@ -156,6 +157,24 @@ const par2Workspace = createPar2Workspace({
   importFile: par2ImportFile,
   getSpark: () => globalThis.SparkMD5,
 });
+const archiveWorkspace = createArchiveWorkspace({ getEntry: (id) => store.get(id) });
+
+// Embedded-metadata read for WebMCP: same worker path as the visible panel,
+// GPS fields only with explicit opt-in, cover bytes never returned.
+async function readEmbeddedMetadata(id, { includeGps = false } = {}, signal) {
+  const entry = store.get(id);
+  if (!entry) return { ok: false, error: "Unknown or stale file ID." };
+  try {
+    const info = await inspectLocalFile(entry.file);
+    const kind = metadataKind(info.format) || (!info.mismatch ? metadataKind(info.extensionHint) : "");
+    if (!kind) return { ok: false, error: "No embedded metadata support for this file.", format: info.format || null };
+    const result = await inspectEmbeddedMetadata(entry.file, kind, signal);
+    return sanitizeEmbeddedMetadata(result, { includeGps });
+  } catch (error) {
+    if (error?.name === "AbortError") return { ok: false, error: "Canceled.", canceled: true };
+    return { ok: false, error: error?.message || String(error) };
+  }
+}
 let dupController = null;
 let dupReport = null;
 let dupScanIds = "";
@@ -2303,6 +2322,8 @@ globalThis.DocBenchFiles = Object.freeze({
   par2Verify: (id, signal) => par2Workspace.verifySet(id, { signal }),
   par2Repair: (id, signal) => par2Workspace.repairSet(id, { signal }),
   par2Create: (ids, options) => par2Workspace.createSet(ids, options || {}),
+  archiveList: (id, options, signal) => archiveWorkspace.listArchive(id, { ...(options || {}), signal }),
+  readEmbeddedMetadata,
 });
 document.dispatchEvent(new Event("docbench:files-ready"));
 renderList();

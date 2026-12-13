@@ -20,7 +20,11 @@ Local-first file workbench with document and PDF tools. Files is the starting ex
   as the visible panel: verify returns per-file slice/MD5 status, repair adds
   reconstructed files under `.repaired` names (originals untouched), create
   imports the generated `.par2` + volumes into the workspace. Results are
-  typed and bounded — never raw file content.
+  typed and bounded — never raw file content. `list_archive_entries` lists
+  ZIP/TAR/TAR.GZ/7z/RAR entries by file ID (`public/workspace-inspect.mjs`,
+  same index engines as the preview), and `read_embedded_metadata` returns
+  bounded EXIF/media fields with GPS coordinates only on explicit opt-in and
+  never cover bytes.
 
 The text editor toolbar keeps Find, Undo/Redo and Save or Download visible.
 More holds import, inspection, wrapping and export actions. Find and replace
