@@ -35,7 +35,10 @@ supported audio/video containers. Covers up to 2 MiB, first 16 media tracks,
 ZIP and single-volume ZIP64 folder previews read the central directory by range
 (up to 2,000 entries). Stored and DEFLATE entries support CRC-32 verification
 and WinZip AES AE-1/AE-2 (128/192/256-bit). Passwords stay in the current preview.
-Up to 8 MiB per previewed entry and three nested archive levels. Back restores
+Up to 8 MiB per previewed entry and three nested archive levels. PDF entries
+render their first page locally in the entry preview (entries above 8 MiB fall
+back to extraction); rendering resources are released on Back or cancel and the
+active PDF editor document is never touched. Back restores
 the parent folder and selection. Extraction checks local metadata, sizes,
 compression ratios and integrity. Up to 64 MiB per entry, 32 MiB per compressed
 AES payload and 48 MiB for memory downloads. Native Save As for larger output.
