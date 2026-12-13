@@ -6,7 +6,7 @@ import { gf16Mul, invertMatrix16, recoveryCoefficient } from "./gf16.mjs";
 import { verifyPar2File } from "./par2-verify.mjs";
 
 export const PAR2_REPAIR_LIMITS = Object.freeze({
-  maxDamagedBlocks: 4096, // d x d GF16 matrix budget (4096^2 * 2 B ~ 32 MiB)
+  maxDamagedBlocks: 512, // d^3 Gauss-Jordan + d x d matrix budget stays sane
   maxRecoveryBytes: 256 * 1024 * 1024,
   maxBlockBytes: 512 * 1024 * 1024,
   maxTotalSourceBytes: 512 * 1024 * 1024, // present source blocks held as GF16 words
@@ -61,15 +61,16 @@ export async function repairPar2(index, files, volumes, { spark, signal, limits 
     const blob = files?.get(file.name);
     const sliceCount = Math.ceil(file.size / blockSize);
     let damagedSlices;
+    let verify = null;
     if (blob && blob.size >= file.size) {
-      const result = await verifyPar2File(index, file, blob, { spark, signal });
-      damagedSlices = result.damagedSlices;
+      verify = await verifyPar2File(index, file, blob, { spark, signal });
+      damagedSlices = verify.damagedSlices;
     } else {
       // Missing or truncated (a truncation inside trailing zero bytes can
       // verify clean per slice, so treat short input as fully damaged).
       damagedSlices = Array.from({ length: sliceCount }, (_, i) => i);
     }
-    perFile.push({ file, damagedSlices, blob: blob || null });
+    perFile.push({ file, damagedSlices, blob: blob || null, verify });
     const base = fileOffsets.get(file.id);
     for (const slice of damagedSlices) damaged.push({ file, slice, blockIndex: base + slice });
     if (blob) {
@@ -90,7 +91,11 @@ export async function repairPar2(index, files, volumes, { spark, signal, limits 
     }
   }
   if (!damaged.length) {
-    return { canRepair: true, repaired: 0, files: perFile.map((entry) => ({ name: entry.file.name, ok: true, repaired: false })) };
+    return {
+      canRepair: true,
+      repaired: 0,
+      files: perFile.map((entry) => ({ name: entry.file.name, ok: entry.verify ? entry.verify.ok : false, repaired: false })),
+    };
   }
   if (damaged.length > limits.maxDamagedBlocks) {
     return { canRepair: false, reason: `Too many damaged blocks (${damaged.length} > ${limits.maxDamagedBlocks}).`, files: [] };
