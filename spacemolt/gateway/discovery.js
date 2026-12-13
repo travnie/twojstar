@@ -5,12 +5,12 @@ const origin = "https://spacemolt.bartek.lol";
 const endpoint = origin + "/mcp";
 const guide = "https://github.com/travnie/twojstar/tree/main/spacemolt/gateway";
 const icon = files.find(file => file.uri === "skill://spacemolt/assets/icon.svg")?.text;
-if (!icon) throw new Error("Missing packaged SpaceMolt icon");
 
 export const MCP_IDENTITY = {
   name:"gremlin-spacemolt-gateway", title:"Gremlin-5 · SpaceMolt",
   description:"Gremlin-5 game state and commands. Bearer required. Actions can change game state.",
-  websiteUrl:guide, icons:[{src:origin + "/icon.svg", mimeType:"image/svg+xml", sizes:["any"]}],
+  websiteUrl:guide,
+  ...(icon ? {icons:[{src:origin + "/icon.svg", mimeType:"image/svg+xml", sizes:["any"]}]} : {}),
 };
 
 const json = schema => ({"application/json":{schema}});
@@ -91,6 +91,7 @@ export function discoveryDocuments(version, supportedProtocolVersions) {
     const doc = docs.get(path);
     if (!doc || !["GET","HEAD"].includes(method)) return null;
     const [type,data] = doc;
+    if (data === undefined || data === "") return new Response(null,{status:404});
     return new Response(method === "HEAD" ? null : typeof data === "string" ? data : JSON.stringify(data), {headers:{
       "content-type":type + "; charset=utf-8","cache-control":"public, max-age=300","access-control-allow-origin":"*",
       "x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; sandbox",
