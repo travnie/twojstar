@@ -99,13 +99,15 @@ function tarPathField(bytes) {
   return tarTextDecoder.decode(end === -1 ? bytes : bytes.subarray(0, end));
 }
 
-function tarPath(header, posix, directory, paxPath, paxCharset) {
+function tarPath(header, posix, directory, paxPath, paxCharset, longPath) {
   try {
     let fullPath;
     if (paxPath !== undefined) {
       const charset = paxCharset && tarTextDecoder.decode(paxCharset);
       if (charset && charset !== "ISO-IR 10646 2000 UTF-8" && charset !== "UTF-8") return "";
       fullPath = tarTextDecoder.decode(paxPath);
+    } else if (longPath !== undefined) {
+      fullPath = tarTextDecoder.decode(longPath);
     } else {
       const name = tarPathField(header.subarray(0, 100));
       if (!name) return "";
@@ -128,7 +130,9 @@ export async function readTarIndex(blob, isCurrent = () => true) {
   const entries = [];
   const globalPax = new Map();
   let nextPax;
+  let nextLongName;
   let paxBytes = 0;
+  let longBytes = 0;
   let offset = 0;
   let headerCount = 0;
   let entryCount = 0;
@@ -136,7 +140,7 @@ export async function readTarIndex(blob, isCurrent = () => true) {
     const header = new Uint8Array(await blob.slice(offset, offset + TAR_BLOCK_BYTES).arrayBuffer());
     if (!isCurrent()) throw new DOMException("TAR indexing canceled.", "AbortError");
     if (header.every((byte) => byte === 0)) {
-      if (nextPax) invalidTar("PAX header has no following entry");
+      if (nextPax || nextLongName !== undefined) invalidTar("extended header has no following entry");
       const next = new Uint8Array(await blob.slice(offset + TAR_BLOCK_BYTES, offset + 2 * TAR_BLOCK_BYTES).arrayBuffer());
       if (next.length !== TAR_BLOCK_BYTES || next.some((byte) => byte !== 0)) invalidTar("invalid end blocks");
       return { entries };
@@ -151,10 +155,12 @@ export async function readTarIndex(blob, isCurrent = () => true) {
 
     const kind = String.fromCharCode(header[156]);
     const pax = posix && (kind === "x" || kind === "g");
-    if (!pax && !"\x0001234567".includes(kind)) invalidTar("extended, sparse or unknown entry type");
-    if (!pax && ++entryCount > TAR_MAX_ENTRIES) invalidTar("entry limit exceeded");
+    const longName = !pax && kind === "L";
+    const longLink = !pax && kind === "K";
+    if (!pax && !longName && !longLink && !"\x0001234567".includes(kind)) invalidTar("extended, sparse or unknown entry type");
+    if (!pax && !longName && !longLink && ++entryCount > TAR_MAX_ENTRIES) invalidTar("entry limit exceeded");
     const directory = kind === "5";
-    const paxSize = pax ? undefined : nextPax?.get("size") ?? globalPax.get("size");
+    const paxSize = pax || longName || longLink ? undefined : nextPax?.get("size") ?? globalPax.get("size");
     // POSIX directory sizes do not describe stored payload blocks.
     const size = posix && directory ? 0 : (paxSize?.length
       ? paxDecimal(paxSize, Number.MAX_SAFE_INTEGER, "invalid PAX file size")
@@ -162,10 +168,25 @@ export async function readTarIndex(blob, isCurrent = () => true) {
     const regular = kind === "0" || kind === "\x00";
     // PAX hard links can carry data. Skip it along with the link.
     const linkData = posix && kind === "1";
-    if (size && !pax && !regular && !linkData && kind !== "7") invalidTar("nonzero size on a special entry");
+    if (size && !pax && !longName && !longLink && !regular && !linkData && kind !== "7") invalidTar("nonzero size on a special entry");
     const start = offset + TAR_BLOCK_BYTES;
     offset = start + Math.ceil(size / TAR_BLOCK_BYTES) * TAR_BLOCK_BYTES;
     if (!Number.isSafeInteger(offset) || offset > blob.size) invalidTar("entry extends beyond archive");
+
+    if (longName || longLink) {
+      if (!size) invalidTar("empty GNU extended record");
+      longBytes += size;
+      if (size > PAX_HEADER_LIMIT || longBytes > PAX_TOTAL_LIMIT) invalidTar("GNU extended metadata limit exceeded");
+      if (longName) {
+        if (nextLongName !== undefined) invalidTar("chained GNU long-name records");
+        const payload = new Uint8Array(await blob.slice(start, start + size).arrayBuffer());
+        if (!isCurrent()) throw new DOMException("TAR indexing canceled.", "AbortError");
+        let end = payload.length;
+        while (end > 0 && payload[end - 1] === 0) end--;
+        nextLongName = payload.subarray(0, end);
+      }
+      continue;
+    }
 
     if (pax) {
       if (!size) invalidTar("empty PAX header");
@@ -181,8 +202,10 @@ export async function readTarIndex(blob, isCurrent = () => true) {
 
     const paxPath = nextPax?.get("path") ?? globalPax.get("path");
     const paxCharset = nextPax?.get("hdrcharset") ?? globalPax.get("hdrcharset");
+    const longPath = nextLongName;
     nextPax = undefined;
-    const name = regular || directory ? tarPath(header, posix, directory, paxPath, paxCharset) : "";
+    nextLongName = undefined;
+    const name = regular || directory ? tarPath(header, posix, directory, paxPath, paxCharset, longPath) : "";
     if (directory && name === ".") continue;
     entries.push({ name, directory, safe: Boolean(name), originalSize: size, start });
   }
