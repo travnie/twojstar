@@ -1,6 +1,6 @@
 # Other agent hosts
 
-How a house-layout plugin (`.claude-plugin/` + `.codex-plugin/` + `.mcp.json` + `skills/`) lands outside Claude and Codex. Checked 2026-11 against each vendor's docs.
+How a house-layout plugin (`.claude-plugin/` + `.codex-plugin/` + `.mcp.json` + `skills/`) lands outside Claude and Codex. Checked 2026-11 against each vendor's docs; Antigravity re-checked 2026-12-13 (`build-plugins`, `plugins`, `mcp`).
 
 ## Where to look things up
 
@@ -20,7 +20,7 @@ Only `xai-docs` ships in this plugin. For the rest, **don't assume a connector e
 |---|---|---|
 | Grok Build | **Yes** — plugins, skills, MCP, agents, hooks, `CLAUDE.md` | nothing; optional `metadata.short-description` |
 | Copilot CLI | **Yes** — legacy manifest search order `.plugin/` → root → `.github/plugin/` → `.claude-plugin/plugin.json`; `.mcp.json`, `hooks/hooks.json`, `agents/` (`*.agent.md`), `skills/`; marketplaces incl. `.claude-plugin/marketplace.json` | nothing. A root Agent Plugins `plugin.json` (`$schema` 1.0.0/1.1.0) **wins** and switches to strict mode: skills + root `mcp.json` only, Copilot extras under `com.github.copilot/` — don't add one casually |
-| Antigravity | Skills yes; plugin via **`agy plugin import claude`** or an overlay | `.antigravity-plugin/plugin.json` (wins over root `plugin.json`; for repos that also ship `.claude-plugin/`) with `displayName`, `logo`, `suggestedPrompts` (≤3); MCP in root `mcp_config.json` (`serverUrl`); hooks in root `hooks.json`; `rules/`; validate `agy plugin validate --strict` |
+| Antigravity | Skills yes; plugin via **`agy plugin import claude`** (MCP, skills, subagents, instructions from `~/.claude/plugins/` or a path) or an overlay | `.antigravity-plugin/plugin.json` (`$schema` `antigravity.google/schemas/v1/plugin.json`; wins over root `plugin.json`, which Antigravity reads as **its own** schema) with `displayName` (no Claude/Gemini/Antigravity/Cursor prefix, no "Plugin"/"MCP" suffix), `logo` (square ≥128 px, svg/png), `suggestedPrompts` (≤3). MCP only from root `mcp_config.json` (`mcpServers.<n>.serverUrl`, alias `url`; `.mcp.json`/`mcp.json` ignored); hooks in root `hooks.json`; `rules/`; validate `agy plugin validate --strict` |
 | Gemini CLI | Skills yes; plugin no | `gemini-extension.json` (`name` = dir name, `version`, `description`, `mcpServers`, `contextFileName`, `settings[]` for env vars); skills in `skills/`, hooks `hooks/hooks.json`, agents `agents/` (preview), commands as TOML |
 | M365 Copilot Cowork | Treats the Claude layout as the superset | convert with `atk import openplugin --path ./plugin --privacy-url … --terms-url …` (or `wiqd plugin import`) for the M365 store |
 
@@ -33,11 +33,11 @@ allin/
 ├── .antigravity-plugin/plugin.json   # Antigravity overlay (displayName, logo, suggestedPrompts)
 ├── gemini-extension.json             # Gemini CLI (mcpServers with httpUrl)
 ├── .mcp.json                         # Claude/Codex/Copilot/Grok: type http + url
-├── mcp_config.json                   # Antigravity: serverUrl
+├── mcp_config.json                   # Antigravity: serverUrl (no type)
 └── skills/  assets/  README.md
 ```
 
-Three MCP files, one server list: change them together (`url` / `httpUrl` / `serverUrl`) — or, as in `travnie/twojstar`, keep one portable `mcp.json` and generate the rest at packaging. Gemini's `name` must equal the install directory name. Don't add a root Agent Plugins `plugin.json` here — it would win in Copilot and Codex and change their behavior.
+Three MCP files, one server list: change them together (`.mcp.json` `type`+`url` / Gemini `httpUrl` / Antigravity `serverUrl`) — or, as in `travnie/twojstar`, keep one portable `mcp.json` and generate the rest at packaging. Gemini's `name` must equal the install directory name. Don't add a root Agent Plugins `plugin.json` here — it would win in Copilot and Codex and change their behavior.
 
 ## Cross-host traps
 
