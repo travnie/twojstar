@@ -36,7 +36,7 @@ test("PAR2 verify accepts intact CLI fixture files", async () => {
     assert.equal(result.ok, true, file.name);
     assert.equal(result.fullHashOk, true);
     assert.deepEqual(result.damagedSlices, []);
-    assert.equal(result.expectedSlices, result.checkedSlices ?? result.expectedSlices);
+    assert.equal(result.checkedBytes, file.size);
   }
 });
 
@@ -63,6 +63,16 @@ test("PAR2 verify reports truncated input as incomplete and damaged", async () =
   assert.equal(result.complete, false);
   assert.equal(result.ok, false);
   assert.ok(result.damagedSlices.length >= 1);
+});
+
+test("PAR2 verify rejects an oversized block size before allocating", async () => {
+  const index = await fixtureIndex();
+  const files = par2FixtureBlobs();
+  const sample = index.files.find((file) => file.name === "sample.bin");
+  await assert.rejects(
+    verifyPar2File({ ...index, blockSize: 4 * 2 ** 30 }, sample, files["sample.bin"], { spark }),
+    /block size exceeds/u,
+  );
 });
 
 test("PAR2 index rejects corrupted packet framing", async () => {

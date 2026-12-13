@@ -19,8 +19,10 @@ export async function verifyPar2File(index, file, blob, { spark, signal, limits 
   if (!(blob instanceof Blob) || !Number.isSafeInteger(blob.size)) throw new TypeError("Expected a local file Blob.");
   if (!Number.isSafeInteger(file.size) || file.size < 0) throw new TypeError("Invalid PAR2 file entry.");
   if (file.size > limits.maxFileBytes) throw new Error("PAR2 verify supports files up to 512 MiB.");
-
   const blockSize = index.blockSize;
+  if (!Number.isSafeInteger(blockSize) || blockSize <= 0 || blockSize > limits.maxFileBytes) {
+    throw new Error("PAR2 block size exceeds the verify limit.");
+  }
   const expectedSlices = Math.ceil(file.size / blockSize);
   const complete = blob.size >= file.size;
   const damagedSlices = [];

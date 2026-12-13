@@ -85,12 +85,17 @@ export async function readPar2Index(volumes, { limits = PAR2_LIMITS, signal } = 
         const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
         if (packet.type === "PAR 2.0\0Main") {
           if (bodyLength < 28) invalidPar2("short Main packet");
-          blockSize = u64(view, 0);
-          declaredFiles = view.getUint32(8, true);
-          if (blockSize <= 0 || blockSize > 2 ** 32) invalidPar2("invalid block size");
+          const mainBlockSize = u64(view, 0);
+          const mainFiles = view.getUint32(8, true);
+          if (mainBlockSize <= 0 || mainBlockSize > 2 ** 32) invalidPar2("invalid block size");
+          if (blockSize === 0) {
+            blockSize = mainBlockSize;
+            declaredFiles = mainFiles;
+          } else if (blockSize !== mainBlockSize || declaredFiles !== mainFiles) {
+            invalidPar2("conflicting Main packet across volumes");
+          }
         } else if (packet.type === "PAR 2.0\0FileDesc") {
           if (bodyLength < 56) invalidPar2("short FileDesc packet");
-          if (files.size >= limits.maxFiles) invalidPar2("file limit exceeded");
           const id = hex(body.subarray(0, 16));
           const size = u64(view, 48);
           const nameBytes = body.subarray(56);
@@ -133,7 +138,14 @@ export async function readPar2Index(volumes, { limits = PAR2_LIMITS, signal } = 
               crc32: new DataView(entry.buffer, entry.byteOffset + 16).getUint32(0, true),
             });
           }
-          if (packet.type === "PAR 2.0\0IFSC" && !file.slices) file.slices = slices;
+          if (packet.type === "PAR 2.0\0IFSC") {
+            if (!file.slices) {
+              file.slices = slices;
+            } else if (slices.length !== file.slices.length
+              || slices.some((slice, i) => slice.md5 !== file.slices[i].md5 || slice.crc32 !== file.slices[i].crc32)) {
+              invalidPar2("conflicting duplicate slice checksums");
+            }
+          }
         }
         // Creator and FVIF bodies are not needed for verify.
       } else {
