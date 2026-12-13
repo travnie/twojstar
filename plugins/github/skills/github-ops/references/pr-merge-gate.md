@@ -36,11 +36,11 @@ gh api -X PUT $R/pulls/$N/merge -f merge_method=squash -f sha=$SHA
 
 Merge-ready requires **all** of:
 
-- Every review thread resolved (not "I think I fixed them" — fetched from GitHub).
+- Every review thread resolved (not "I think I fixed them" — fetched from GitHub) **and answered**: a resolved thread with no reply from the author/viewer still needs one in-thread (fixing commit or reason to decline); a top-level PR comment doesn't count. Reviewers' own opening notes need none.
 - `reviewDecision == APPROVED` (or no review required).
 - `mergeStateStatus == CLEAN`, `mergeable == MERGEABLE`.
 - Every required check `SUCCESS`.
-- **No** CI annotations (warnings that pass their check but still need addressing).
+- **No** CI annotations (warnings that pass their check but still need addressing). A **failure** annotation on a green run (`Process completed with exit code 1.` under `continue-on-error`) means a step failed: read the run, fix it or accept it explicitly.
 - Rulesets satisfied (separate from classic branch protection — see below).
 - Commits signed / DCO signed-off, if the repo requires it.
 
@@ -93,7 +93,9 @@ gh api repos/{owner}/{repo}/pulls/NUMBER/requested_reviewers \
 
 Other rules to expect: `required_approving_review_count`, `required_review_thread_resolution`, `non_fast_forward`.
 
-**Don't merge on a transient `CLEAN`.** A re-requested bot review can be in-flight while `mergeStateStatus` reads `CLEAN` for a few seconds; merging then strands fresh threads on a closed PR. A pending review request is the in-flight signal — treat the PR as not-ready until it clears and the bot's latest review `oid` matches `headRefOid`.
+**Don't merge on a transient `CLEAN`.** A re-requested bot review can be in-flight while `mergeStateStatus` reads `CLEAN` for a few seconds; merging then strands fresh threads on a closed PR. A pending review request is the in-flight signal — treat the PR as not-ready until it clears and the bot's latest review `oid` matches `headRefOid`. Same for a clean rollup while a reviewer or check is still pending: wait before merging or enabling auto-merge.
+
+**CodeRabbit.** Findings also hide in the review body under `Additional comments`, `Outside diff range comments (N)` or `### Outside the diff (N)`. On CodeRabbit Free the bot posts only a walkthrough summary (`…is on CodeRabbit Free…`, no `Actionable comments posted`): nothing was reviewed and nothing is coming, so don't wait for it or count it as clean.
 
 ## CI annotations — invisible in the PR summary
 
@@ -183,4 +185,4 @@ git push
 
 The upstream skill also ships a long-running merge-gate **watcher** (a `for i in seq 1 100; sleep 30` poll loop that drives a PR to merge across bot-review rounds). That's a Claude-Code / authed-sandbox artifact, not a chat move — chat doesn't sit and poll for 50 minutes. If you want it, run it there; it's not reproduced here.
 
-> Gate patterns adapted from lufox-digital/git-workflow-skill (formerly netresearch/git-workflow-skill; CC-BY-SA-4.0; resynced 2026-12-04 at `d12296a`), rewritten for the connector/`gh` split. Sharing-alike applies to this file's derived portions.
+> Gate patterns adapted from lufox-digital/git-workflow-skill (formerly netresearch/git-workflow-skill; CC-BY-SA-4.0; resynced 2026-12-13 at `be463af`), rewritten for the connector/`gh` split. Sharing-alike applies to this file's derived portions.

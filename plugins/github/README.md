@@ -16,6 +16,10 @@ Portable Agent Plugins 1.0 package combining the supplied `github-ops` skill wit
 
 The skill keeps its split between git/gh in an existing checkout and MCP in chat. Review-driven fixes remove unsafe ad-hoc CLI installation, use GraphQL for review threads, avoid undeclared host tools, and make annotation fallback deterministic. The plugin manifest reuses the skill's own SVG instead of maintaining a second logo copy.
 
+## Skills over MCP (opt-in, not enabled)
+
+GitHub MCP server 2.1+ can serve its own workflow skills (issue triage, PR review feedback, workflow failures, …) through the MCP Skills extension instead of server instructions: append `?features=skills` to the URL or send `X-MCP-Features: skills`. Off here on purpose: a changed URL is a new connector (fresh OAuth), and `github-ops` already covers the workflows this repo needs.
+
 ## Authentication
 
 See [`AUTHENTICATION.md`](AUTHENTICATION.md). No credentials or account-specific ChatGPT App IDs are committed.
