@@ -132,10 +132,56 @@ test("TAR fails closed on corrupt or truncated headers and unsupported extension
   await assert.rejects(readTarIndex(new Blob([tarFixture(corrupt)])), /header checksum mismatch/u);
   await assert.rejects(readTarIndex(new Blob([tarRecord("file", "data").subarray(0, 600)])), /beyond archive/u);
   await assert.rejects(readTarIndex(new Blob([Buffer.alloc(512)])), /invalid end blocks/u);
-  for (const type of ["L", "K", "S"]) {
-    const extended = new Blob([tarFixture(tarRecord("extended", "data", { type }))]);
-    await assert.rejects(readTarIndex(extended), /extended, sparse or unknown/u);
-  }
+  await assert.rejects(
+    readTarIndex(new Blob([tarFixture(tarRecord("extended", "data", { type: "S" }))])),
+    /extended, sparse or unknown/u,
+  );
+});
+
+test("GNU long-name records override the following entry path within the metadata budget", async () => {
+  const longPath = `docs/${"very-long-folder-name/".repeat(20)}notes.txt`;
+  const archive = new Blob([tarFixture(
+    tarRecord("././@LongLink", longPath + "\0", { type: "L", gnu: true }),
+    tarRecord("truncated", "payload-data", { gnu: true }),
+    tarRecord("normal.txt", "ok"),
+  )]);
+  const { entries } = await readTarIndex(archive);
+  assert.deepEqual(entries.map(({ name }) => name), [longPath, "normal.txt"]);
+  assert.equal(entries[0].originalSize, "payload-data".length);
+  assert.equal(await archive.slice(entries[0].start, entries[0].start + entries[0].originalSize).text(), "payload-data");
+});
+
+test("GNU long-name records stay subject to path validation and record limits", async () => {
+  const archive = (...records) => new Blob([tarFixture(...records)]);
+  const longName = (name) => tarRecord("././@LongLink", name + "\0", { type: "L", gnu: true });
+  const file = tarRecord("file.txt", "ok");
+  const unsafe = await readTarIndex(archive(longName("../escape.txt"), file, tarRecord("ok.txt", "fine")));
+  assert.deepEqual(unsafe.entries.map(({ name, safe }) => [name, safe]), [["", false], ["ok.txt", true]]);
+  await assert.rejects(readTarIndex(archive(longName("a".repeat(65536)), file)), /GNU extended metadata limit/u);
+  await assert.rejects(
+    readTarIndex(archive(longName("first.txt"), longName("second.txt"), file)),
+    /chained GNU long-name/u,
+  );
+  await assert.rejects(readTarIndex(archive(longName("orphan.txt"))), /no following entry/u);
+  await assert.rejects(
+    readTarIndex(archive(tarRecord("././@LongLink", "target.txt\0", { type: "K", gnu: true }))),
+    /no following entry/u,
+  );
+  await assert.rejects(
+    readTarIndex(archive(
+      tarRecord("././@LongLink", "a.txt\0", { type: "K", gnu: true }),
+      tarRecord("././@LongLink", "b.txt\0", { type: "K", gnu: true }),
+      file,
+    )),
+    /chained GNU link-target/u,
+  );
+  // 'K' link-target records are skipped together with the link entry itself.
+  const withLink = await readTarIndex(archive(
+    tarRecord("././@LongLink", "docs/target.txt\0", { type: "K", gnu: true }),
+    tarRecord("docs/link", "", { type: "2", gnu: true }),
+    tarRecord("real.txt", "ok"),
+  ));
+  assert.deepEqual(withLink.entries.filter((entry) => entry.safe).map(({ name }) => name), ["real.txt"]);
 });
 
 test("TAR bounds the header count and stops reading stale archives", async () => {
