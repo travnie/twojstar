@@ -877,8 +877,10 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       const extracted = new File([output], item.name);
       const info = await inspectLocalFile(extracted);
       if (!isCurrent()) return;
-      if (resolveFileTool(info, extracted.size)?.mode === "pdf") {
+      if (info.format === "pdf" && info.signature === "pdf") {
         await renderPdfEntryPreview(extracted, entryBody, isCurrent, controller.signal);
+      } else if (resolveFileTool(info, extracted.size)?.mode === "pdf") {
+        emptyPreview("Extract this file to open it in PDF tools.", entryBody);
       } else if (["zip", "tar", "sevenz", "rar"].includes(info.format) || isCompressedTar(extracted, info)) {
         if (depth >= MAX_NESTED_ARCHIVES) {
           emptyPreview("Nested archive depth limit reached. Extract this archive to browse it separately.", entryBody);
@@ -1371,14 +1373,15 @@ async function ensurePdfJs() {
 }
 
 async function renderPdfEntryPreview(file, target, isCurrent, signal) {
-  const pdfjs = await ensurePdfJs();
-  if (!isCurrent()) return;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!isCurrent()) return;
-  const loadingTask = pdfjs.getDocument({ data: bytes, enableScripting: false, isEvalSupported: false });
-  const onAbort = () => loadingTask.destroy().catch(() => {});
+  let loadingTask = null;
+  const onAbort = () => loadingTask?.destroy().catch(() => {});
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
+    const pdfjs = await ensurePdfJs();
+    if (!isCurrent()) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!isCurrent()) return;
+    loadingTask = pdfjs.getDocument({ data: bytes, enableScripting: false, isEvalSupported: false });
     const pdf = await loadingTask.promise;
     if (!isCurrent()) return;
     const page = await pdf.getPage(1);
@@ -1391,7 +1394,6 @@ async function renderPdfEntryPreview(file, target, isCurrent, signal) {
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     canvas.style.width = `${Math.ceil(viewport.width / pixelRatio)}px`;
-    canvas.style.height = `${Math.ceil(viewport.height / pixelRatio)}px`;
     const context = canvas.getContext("2d", { alpha: false });
     await page.render({ canvasContext: context, viewport, background: "#ffffff" }).promise;
     if (!isCurrent()) return;
@@ -1403,7 +1405,7 @@ async function renderPdfEntryPreview(file, target, isCurrent, signal) {
     if (isCurrent()) emptyPreview(`PDF preview unavailable. ${error?.message || error}`, target);
   } finally {
     signal?.removeEventListener("abort", onAbort);
-    loadingTask.destroy().catch(() => {});
+    loadingTask?.destroy().catch(() => {});
   }
 }
 

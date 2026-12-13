@@ -64,6 +64,17 @@ test("extracted archive-entry bytes parse as a valid PDF with page geometry", as
   }
 });
 
+test("DOCX entry inside a ZIP keeps the converter route and is not sent to the PDF page renderer", async () => {
+  const docxBytes = zipSync({ "[Content_Types].xml": new TextEncoder().encode("<Types/>") });
+  const archive = new Blob([zipSync({ "report.docx": docxBytes })]);
+  const extracted = await extractEntry(archive, "report.docx");
+  const info = await inspectLocalFile(extracted);
+  assert.equal(info.format, "zip");
+  assert.equal(info.extensionHint, "docx");
+  assert.equal(resolveFileTool(info, extracted.size)?.mode, "pdf");
+  assert.equal(info.format === "pdf" && info.signature === "pdf", false);
+});
+
 test("PDF entry larger than the archive preview budget is rejected before rendering", async () => {
   const big = new Uint8Array(MAX_ARCHIVE_PREVIEW_BYTES + 1);
   big.set([0x25, 0x50, 0x44, 0x46, 0x2d], 0); // "%PDF-"
