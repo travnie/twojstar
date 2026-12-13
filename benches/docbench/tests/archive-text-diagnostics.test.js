@@ -1,23 +1,23 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import { zipSync, strToU8 } from "fflate";
-import { readZipIndex } from "../public/zip-index.mjs";
-import { extractZipEntry, createMemoryExtractSink, ZIP_EXTRACT_LIMITS } from "../public/zip-extract.mjs";
-import { inspectLocalFile } from "../public/file-signatures.mjs";
-import { isTextFile } from "../public/file-routing.mjs";
+"use strict";
 
-const context = { TextDecoder, Uint8Array, Intl, atob };
-context.globalThis = context;
-vm.runInNewContext(readFileSync(new URL("../public/text-inspector-core.js", import.meta.url), "utf8"), context);
-const { scanText, summarizeFindings } = context.DocBenchTextInspector;
-const { countDocumentStats } = await import("../public/token-counter-core.mjs");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const vm = require("node:vm");
+const { zipSync, strToU8 } = require("fflate");
 
-const zipApi = await import("fflate");
-const MAX_ARCHIVE_PREVIEW_BYTES = 8 * 1024 * 1024;
+async function main() {
+  const context = { TextDecoder, Uint8Array, Intl, atob };
+  context.globalThis = context;
+  vm.runInNewContext(readFileSync(require.resolve("../public/text-inspector-core.js"), "utf8"), context);
+  const { scanText, summarizeFindings } = context.DocBenchTextInspector;
+  const { countDocumentStats } = await import("../public/token-counter-core.mjs");
+  const { isTextFile } = await import("../public/file-routing.mjs");
+  const { readZipIndex } = await import("../public/zip-index.mjs");
+  const { extractZipEntry, createMemoryExtractSink, ZIP_EXTRACT_LIMITS } = await import("../public/zip-extract.mjs");
+  const { inspectLocalFile } = await import("../public/file-signatures.mjs");
+  const zipApi = await import("fflate");
+  const MAX_ARCHIVE_PREVIEW_BYTES = 8 * 1024 * 1024;
 
-test("text entry inside a ZIP is extractable and scannable with the shared diagnostics", async () => {
   const payload = "hello world\n\u202Eoverride hidden\nsecond line";
   const archive = new Blob([zipSync({ "docs/notes.txt": strToU8(payload) })]);
   const index = await readZipIndex(archive);
@@ -44,4 +44,11 @@ test("text entry inside a ZIP is extractable and scannable with the shared diagn
   assert.ok(stats.words >= 4);
   assert.ok(stats.characters > 0);
   assert.equal(stats.bytes, new TextEncoder().encode(source).length);
+
+  console.log("Doc Bench archive text diagnostics tests passed.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
 });
