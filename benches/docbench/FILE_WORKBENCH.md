@@ -519,15 +519,16 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
    budget; larger entries fall back to extraction. Rendering resources are
    released on Back or cancel and the active PDF editor document stays
    intact.
+7. **TAR GNU long names.** 'L' records override the next entry's path within
+   the same metadata budget as PAX (64 KiB per record, 2 MiB total); path
+   validation still applies and 'K' link-target records are skipped with
+   their links. Sparse files remain unsupported.
 
 Performance work covers lazy document parsers and repairs, PDF runtime reuse
 and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-7. **TAR GNU long names.** Read long path records within the existing TAR
-   metadata budget. Preserve path checks and link exclusions. The current
-   reader covers POSIX ustar, basic GNU TAR and PAX only.
 8. **Text diagnostics inside archives.** Reuse token and Unicode inspection
    for bounded text entry previews. Retain the parent archive navigation.
 9. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible

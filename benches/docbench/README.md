@@ -52,8 +52,10 @@ Previews up to 8 MiB. Checks header checksums. Skips links, special files and
 unsafe paths. `.tar.gz` and `.tgz`
 use local browser gzip decoding before indexing, with a 32 MiB limit on both
 compressed and expanded data. Gzip CRC-32 and size must pass before entries
-appear. Single gzip member. GNU long-name records and sparse files require
-another reader.
+appear. Single gzip member. GNU long-name ('L') records override the next
+entry's path within the same metadata budget as PAX (64 KiB per record,
+2 MiB total) and keep the usual path validation; 'K' link-target records are
+skipped together with their links. Sparse files require another reader.
 
 7z and RAR: pinned 7-Zip 26.06 WASM decoder, tree navigation, password input, file
 preview and extraction. Batch extraction to a new folder or download as ZIP.
