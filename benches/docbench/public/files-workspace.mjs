@@ -1879,18 +1879,24 @@ const par2VolumeStart = (name) => {
   return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
 };
 
-function collectPar2Set(activeName) {
-  const base = par2BaseName(activeName);
+function collectPar2Set(activeEntry) {
+  // Match by full virtual path so same-basename sets in different folders
+  // (a/set.par2 vs b/set.par2) never mix.
+  const base = par2BaseName(activeEntry.path || activeEntry.name);
+  const isVolume = (entry) => /\.vol\d+\+\d+\.par2$/iu.test(entry.name);
   const all = store.visible({}).map((entry) => store.get(entry.id)).filter(Boolean);
-  const baseEntry = all.find((entry) => entry.name === base && isPar2FileName(entry.name)) || null;
+  const baseEntry = all.find((entry) => !isVolume(entry)
+    && isPar2FileName(entry.name) && par2BaseName(entry.path || entry.name) === base) || null;
   const volumeEntries = all
-    .filter((entry) => entry !== baseEntry && par2BaseName(entry.name) === base && isPar2FileName(entry.name))
+    .filter((entry) => entry !== baseEntry && isPar2FileName(entry.name)
+      && par2BaseName(entry.path || entry.name) === base)
     .sort((a, b) => par2VolumeStart(a.name) - par2VolumeStart(b.name));
   return { baseEntry, volumeEntries: baseEntry ? [baseEntry, ...volumeEntries] : volumeEntries };
 }
 
 function findPar2Source(name) {
-  const hit = store.visible({}).find((entry) => entry.path === name || entry.name === name);
+  const all = store.visible({});
+  const hit = all.find((entry) => entry.path === name) || all.find((entry) => entry.name === name);
   return hit ? store.get(hit.id) : null;
 }
 
@@ -1898,10 +1904,17 @@ function setPar2PanelStatus(message) {
   par2Status.textContent = globalThis.BenchI18n?.t(message) || message;
 }
 
+let par2PanelBase = null;
 function updatePar2Panel() {
   const activeId = store.activeId();
   const entry = activeId ? store.get(activeId) : null;
   const show = Boolean(entry && isPar2FileName(entry.name));
+  const base = show ? par2BaseName(entry.path || entry.name) : null;
+  if (base !== par2PanelBase) {
+    // Switching sets (or leaving the panel) invalidates any running job.
+    par2PanelController?.abort();
+    par2PanelBase = base;
+  }
   par2Panel.hidden = !show;
   if (!show) {
     par2IndexCache = null;
@@ -1916,7 +1929,7 @@ function updatePar2Panel() {
   par2VerifyButton.disabled = Boolean(par2PanelController);
   par2RepairButton.disabled = true;
   par2Results.replaceChildren();
-  setPar2PanelStatus(`Verify ${par2BaseName(entry.name)} plus its volumes and source files from this list.`);
+  setPar2PanelStatus(`Verify ${base} plus its volumes and source files from this list.`);
 }
 
 function renderPar2Results(rows) {
@@ -1946,10 +1959,27 @@ async function createPar2FromSelection() {
   const controller = new AbortController();
   par2JobController = controller;
   cancelPar2Button.hidden = false;
+  renderList();
+  // Ask for the destination up front: the directory picker needs transient
+  // user activation, which generation could outlast.
+  const directorySave = globalThis.isSecureContext && typeof globalThis.showDirectoryPicker === "function";
+  let directory = null;
+  if (directorySave) {
+    try {
+      directory = await globalThis.showDirectoryPicker({ mode: "readwrite" });
+    } catch (error) {
+      par2JobController = null;
+      cancelPar2Button.hidden = true;
+      renderList();
+      if (error?.name === "AbortError") setPar2JobStatus("PAR2 export canceled.");
+      else setPar2JobStatus(`PAR2 failed: ${error?.message || String(error)}`);
+      return;
+    }
+    if (controller.signal.aborted) return;
+  }
   par2Progress.hidden = false;
   par2Progress.value = 0;
   setPar2JobStatus("Generating PAR2 parity…");
-  renderList();
   try {
     const created = await createPar2(
       selected.map((entry) => ({ name: entry.path || entry.name, blob: entry.file })),
@@ -1972,19 +2002,7 @@ async function createPar2FromSelection() {
       },
     );
     const outputs = [{ name: created.baseName, blob: created.base }, ...created.volumes];
-    const directorySave = globalThis.isSecureContext && typeof globalThis.showDirectoryPicker === "function";
-    if (directorySave) {
-      let directory;
-      try {
-        directory = await globalThis.showDirectoryPicker({ mode: "readwrite" });
-      } catch (error) {
-        if (error?.name === "AbortError") {
-          setPar2JobStatus("PAR2 export canceled.");
-          return;
-        }
-        throw error;
-      }
-      if (controller.signal.aborted) return;
+    if (directory) {
       for (const output of outputs) {
         const handle = await directory.getFileHandle(output.name, { create: true });
         const writable = await handle.createWritable();
@@ -2023,7 +2041,7 @@ async function runPar2Verify() {
   par2Results.replaceChildren();
   setPar2PanelStatus("Reading PAR2 index…");
   try {
-    const set = collectPar2Set(entry.name);
+    const set = collectPar2Set(entry);
     if (!set.baseEntry) {
       setPar2PanelStatus("Add the base .par2 file to the list to verify this volume.");
       return;
@@ -2057,7 +2075,9 @@ async function runPar2Verify() {
     if (controller.signal.aborted || error?.name === "AbortError") setPar2PanelStatus("PAR2 verify canceled.");
     else setPar2PanelStatus(`PAR2 verify failed: ${error?.message || String(error)}`);
   } finally {
+    const aborted = controller.signal.aborted;
     par2PanelController = null;
+    if (aborted) return; // updatePar2Panel already reset the panel
     par2VerifyButton.disabled = false;
     if (par2LastVerify) {
       par2RepairButton.disabled = !par2LastVerify.some((row) => row.missing || row.ok === false);
@@ -2106,7 +2126,9 @@ async function runPar2Repair() {
     if (controller.signal.aborted || error?.name === "AbortError") setPar2PanelStatus("PAR2 repair canceled.");
     else setPar2PanelStatus(`PAR2 repair failed: ${error?.message || String(error)}`);
   } finally {
+    const aborted = controller.signal.aborted;
     par2PanelController = null;
+    if (aborted) return; // updatePar2Panel already reset the panel
     par2VerifyButton.disabled = false;
     if (par2LastVerify) {
       par2RepairButton.disabled = !par2LastVerify.some((row) => row.missing || row.ok === false);
