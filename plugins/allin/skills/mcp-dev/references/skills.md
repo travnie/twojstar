@@ -33,6 +33,14 @@ Declare in `server/discover` (spec 2026-07-28+):
 - Content is untrusted. `allowed-tools` and script execution need explicit per-skill approval; cross-server reads need per-call approval.
 - `"dynamic"` skills may be declined; use them only for truly generated content.
 
+## Claude hosts (code.claude.com/docs/en/mcp#use-skills-from-mcp-servers, 2026-12)
+
+- Public beta. Claude Code v2.1.331+ (VS Code, terminal, local Desktop sessions); claude.ai chat lists connector skills too. **Not** in Claude Code cloud sessions, `claude -p`, `remote-control` server mode, GitHub Actions, Agent SDK, Desktop-app connectors, cloud providers/custom `ANTHROPIC_BASE_URL`, HIPAA/ZDR orgs. Pro/Max on by default; Team/Enterprise: Owner toggles **Skills over MCP** (connectors) or managed `disableDirectMcpSkills: false` (other servers).
+- Names: `<server>:<skill>`; connectors `claude_ai_<Name>:<skill>`, plugin servers `plugin_<plugin>_<server>:<skill>` (punctuation except `-` → `_`). Rules: `Skill(mcp__<server>__*)`, `Skill(<server>:<skill>)`.
+- Approval per skill version (auto mode: classifier); any file change re-prompts. Up to 100 skills per server. Scanned connector skills: ≤100 KB/text file, ≤400 KB/skill; archives, WebP/OTF and `dist/` text don't load.
+- A plugin that bundles a skill **and** whose server serves the same skill: keep the bundled copy for unsupported surfaces; in chat they can shadow each other by name, so make the bundled one route to the MCP-served ones, not duplicate them.
+- Seen live: Cloudflare `mcp.cloudflare.com/mcp` serves its full `cloudflare/skills` catalog by default; GitHub MCP only with `?features=skills` / `X-MCP-Features: skills` (replaces its server instructions).
+
 ## Implementations
 
 Official TS SDK `@modelcontextprotocol/server` 2.4.0+ (raise the floor where a lockfile holds an older 2.x): `(await loadSkills('./skills')).attach(mcp)` before connecting the transport; `loadSkills` from `@modelcontextprotocol/server/ext/skills/node`, or `await SkillsExtension.load(files)` from `…/ext/skills`. `attach` is marked experimental; manifests are computed from served bytes. mcp-use's TS SDK auto-discovers a `skills/` directory beside the server (`skills: true|false|{directory}`). Otherwise implement the two methods and the resource reads yourself. Look up current SDK support in the ext-skills `docs/implementations.md`.

@@ -28,6 +28,8 @@ Look facts up with `docs-lookup` (which server answers what, how to read pages).
 
 Other hosts (Grok Build, Copilot CLI, Antigravity, Gemini CLI, M365 Copilot Cowork): Grok and Copilot CLI load this layout as-is; Antigravity imports it (`agy plugin import claude`) or takes an `.antigravity-plugin/` overlay; Gemini CLI needs `gemini-extension.json`. Paths, overlays, traps, docs → `references/hosts.md`.
 
+Skills over MCP (server-served skills): chat ✓, Claude Code local ✓ (v2.1.331+), Claude Code cloud/`-p`/CI ✗, ChatGPT partial → keep a bundled skill as the fallback; details `mcp-dev` `references/skills.md`.
+
 Design rule: put the value in **skills + remote MCP**; everything else is an add-on for Claude Code. Never put tokens in `.mcp.json` URLs (user connects/auths per surface).
 
 ## Portable layout (house convention)
