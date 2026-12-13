@@ -238,7 +238,8 @@ for (const feature of ["#files-open-folder", "#files-select-visible", "#files-pr
   }
 }
 for (const tool of ["read_file_workspace", "inspect_local_file", "select_local_files", "focus_local_file",
-  "sha256_local_file", "find_duplicate_files"]) {
+  "sha256_local_file", "find_duplicate_files", "list_file_capabilities",
+  "par2_verify", "par2_repair", "par2_create"]) {
   if (!webmcpFiles.includes('name: "' + tool + '"')) {
     throw new Error("WebMCP Files missing " + tool);
   }
