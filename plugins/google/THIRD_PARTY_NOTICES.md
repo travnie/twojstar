@@ -14,6 +14,8 @@ To refresh: diff those upstream directories against the latest refresh commit be
 
 Selective Android refresh, 2026-11-14: compared `6daa53e` to `5815d27fda564aa9f07ebdcb5e57ed3e8d904e0d`; incorporated AppFunctions scoped testing, restore-credential fixes, adaptive version routing and Binder UID verification. Other covered diffs were version/sample changes or already reflected in the condensation. Original baseline retained for unrelated references.
 
+Selective Android refresh, 2026-12-13: compared `34c494c` to `3b5552aefa4cdf0fe5996a002ff4dea7f0e14fe9` (v1.0.26); incorporated Android CLI build-system flags, permissions analysis, `preview release` and layout `package`/`disabled`, Restore Credentials context/retry/session rules, ML Kit GenAI API selection (Prompt 1.0.0 function calling, Decisions, Embeddings, Agent) and adaptive letterboxing fixes. Wear widgets, XR glasses, photo picker and passkey-creation diffs are outside the condensed references.
+
 Selective Android refresh, 2026-12-04: compared `5815d27` to `34c494c3338b336e14c8b7af7f64da7c119a7884` (v1.0.25); incorporated Android CLI commands (`preview`, `analyze`, `describe`, `input`, `signals`, annotated screenshots), AppFunctions rc01, ML Kit GenAI terms, Glance in-memory bitmap preference, Navigation 3 deep-link and decorator APIs, and restore-credential creation and server-lifecycle rules. Verified-email, Cast, edge-to-edge and the remaining covered diffs were formatting, metadata or sample changes. New upstream skills (`identity/digital-credentials/*`, `migration/ios-to-android`, `security/android-jni-security`) are not condensed here.
 
 ## `google-developer-knowledge`
