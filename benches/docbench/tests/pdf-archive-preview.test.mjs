@@ -40,22 +40,25 @@ test("PDF entry inside a ZIP routes to PDF preview and stays within the archive 
   assert.equal(resolveFileTool(info, extracted.size)?.mode, "pdf");
 });
 
-test("pdf.js can open extracted archive-entry bytes and expose page geometry without a canvas", async () => {
+test("extracted archive-entry bytes parse as a valid PDF with page geometry", async () => {
   const pdfBytes = await makePdfBytes();
   const archive = new Blob([zipSync({ "report.pdf": pdfBytes })]);
   const extracted = await extractEntry(archive, "report.pdf");
-  const pdfjs = await import("../public/vendor/pdfjs/pdf.mjs");
+  // The browser preview opens these bytes with pdf.js; in Node the legacy
+  // build exercises the same parser without a canvas.
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(await extracted.arrayBuffer()),
     enableScripting: false,
     isEvalSupported: false,
+    isOffscreenCanvasSupported: false,
   });
   try {
     const pdf = await loadingTask.promise;
     assert.equal(pdf.numPages, 1);
     const page = await pdf.getPage(1);
     const viewport = page.getViewport({ scale: 1 });
-    assert.ok(viewport.width > 0 && viewport.height > 0);
+    assert.ok(Math.round(viewport.width) === 595 && Math.round(viewport.height) === 842);
   } finally {
     await loadingTask.destroy().catch(() => {});
   }
