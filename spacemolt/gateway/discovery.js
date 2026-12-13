@@ -22,7 +22,11 @@ const operation = (operationId, summary, request, consequential = false) => ({
     responses:{
       200:{description:"Gateway response", content:json({})},
       400:{description:"Invalid request"}, 401:{description:"Bearer token required"},
-      403:{description:"Action refused"}, 422:{description:"Game rejection"},
+      ...(operationId === "sendGameCommand" ? {
+        403:{description:"Action forbidden by gateway policy"},
+        409:{description:"Action needs explicit approval, exceeds the purchase limit or lacks a cost estimate"},
+      } : {}),
+      ...(operationId === "callGatewayMcp" ? {404:{description:"Unknown MCP method"}} : {422:{description:"Game rejection"}}),
       502:{description:"Upstream unavailable"}, 503:{description:"Bridge unavailable"},
     },
   },

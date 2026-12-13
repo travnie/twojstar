@@ -121,6 +121,9 @@ test("public metadata uses the packaged icon and keeps game access private", asy
   assert.equal((await get(path,"HEAD")).body,null);
   assert.match(await (await get(new URL(card.icons[0].src).pathname)).text(),/<svg/);
   const api = await (await get("/openapi.json")).json();
+  assert.ok(api.paths["/v1/command"].post.responses[409]);
+  assert.ok(api.paths["/v1/command"].post.responses[403]);
+  assert.equal(api.paths["/mcp"].post.responses[409],undefined);
   assert.ok(!JSON.stringify([api,card]).includes(env.BRIDGE_TOKEN));
   for (const route of ["/mcp","/v1/command","/v1/state","/v1/ensure-docked"]) {
     assert.deepEqual(api.paths[route].post.security,[{bearerAuth:[]}]);
