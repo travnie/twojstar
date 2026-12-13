@@ -531,12 +531,19 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
 Performance work covers lazy document parsers and repairs, PDF runtime reuse
 and faster file-list updates. See the [README](README.md) for shipped limits.
 
+9. **PAR2 verify core.** Read-only index walk (`par2-index.mjs`) plus slice
+   CRC-32/MD5-16k and full-file MD5 verification (`par2-verify.mjs`,
+   spark-md5), tested against par2cmdline-turbo v1.5.0 CLI fixtures. No parity
+   generation, no repair, no UI yet.
+
 ### Proposed order
 
-9. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
-   fixtures. Measure browser memory and mobile usability before adding UI.
-   See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
-10. **WebMCP for everything above.** Last, once the UI features exist: expose
+10. **PAR2 generation, repair and UI.** Extend the verify core with
+    Reed-Solomon recovery (see engine gate below) and expose verify/generate/
+    repair in Files. Measure browser memory and mobile usability before
+    adding UI.
+    See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
+11. **WebMCP for everything above.** Last, once the UI features exist: expose
     embedded metadata and each newly shipped Files/archive capability by
     existing Files ID, backed by the same state and adapters as the visible
     controls. Register tools only after the UI feature ships. Explicit opt-in

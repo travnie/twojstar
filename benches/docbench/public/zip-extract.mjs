@@ -19,7 +19,7 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   return value >>> 0;
 });
 
-function updateCrc(previous, bytes) {
+export function updateCrc(previous, bytes) {
   let crc = previous;
   for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 255] ^ crc >>> 8;
   return crc >>> 0;

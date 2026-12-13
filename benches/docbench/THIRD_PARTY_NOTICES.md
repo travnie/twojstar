@@ -109,6 +109,13 @@ merge, lossless structural optimization and linearization.
 
 Local archive reading; no user data sent to an external service.
 
+## spark-md5
+
+- Package: `spark-md5` 3.0.2
+- Project: <https://github.com/satazor/js-spark-md5>
+- License: MIT (or WTFPL at your option); hosted copy in `public/vendor/spark-md5-LICENSE.txt`.
+- Use: MD5 and MD5-16k slice hashing for local PAR2 verification.
+
 ## Space Grotesk / Space Mono
 
 - Packages: `@fontsource-variable/space-grotesk` 5.3.0 and
