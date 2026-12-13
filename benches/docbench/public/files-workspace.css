@@ -52,6 +52,23 @@
 }
 .files-embedded-metadata img[hidden] { display: none; }
 
+.files-par2-results {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.files-par2-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.files-par2-row.files-par2-bad > span { color: var(--bad); }
+
 .files-layout {
   display: grid;
   grid-template-columns: minmax(220px, 0.32fr) minmax(0, 1fr);

@@ -89,8 +89,12 @@ Cross-checked the other direction too: sets created in the browser pass
 `par2 v` and `par2 r` from par2cmdline-turbo v1.5.0. Verify/repair budgets:
 512 MiB source data, 256 MiB recovery payload, 4,096 damaged blocks.
 Generation budgets: 2,000 files, 32,768 source blocks, 256 MiB recovery,
-512 MiB source, block size 16 B–16 MiB (multiple of 4). The Files UI for
-verify/generate/repair is not shipped yet.
+512 MiB source, block size 16 B–16 MiB (multiple of 4). In the Files
+workspace, "Create PAR2" generates a set from the selected files
+(redundancy select, saved to a chosen folder via the directory picker or
+downloaded, with progress and cancel). Selecting a `.par2` file shows a
+PAR2 panel with Verify and Repair; repaired files are exported through an
+explicit save dialog or download and never overwrite the damaged original.
 
 ## Security
 

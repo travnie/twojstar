@@ -17,6 +17,7 @@ const [
   pdfLib,
   documentRuntimes,
   fflate,
+  sparkMd5,
   documentFormats,
   app,
   historyCore,
@@ -68,6 +69,7 @@ const [
   readFile("public/vendor/pdf-lib.min.js", "utf8"),
   readFile("public/document-runtimes.js", "utf8"),
   readFile("public/vendor/fflate.min.js", "utf8"),
+  readFile("public/vendor/spark-md5.min.js", "utf8"),
   readFile("public/document-formats.js", "utf8"),
   readFile("public/app.js", "utf8"),
   readFile("public/document-history-core.js", "utf8"),
@@ -107,7 +109,8 @@ const [
 ]);
 
 const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, zipTree, zipExtract,
-  fileStore, fileRouting, zipPack, fileHash, filesWorkspace] = await Promise.all([
+  fileStore, fileRouting, zipPack, fileHash, filesWorkspace, gf16, par2Index, par2Verify, par2Repair, par2Create,
+] = await Promise.all([
   readFile("public/local-files.js", "utf8"),
   readFile("public/files-workspace.css", "utf8"),
   readFile("public/file-signatures.mjs", "utf8"),
@@ -121,6 +124,11 @@ const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex,
   readFile("public/zip-pack.mjs", "utf8"),
   readFile("public/file-hash.mjs", "utf8"),
   readFile("public/files-workspace.mjs", "utf8"),
+  readFile("public/gf16.mjs", "utf8"),
+  readFile("public/par2-index.mjs", "utf8"),
+  readFile("public/par2-verify.mjs", "utf8"),
+  readFile("public/par2-repair.mjs", "utf8"),
+  readFile("public/par2-create.mjs", "utf8"),
 ]);
 
 const safeScript = (value) => value.replaceAll("$", "$$$$").replaceAll("</script", "<\\/script");
@@ -143,7 +151,11 @@ const filesController = filesWorkspace
   .replace('import { isTextFile, resolveFileTool } from "./file-routing.mjs";', "")
   .replace('import { countDocumentStats } from "./token-counter-core.mjs";', "")
   .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";', "")
-  .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "");
+  .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "")
+  .replace('import { readPar2Index } from "./par2-index.mjs";', "")
+  .replace('import { verifyPar2File } from "./par2-verify.mjs";', "")
+  .replace('import { repairPar2 } from "./par2-repair.mjs";', "")
+  .replace('import { createPar2 } from "./par2-create.mjs";', "");
 const [archiveGlue, archiveWasm, archiveWorker, archiveCore] = await Promise.all([
   readFile("public/vendor/sevenzip/sevenzip-wasm.mjs", "utf8"),
   readFile("public/vendor/sevenzip/sevenzip-wasm.wasm"),
@@ -217,6 +229,21 @@ const filesWorkspacePortable = [
   withoutExports(tokenCounterCore),
   withoutExports(zipPack),
   withoutExports(fileHash),
+  withoutExports(gf16),
+  // Top-level helper names are prefixed per module: the bundle shares one scope.
+  withoutExports(par2Index.replaceAll("textDecoder", "par2IndexTextDecoder")),
+  withoutExports(par2Verify
+    .replace('import { updateCrc } from "./zip-extract.mjs";', "")
+    .replaceAll("toBuffer", "par2VerifyToBuffer")),
+  withoutExports(par2Repair
+    .replace('import { gf16Mul, invertMatrix16, recoveryCoefficient } from "./gf16.mjs";', "")
+    .replace('import { verifyPar2File } from "./par2-verify.mjs";', "")),
+  withoutExports(par2Create
+    .replace('import { gf16Mul, recoveryCoefficient } from "./gf16.mjs";', "")
+    .replace('import { updateCrc } from "./zip-extract.mjs";', "")
+    .replaceAll("textEncoder", "par2CreateTextEncoder")
+    .replaceAll("textDecoder", "par2CreateTextDecoder")
+    .replaceAll("toBuffer", "par2CreateToBuffer")),
   filesController,
   "})();",
 ].join("\n");
@@ -361,6 +388,10 @@ const portable = html
   .replace(
     '<script src="/vendor/fflate.min.js"></script>',
     `<script>${safeScript(fflate)}</script>`,
+  )
+  .replace(
+    '<script src="/vendor/spark-md5.min.js"></script>',
+    `<script>${safeScript(sparkMd5)}</script>`,
   )
   .replace('<script src="/document-formats.js"></script>', `<script>${safeScript(documentFormats)}</script>`)
   .replace('<script src="/local-files.js"></script>', `<script>${safeScript(localFileUi)}</script>`)

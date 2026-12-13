@@ -11,6 +11,10 @@ import { isTextFile, resolveFileTool } from "./file-routing.mjs";
 import { countDocumentStats } from "./token-counter-core.mjs";
 import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";
 import { sha256File, findDuplicateGroups } from "./file-hash.mjs";
+import { readPar2Index } from "./par2-index.mjs";
+import { verifyPar2File } from "./par2-verify.mjs";
+import { repairPar2 } from "./par2-repair.mjs";
+import { createPar2 } from "./par2-create.mjs";
 
 const getNode = (selector) => document.querySelector(selector);
 const { formatBytes, bindFileDrop } = globalThis.BenchLocalFiles;
@@ -58,6 +62,16 @@ const cancelZipButton = getNode("#files-zip-cancel");
 const zipProgress = getNode("#files-zip-progress");
 const zipStatus = getNode("#files-zip-status");
 const duplicatesButton = getNode("#files-duplicates");
+const par2CreateButton = getNode("#files-par2-create");
+const par2RedundancySelect = getNode("#files-par2-redundancy");
+const par2Progress = getNode("#files-par2-progress");
+const par2JobStatus = getNode("#files-par2-job-status");
+const cancelPar2Button = getNode("#files-par2-cancel");
+const par2Panel = getNode("#files-par2-panel");
+const par2Status = getNode("#files-par2-status");
+const par2VerifyButton = getNode("#files-par2-verify");
+const par2RepairButton = getNode("#files-par2-repair");
+const par2Results = getNode("#files-par2-results");
 const hashButton = getNode("#files-hash");
 const embeddedButton = getNode("#files-read-metadata");
 const embeddedPanel = getNode("#files-embedded-metadata");
@@ -108,6 +122,11 @@ let dialogRevision = 0;
 let dialogFocusReturn = null;
 let zipController = null;
 let zipFinalizing = false;
+let par2JobController = null;
+let par2PanelController = null;
+let par2IndexCache = null;
+let par2VolumeBlobs = null;
+let par2LastVerify = null;
 let dupController = null;
 let dupReport = null;
 let dupScanIds = "";
@@ -676,6 +695,8 @@ function renderList() {
   selectVisible.disabled = !entries.length;
   packZipButton.disabled = selectedCount === 0 || Boolean(zipController);
   compressionSelect.disabled = Boolean(zipController);
+  par2CreateButton.disabled = selectedCount === 0 || Boolean(zipController) || Boolean(par2JobController);
+  par2RedundancySelect.disabled = Boolean(par2JobController);
   duplicatesButton.disabled = dupController ? false
     : store.count() < 2 || Boolean(zipController) || zipJobs.size > 0;
   duplicatesButton.textContent = dupController ? "Cancel scan" : "Find duplicates";
@@ -1623,6 +1644,7 @@ async function showActive() {
   const activeId = store.activeId();
   cancelHash();
   resetEmbeddedMetadata();
+  updatePar2Panel();
   embeddedKind = "";
   embeddedButton.hidden = true;
   dupRestorePending = false;
@@ -1840,6 +1862,305 @@ packZipButton.addEventListener("click", () => void packSelectedZip());
 cancelZipButton.addEventListener("click", () => {
   if (!zipFinalizing) zipController?.abort();
 });
+
+let par2JobStatusSource = "";
+function setPar2JobStatus(message) {
+  par2JobStatusSource = message;
+  par2JobStatus.textContent = globalThis.BenchI18n?.t(message) || message;
+}
+window.addEventListener("bench:languagechange", () => {
+  if (par2JobStatusSource) setPar2JobStatus(par2JobStatusSource);
+});
+
+const isPar2FileName = (name) => /\.par2$/iu.test(String(name || ""));
+const par2BaseName = (name) => String(name).replace(/\.vol\d+\+\d+\.par2$/iu, ".par2");
+const par2VolumeStart = (name) => {
+  const match = /\.vol(\d+)\+\d+\.par2$/iu.exec(String(name));
+  return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+};
+
+function collectPar2Set(activeEntry) {
+  // Match by full virtual path so same-basename sets in different folders
+  // (a/set.par2 vs b/set.par2) never mix.
+  const base = par2BaseName(activeEntry.path || activeEntry.name);
+  const isVolume = (entry) => /\.vol\d+\+\d+\.par2$/iu.test(entry.name);
+  const all = store.visible({}).map((entry) => store.get(entry.id)).filter(Boolean);
+  const baseEntry = all.find((entry) => !isVolume(entry)
+    && isPar2FileName(entry.name) && par2BaseName(entry.path || entry.name) === base) || null;
+  const volumeEntries = all
+    .filter((entry) => entry !== baseEntry && isPar2FileName(entry.name)
+      && par2BaseName(entry.path || entry.name) === base)
+    .sort((a, b) => par2VolumeStart(a.name) - par2VolumeStart(b.name));
+  return { baseEntry, volumeEntries: baseEntry ? [baseEntry, ...volumeEntries] : volumeEntries };
+}
+
+function findPar2Source(name) {
+  const all = store.visible({});
+  const hit = all.find((entry) => entry.path === name) || all.find((entry) => entry.name === name);
+  return hit ? store.get(hit.id) : null;
+}
+
+function setPar2PanelStatus(message) {
+  par2Status.textContent = globalThis.BenchI18n?.t(message) || message;
+}
+
+let par2PanelBase = null;
+function updatePar2Panel() {
+  const activeId = store.activeId();
+  const entry = activeId ? store.get(activeId) : null;
+  const show = Boolean(entry && isPar2FileName(entry.name));
+  const base = show ? par2BaseName(entry.path || entry.name) : null;
+  if (base !== par2PanelBase) {
+    // Switching sets (or leaving the panel) invalidates any running job.
+    par2PanelController?.abort();
+    par2PanelBase = base;
+  }
+  par2Panel.hidden = !show;
+  if (!show) {
+    par2IndexCache = null;
+    par2VolumeBlobs = null;
+    par2LastVerify = null;
+    par2Results.replaceChildren();
+    return;
+  }
+  par2IndexCache = null;
+  par2VolumeBlobs = null;
+  par2LastVerify = null;
+  par2VerifyButton.disabled = Boolean(par2PanelController);
+  par2RepairButton.disabled = true;
+  par2Results.replaceChildren();
+  setPar2PanelStatus(`Verify ${base} plus its volumes and source files from this list.`);
+}
+
+function renderPar2Results(rows) {
+  par2Results.replaceChildren();
+  for (const row of rows) {
+    const item = element("li", "files-par2-row");
+    const label = row.missing
+      ? `${row.name} · missing`
+      : row.ok ? `${row.name} · OK` : `${row.name} · ${row.damaged ?? 0} damaged slices`;
+    item.append(element("span", "", label));
+    if (row.missing || row.ok === false) item.classList.add("files-par2-bad");
+    par2Results.append(item);
+  }
+}
+
+async function createPar2FromSelection() {
+  if (par2JobController) return;
+  const spark = globalThis.SparkMD5;
+  if (!spark?.ArrayBuffer?.hash) {
+    setPar2JobStatus("PAR2 needs the local spark-md5 module, which failed to load.");
+    return;
+  }
+  const selected = store.selectedIds().map((id) => store.get(id)).filter(Boolean);
+  if (!selected.length) return;
+  const stem = selected[0].name.replace(/\.[^.]*$/u, "");
+  const baseName = selected.length === 1 && stem ? stem : "docbench-files";
+  const controller = new AbortController();
+  par2JobController = controller;
+  cancelPar2Button.hidden = false;
+  renderList();
+  // Ask for the destination up front: the directory picker needs transient
+  // user activation, which generation could outlast.
+  const directorySave = globalThis.isSecureContext && typeof globalThis.showDirectoryPicker === "function";
+  let directory = null;
+  if (directorySave) {
+    try {
+      directory = await globalThis.showDirectoryPicker({ mode: "readwrite" });
+    } catch (error) {
+      par2JobController = null;
+      cancelPar2Button.hidden = true;
+      renderList();
+      if (error?.name === "AbortError") setPar2JobStatus("PAR2 export canceled.");
+      else setPar2JobStatus(`PAR2 failed: ${error?.message || String(error)}`);
+      return;
+    }
+    if (controller.signal.aborted) return;
+  }
+  par2Progress.hidden = false;
+  par2Progress.value = 0;
+  setPar2JobStatus("Generating PAR2 parity…");
+  try {
+    const created = await createPar2(
+      selected.map((entry) => ({ name: entry.path || entry.name, blob: entry.file })),
+      {
+        baseName,
+        blockSize: 16 * 1024,
+        redundancy: Number(par2RedundancySelect.value) || 0.1,
+        spark,
+        signal: controller.signal,
+        onProgress: ({ phase, done, total }) => {
+          if (phase === "packets") {
+            setPar2JobStatus("Writing PAR2 packets…");
+            return;
+          }
+          par2Progress.value = Math.round(100 * (done / Math.max(1, total)));
+          setPar2JobStatus(phase === "hash"
+            ? `Hashing files · ${done}/${total}`
+            : `Computing recovery slices · ${done}/${total}`);
+        },
+      },
+    );
+    const outputs = [{ name: created.baseName, blob: created.base }, ...created.volumes];
+    if (directory) {
+      for (const output of outputs) {
+        const handle = await directory.getFileHandle(output.name, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(output.blob);
+        await writable.close();
+      }
+    } else {
+      for (const output of outputs) downloadArchiveEntry(output.blob, output.name);
+    }
+    par2Progress.value = 100;
+    setPar2JobStatus(`PAR2 saved · ${outputs.length} files · ${created.report.recoverySlices} recovery slices · ${formatBytes(created.report.recoveryBytes)}`);
+  } catch (error) {
+    setPar2JobStatus(controller.signal.aborted || error?.name === "AbortError"
+      ? "PAR2 generation canceled." : `PAR2 failed: ${error?.message || String(error)}`);
+  } finally {
+    par2JobController = null;
+    cancelPar2Button.hidden = true;
+    par2Progress.hidden = true;
+    renderList();
+  }
+}
+
+async function runPar2Verify() {
+  const spark = globalThis.SparkMD5;
+  const activeId = store.activeId();
+  const entry = activeId ? store.get(activeId) : null;
+  if (!entry || !isPar2FileName(entry.name) || par2PanelController) return;
+  if (!spark?.ArrayBuffer?.hash) {
+    setPar2PanelStatus("PAR2 needs the local spark-md5 module, which failed to load.");
+    return;
+  }
+  const controller = new AbortController();
+  par2PanelController = controller;
+  par2VerifyButton.disabled = true;
+  par2RepairButton.disabled = true;
+  par2Results.replaceChildren();
+  setPar2PanelStatus("Reading PAR2 index…");
+  try {
+    const set = collectPar2Set(entry);
+    if (!set.baseEntry) {
+      setPar2PanelStatus("Add the base .par2 file to the list to verify this volume.");
+      return;
+    }
+    const volumeBlobs = set.volumeEntries.map((item) => item.file);
+    const index = await readPar2Index(volumeBlobs, { signal: controller.signal });
+    par2IndexCache = index;
+    par2VolumeBlobs = volumeBlobs;
+    const rows = [];
+    for (const file of index.files) {
+      if (controller.signal.aborted) return;
+      const source = findPar2Source(file.name);
+      const row = { name: file.name, size: file.size, missing: !source };
+      if (source) {
+        setPar2PanelStatus(`Verifying ${file.name}…`);
+        const result = await verifyPar2File(index, file, source.file, { spark, signal: controller.signal });
+        row.ok = result.ok;
+        row.damaged = result.damagedSlices.length;
+        row.fullHashOk = result.fullHashOk;
+      }
+      rows.push(row);
+    }
+    par2LastVerify = rows;
+    renderPar2Results(rows);
+    const damaged = rows.filter((row) => row.missing || row.ok === false);
+    par2RepairButton.disabled = damaged.length === 0;
+    setPar2PanelStatus(damaged.length === 0
+      ? `All ${rows.length} files are correct.`
+      : `${damaged.length} of ${rows.length} files are damaged or missing.`);
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") setPar2PanelStatus("PAR2 verify canceled.");
+    else setPar2PanelStatus(`PAR2 verify failed: ${error?.message || String(error)}`);
+  } finally {
+    const aborted = controller.signal.aborted;
+    par2PanelController = null;
+    if (aborted) return; // updatePar2Panel already reset the panel
+    par2VerifyButton.disabled = false;
+    if (par2LastVerify) {
+      par2RepairButton.disabled = !par2LastVerify.some((row) => row.missing || row.ok === false);
+    }
+  }
+}
+
+async function runPar2Repair() {
+  const spark = globalThis.SparkMD5;
+  if (!par2IndexCache || !par2VolumeBlobs || par2PanelController) return;
+  const controller = new AbortController();
+  par2PanelController = controller;
+  par2VerifyButton.disabled = true;
+  par2RepairButton.disabled = true;
+  setPar2PanelStatus("Repairing from recovery slices…");
+  try {
+    const files = new Map();
+    for (const file of par2IndexCache.files) {
+      const source = findPar2Source(file.name);
+      if (source) files.set(file.name, source.file);
+    }
+    const result = await repairPar2(par2IndexCache, files, par2VolumeBlobs, { spark, signal: controller.signal });
+    if (!result.canRepair) {
+      setPar2PanelStatus(`Cannot repair: ${result.reason}`);
+      return;
+    }
+    par2Results.replaceChildren();
+    for (const repaired of result.files) {
+      const item = element("li", "files-par2-row");
+      item.append(element("span", "", repaired.repaired
+        ? `${repaired.name} · repaired ${repaired.repairedSlices.length} slices`
+        : `${repaired.name} · ${repaired.ok ? "OK" : "unrepaired"}`));
+      if (!repaired.ok) item.classList.add("files-par2-bad");
+      if (repaired.repaired && repaired.ok && repaired.blob) {
+        const save = element("button", "button compact", "Save repaired");
+        save.type = "button";
+        save.addEventListener("click", () => void saveRepairedFile(repaired));
+        item.append(save);
+      }
+      par2Results.append(item);
+    }
+    setPar2PanelStatus(result.allOk
+      ? `Repair complete · ${result.repaired} file(s) reconstructed. Originals left untouched.`
+      : "Repair finished with unrepaired files.");
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") setPar2PanelStatus("PAR2 repair canceled.");
+    else setPar2PanelStatus(`PAR2 repair failed: ${error?.message || String(error)}`);
+  } finally {
+    const aborted = controller.signal.aborted;
+    par2PanelController = null;
+    if (aborted) return; // updatePar2Panel already reset the panel
+    par2VerifyButton.disabled = false;
+    if (par2LastVerify) {
+      par2RepairButton.disabled = !par2LastVerify.some((row) => row.missing || row.ok === false);
+    }
+  }
+}
+
+async function saveRepairedFile(repaired) {
+  const nativeSave = globalThis.isSecureContext && typeof globalThis.showSaveFilePicker === "function";
+  if (nativeSave) {
+    try {
+      const handle = await globalThis.showSaveFilePicker({
+        suggestedName: repaired.name,
+        types: [{ description: "Repaired file", accept: { "application/octet-stream": [".bin"] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(repaired.blob);
+      await writable.close();
+      setPar2PanelStatus(`Saved repaired ${repaired.name}. Original left untouched.`);
+    } catch (error) {
+      if (error?.name !== "AbortError") setPar2PanelStatus(`Save failed: ${error?.message || String(error)}`);
+    }
+    return;
+  }
+  downloadArchiveEntry(repaired.blob, repaired.name);
+  setPar2PanelStatus(`Downloaded repaired ${repaired.name}. Original left untouched.`);
+}
+
+par2CreateButton.addEventListener("click", () => void createPar2FromSelection());
+cancelPar2Button.addEventListener("click", () => par2JobController?.abort());
+par2VerifyButton.addEventListener("click", () => void runPar2Verify());
+par2RepairButton.addEventListener("click", () => void runPar2Repair());
 toolButton.addEventListener("click", openInTool);
 audioOpenButton.addEventListener("click", playAudioDock);
 getNode("#files-audio-close").addEventListener("click", closeAudioDock);
@@ -1957,6 +2278,8 @@ new MutationObserver(() => {
     cancelHash();
     resetEmbeddedMetadata();
     dupController?.abort();
+    par2JobController?.abort();
+    par2PanelController?.abort();
   }
   if (filesPanel.hidden) {
     archiveViews.get(preview)?.close();
@@ -1970,6 +2293,8 @@ new MutationObserver(() => {
 window.addEventListener("pagehide", (event) => {
   if (event.persisted) return;
   if (!zipFinalizing) zipController?.abort();
+  par2JobController?.abort();
+  par2PanelController?.abort();
   cancelHash();
   resetEmbeddedMetadata();
   dupController?.abort();
