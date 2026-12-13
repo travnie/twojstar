@@ -9,6 +9,7 @@ import { runWasmArchiveJob } from "./archive-engine.mjs";
 
 export const ARCHIVE_LIST_LIMITS = Object.freeze({
   maxEntries: 2000,
+  maxNameChars: 1024,
 });
 
 const METADATA_FIELD_LIMIT = 64;
@@ -16,9 +17,18 @@ const METADATA_LABEL_CHARS = 128;
 const METADATA_VALUE_CHARS = 256;
 const GPS_LABEL = /gps|location|coordinate|latitude|longitude/i;
 
+// Archive names can be huge (ZIP allows 64 KiB, TAR longname/PAX is
+// unbounded), so every row name is capped to keep responses bounded.
+function boundedName(name) {
+  const value = String(name);
+  return value.length > ARCHIVE_LIST_LIMITS.maxNameChars
+    ? { name: value.slice(0, ARCHIVE_LIST_LIMITS.maxNameChars), nameTruncated: true }
+    : { name: value, nameTruncated: false };
+}
+
 function zipEntryRow(entry) {
   return {
-    name: entry.name,
+    ...boundedName(entry.name),
     directory: entry.directory,
     safe: entry.safe,
     encrypted: entry.encrypted,
@@ -32,7 +42,7 @@ function zipEntryRow(entry) {
 
 function tarEntryRow(entry) {
   return {
-    name: entry.name,
+    ...boundedName(entry.name),
     directory: entry.directory,
     safe: entry.safe,
     originalSize: entry.originalSize,
@@ -41,7 +51,7 @@ function tarEntryRow(entry) {
 
 function wasmEntryRow(entry) {
   return {
-    name: entry.name,
+    ...boundedName(entry.name),
     directory: entry.directory,
     safe: entry.safe,
     special: entry.special,
@@ -89,15 +99,18 @@ export function createArchiveWorkspace({ getEntry }) {
       } else {
         return { ok: false, error: "Not a supported archive.", format: info.format || null, signature: info.signature || null };
       }
+      signal?.throwIfAborted();
       const all = index.entries;
       const rows = all.slice(0, maxEntries).map((entry) =>
         format === "zip" ? zipEntryRow(entry) : format === "tar" || format === "tar.gz" ? tarEntryRow(entry) : wasmEntryRow(entry));
+      signal?.throwIfAborted();
       return {
         ok: true,
         format,
         count: all.length,
         truncated: all.length > maxEntries,
-        zip64: format === "zip" ? Boolean(index.zip64) : undefined,
+        // Same verdict as the visible preview: index-level or entry-level zip64.
+        zip64: format === "zip" ? Boolean(index.zip64) || all.some((entry) => entry.zip64) : undefined,
         entries: rows,
       };
     } catch (error) {

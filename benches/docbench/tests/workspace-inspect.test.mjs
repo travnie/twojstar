@@ -3,7 +3,7 @@ import test from "node:test";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { packZip, createMemoryZipSink } from "../public/zip-pack.mjs";
 import { createArchiveWorkspace, sanitizeEmbeddedMetadata } from "../public/workspace-inspect.mjs";
-import { tarFixture, tarRecord } from "./tar-fixture.mjs";
+import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
 
 const zipApi = { Zip, ZipDeflate, ZipPassThrough };
 
@@ -66,6 +66,27 @@ test("archive workspace lists TAR entries and truncates at maxEntries", async ()
   assert.equal(limited.truncated, true);
   assert.equal(limited.entries.length, 1);
   assert.equal((await workspace.listArchive(id, { maxEntries: 0 })).ok, false);
+});
+
+test("archive workspace caps entry names and honors aborts", async () => {
+  const store = fakeStore();
+  const workspace = createArchiveWorkspace({ getEntry: (id) => store.entries.get(id) || null });
+  const longPath = "docs/" + "résumé-".repeat(200) + "notes.txt"; // > 1024 chars
+  const archive = new Blob([tarFixture(
+    tarRecord("ExtendedHead", paxRecord("path", longPath), { type: "x" }),
+    tarRecord("fallback.txt", "data"),
+  )]);
+  const id = store.add("long.tar", archive);
+  const result = await workspace.listArchive(id);
+  assert.equal(result.ok, true);
+  assert.equal(result.entries[0].name.length, 1024);
+  assert.equal(result.entries[0].nameTruncated, true);
+
+  const controller = new AbortController();
+  controller.abort();
+  const canceled = await workspace.listArchive(id, { signal: controller.signal });
+  assert.equal(canceled.ok, false);
+  assert.equal(canceled.canceled, true);
 });
 
 test("archive workspace rejects non-archives and stale IDs", async () => {
