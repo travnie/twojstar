@@ -48,3 +48,8 @@ Runtime secrets stay in Cloudflare and are never committed:
 - `SPACEMOLT_CLERK_API_KEY`
 
 `SPACEMOLT_PLAYER_ID`, Workers AI budget settings, daily run limits (`DAILY_MAX_STEPS` ≤ 24, `DAILY_LOOP_BUDGET_SECONDS` ≤ 540; Free plan: 50 external subrequests and 15 min wall per cron run, so the loop also stops once worst-case login, docking and cleanup would no longer fit), the KV namespace, service binding, compatibility settings and cron are maintained in `wrangler.jsonc`. The Workers AI model is intentionally pinned in code so neuron-rate accounting cannot drift from the selected model.
+
+## Public discovery
+
+[Server Card](https://spacemolt.bartek.lol/mcp/server-card) · [OpenAPI](https://spacemolt.bartek.lol/openapi.json).
+Static metadata and packaged icon only. Bearer required for RPC, skills and game operations.

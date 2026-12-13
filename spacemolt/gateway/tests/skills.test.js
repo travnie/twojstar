@@ -109,3 +109,21 @@ test("legacy skills and resources omit modern result fields", async () => {
   assert.deepEqual(Object.keys((await rpc("resources/list",{},options)).body.result), ["resources"]);
   assert.deepEqual((await rpc("resources/templates/list",{},options)).body.result,{resourceTemplates:[]});
 });
+
+test("public metadata uses the packaged icon and keeps game access private", async () => {
+  const get = (path,method="GET") => worker.fetch(new Request("https://example.test" + path,{method}),env);
+  const catalog = await (await get("/.well-known/ai-catalog.json")).json();
+  const path = new URL(catalog.entries[0].url).pathname;
+  const card = await (await get(path)).json();
+  assert.deepEqual(card,await (await get("/.well-known/mcp/server-card.json")).json());
+  assert.equal(card.remotes[0].headers[0].isSecret,true);
+  assert.equal((await get(path,"HEAD")).body,null);
+  assert.match(await (await get(new URL(card.icons[0].src).pathname)).text(),/<svg/);
+  const api = await (await get("/openapi.json")).json();
+  assert.ok(!JSON.stringify([api,card]).includes(env.BRIDGE_TOKEN));
+  for (const route of ["/mcp","/v1/command","/v1/state","/v1/ensure-docked"]) {
+    assert.deepEqual(api.paths[route].post.security,[{bearerAuth:[]}]);
+    assert.equal((await get(route,"POST")).status,401);
+  }
+  assert.equal((await get("/skills")).status,401);
+});
