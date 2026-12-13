@@ -405,7 +405,7 @@ const archiveNotices = [
 const metadataNotices = [
   "exifr 7.1.3 (MIT) · https://github.com/MikeKovarik/exifr/tree/v7.1.3",
   await readFile("public/vendor/metadata-exifr-LICENSE.txt", "utf8"),
-  "Mediabunny 1.66.5 (MPL 2.0) · https://github.com/Vanilagy/mediabunny/tree/v1.66.5",
+  "Mediabunny 1.66.6 (MPL 2.0) · https://github.com/Vanilagy/mediabunny/tree/v1.66.6",
   await readFile("public/vendor/metadata-mediabunny-LICENSE.txt", "utf8"),
 ].join("\n\n");
 const zipAesNotice = "zip.js 2.25.1 · https://github.com/gildas-lormeau/zip.js\n\n"
