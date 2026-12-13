@@ -11,12 +11,17 @@ on:
       - plugins/lean-context/**
       - .github/workflows/lean-context.yml
 
+concurrency:
+  group: lean-context-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
