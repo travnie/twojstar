@@ -403,7 +403,7 @@ a generic magic Fix ZIP action or upload the archive without explicit consent.
 | Image codecs | [jSquash](https://github.com/jamsinclair/jSquash) | WASM modules including JXL, AVIF, QOI, WebP, JPEG; load only required codec. |
 | Image codec fork | [ckellet/jSquash](https://github.com/ckellet/jSquash) | Investigate claimed SIMD/memory/ICC improvements. Fork is **not** automatically more current or safer than upstream. |
 | Rich image engine | [wasm-vips](https://github.com/kleisauke/wasm-vips) | libvips pipelines; early development, WASM SIMD/exception handling and **COOP/COEP + SharedArrayBuffer** requirements can affect Docbench deployment. |
-| HEIF and properties | libheif WASM builds; [exifr](https://github.com/MikeKovarik/exifr) | **Selected: exifr 7.1.3** for EXIF/XMP/IPTC/ICC/GPS reading, not full image rendering. Still verify HEIC/HEIF rendering support, patent/licensing/build size. |
+| HEIF and properties | libheif WASM builds; [exifr](https://github.com/MikeKovarik/exifr) | **Selected: exifr 7.1.3** for EXIF/GPS/ICC reading (the worker disables XMP and IPTC parsing), not full image rendering. Still verify HEIC/HEIF rendering support, patent/licensing/build size. |
 | Media container tooling | [Mediabunny](https://mediabunny.dev/) | **Selected: 1.66.6** for audio/video container, track and tag metadata in a disposable worker. Browser-native TypeScript/WebCodecs-driven MP4, WebM/Matroska, MP3, WAV, Ogg, FLAC, AAC etc. remain candidates for extraction and conversion. Actual codec availability is browser-dependent. |
 | Deep media inspection | [MediaInfo.js](https://github.com/buzz/mediainfo.js), [music-metadata](https://github.com/Borewit/music-metadata) | Compare technical format/container details, ID3/Vorbis tags and art; no need to decode everything to inspect it. |
 | Heavy conversion fallback | [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) | Optional, heavyweight and device-sensitive; not the default just to play Opus/MP3. |
@@ -520,22 +520,23 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-6. **Embedded metadata via WebMCP.** The inspector UI already ships (baseline
-   5); expose the same bounded image/media metadata by existing Files ID.
-   Reuse the inspector's reader and limits. Explicit opt-in for GPS. Return
-   typed metadata without cover bytes.
-7. **PDF preview inside archives.** Render the first page in the archive
+6. **PDF preview inside archives.** Render the first page in the archive
    entry preview under the existing entry budget. Keep the active PDF editor
    document intact. Release rendering resources on Back or cancel.
    Currently the entry preview only offers extraction to the PDF tools.
-8. **TAR GNU long names.** Read long path records within the existing TAR
+7. **TAR GNU long names.** Read long path records within the existing TAR
    metadata budget. Preserve path checks and link exclusions. The current
    reader covers POSIX ustar, basic GNU TAR and PAX only.
-9. **Text diagnostics inside archives.** Reuse token and Unicode inspection
+8. **Text diagnostics inside archives.** Reuse token and Unicode inspection
    for bounded text entry previews. Retain the parent archive navigation.
-10. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
-    fixtures. Measure browser memory and mobile usability before adding UI.
-    See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
+9. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
+   fixtures. Measure browser memory and mobile usability before adding UI.
+   See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
+10. **WebMCP for everything above.** Last, once the UI features exist: expose
+    embedded metadata and each newly shipped Files/archive capability by
+    existing Files ID, backed by the same state and adapters as the visible
+    controls. Register tools only after the UI feature ships. Explicit opt-in
+    for GPS; typed results without cover bytes or raw file content.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
