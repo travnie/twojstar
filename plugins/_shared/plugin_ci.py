@@ -72,6 +72,8 @@ def changed_packages(paths: set[str]) -> list[str]:
     if paths & {"spacemolt/scripts/package_plugin.py", "spacemolt/scripts/test_plugin_package.py",
                  "plugins/_shared/host_overlays.py"}:
         chosen.add("spacemolt")
+    if "plugins/_shared/host_overlays.py" in paths:
+        chosen.update({"google-dev-kit", "openai-dev-kit"})
     return sorted(chosen)
 
 
