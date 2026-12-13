@@ -58,6 +58,7 @@ export async function readPar2Index(volumes, { limits = PAR2_LIMITS, signal } = 
   let recoverySetId = null;
   let blockSize = 0;
   let declaredFiles = 0;
+  const mainFileIds = []; // recovery/source-block order comes from Main
   const files = new Map(); // file id hex -> entry
   const recoverySlices = [];
   let packets = 0;
@@ -91,6 +92,9 @@ export async function readPar2Index(volumes, { limits = PAR2_LIMITS, signal } = 
           if (blockSize === 0) {
             blockSize = mainBlockSize;
             declaredFiles = mainFiles;
+            if (bodyLength >= 12 + mainFiles * 16) {
+              for (let i = 0; i < mainFiles; i++) mainFileIds.push(hex(body.subarray(12 + i * 16, 12 + (i + 1) * 16)));
+            }
           } else if (blockSize !== mainBlockSize || declaredFiles !== mainFiles) {
             invalidPar2("conflicting Main packet across volumes");
           }
@@ -167,8 +171,17 @@ export async function readPar2Index(volumes, { limits = PAR2_LIMITS, signal } = 
   if (!packets) invalidPar2("no packets found");
   if (!blockSize) invalidPar2("missing Main packet");
   if (declaredFiles !== files.size) invalidPar2("file count mismatch");
+  let orderedFiles = [...files.values()];
+  if (mainFileIds.length) {
+    if (mainFileIds.length !== files.size) invalidPar2("Main file list mismatch");
+    orderedFiles = mainFileIds.map((id) => {
+      const file = files.get(id);
+      if (!file) invalidPar2("Main references unknown file ID");
+      return file;
+    });
+  }
   let sourceBlocks = 0;
-  for (const file of files.values()) {
+  for (const file of orderedFiles) {
     const expected = Math.ceil(file.size / blockSize);
     if (file.slices && file.slices.length !== expected) invalidPar2(`slice count mismatch for ${file.name}`);
     sourceBlocks += expected;
@@ -179,7 +192,7 @@ export async function readPar2Index(volumes, { limits = PAR2_LIMITS, signal } = 
   return {
     recoverySetId,
     blockSize,
-    files: [...files.values()],
+    files: orderedFiles,
     recoverySlices,
     packets,
     headerReads,

@@ -39,12 +39,17 @@ export async function repairPar2(index, files, volumes, { spark, signal, limits 
   if (blockSize % 2 !== 0) throw new Error("PAR2 repair requires an even block size.");
   const wordsPerBlock = blockSize >> 1;
 
-  // Global source-block layout: files in FileDesc order, slices per file.
+  // Global source-block layout: files in Main packet order, slices per file.
   const fileOffsets = new Map();
   let totalBlocks = 0;
+  let totalSourceBytes = 0;
   for (const file of index.files) {
     fileOffsets.set(file.id, totalBlocks);
     totalBlocks += Math.ceil(file.size / blockSize);
+    totalSourceBytes += file.size;
+  }
+  if (totalSourceBytes > limits.maxTotalSourceBytes) {
+    return { canRepair: false, reason: "Source data exceeds the 512 MiB repair budget.", files: [] };
   }
 
   // Verify every present file, collect damaged blocks, and load intact blocks
@@ -52,22 +57,22 @@ export async function repairPar2(index, files, volumes, { spark, signal, limits 
   const perFile = [];
   const damaged = []; // { file, slice, blockIndex }
   const presentWords = new Map(); // blockIndex -> Uint16Array
-  let totalSourceBytes = 0;
   for (const file of index.files) {
-    totalSourceBytes += file.size;
     const blob = files?.get(file.name);
+    const sliceCount = Math.ceil(file.size / blockSize);
     let damagedSlices;
-    if (blob) {
+    if (blob && blob.size >= file.size) {
       const result = await verifyPar2File(index, file, blob, { spark, signal });
       damagedSlices = result.damagedSlices;
     } else {
-      damagedSlices = Array.from({ length: Math.ceil(file.size / blockSize) }, (_, i) => i);
+      // Missing or truncated (a truncation inside trailing zero bytes can
+      // verify clean per slice, so treat short input as fully damaged).
+      damagedSlices = Array.from({ length: sliceCount }, (_, i) => i);
     }
     perFile.push({ file, damagedSlices, blob: blob || null });
     const base = fileOffsets.get(file.id);
     for (const slice of damagedSlices) damaged.push({ file, slice, blockIndex: base + slice });
     if (blob) {
-      const sliceCount = Math.ceil(file.size / blockSize);
       const damagedSet = new Set(damagedSlices);
       for (let s = 0; s < sliceCount; s++) {
         if (damagedSet.has(s)) continue;
@@ -84,10 +89,6 @@ export async function repairPar2(index, files, volumes, { spark, signal, limits 
       }
     }
   }
-  if (totalSourceBytes > limits.maxTotalSourceBytes) {
-    return { canRepair: false, reason: "Source data exceeds the 512 MiB repair budget.", files: [] };
-  }
-
   if (!damaged.length) {
     return { canRepair: true, repaired: 0, files: perFile.map((entry) => ({ name: entry.file.name, ok: true, repaired: false })) };
   }
@@ -95,7 +96,12 @@ export async function repairPar2(index, files, volumes, { spark, signal, limits 
     return { canRepair: false, reason: `Too many damaged blocks (${damaged.length} > ${limits.maxDamagedBlocks}).`, files: [] };
   }
 
-  const recovery = [...index.recoverySlices].sort((a, b) => a.exponent - b.exponent);
+  // Deduplicate recovery exponents so repeated packets cannot select the
+  // same equation twice.
+  const seenExponents = new Set();
+  const recovery = [...index.recoverySlices]
+    .sort((a, b) => a.exponent - b.exponent)
+    .filter((slice) => (seenExponents.has(slice.exponent) ? false : (seenExponents.add(slice.exponent), true)));
   if (recovery.length < damaged.length) {
     return {
       canRepair: false,
