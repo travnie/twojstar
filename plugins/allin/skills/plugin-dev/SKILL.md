@@ -44,7 +44,7 @@ plugin/
 └── README.md
 ```
 
-In `travnie/twojstar` the convention is inverted: root Agent Plugins `plugin.json` + `mcp.json` + `branding.json` are canonical, the Claude marketplace and Codex overlay are generated (`plugins/_shared/`); follow that repo's README there.
+In `travnie/twojstar` the convention is inverted: root Agent Plugins `plugin.json` + `mcp.json` + `branding.json` are canonical, the Claude marketplace, Codex overlay and Antigravity/Gemini adapters (`_shared/host_overlays.py`) are generated (`plugins/_shared/`); follow that repo's README there.
 
 Optional overlays for Antigravity (`.antigravity-plugin/plugin.json` + `mcp_config.json`) and Gemini CLI (`gemini-extension.json`) sit beside these — full seven-host layout in `references/hosts.md`.
 
