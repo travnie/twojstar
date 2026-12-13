@@ -1434,6 +1434,8 @@ function textDiagnosticsPanel(source, isCurrent, signal, target, truncated) {
   return wrap;
 }
 
+const severityRankOrder = (severity) => (severity === "high" ? 0 : severity === "medium" ? 1 : 2);
+
 async function runTextDiagnostics(source, result, isCurrent, signal, target, button, truncated) {
   result.replaceChildren(element("p", "files-note", "Running diagnostics…"));
   const fmt = new Intl.NumberFormat();
@@ -1446,14 +1448,15 @@ async function runTextDiagnostics(source, result, isCurrent, signal, target, but
     const summary = inspector ? inspector.summarizeFindings(findings) : { high: 0, medium: 0, low: 0 };
     if (!isCurrent()) return;
     const list = element("ul", "files-findings");
-    for (const finding of findings.slice(0, 20)) {
+    const shown = [...findings].sort((a, b) => severityRankOrder(a.severity) - severityRankOrder(b.severity) || a.offset - b.offset);
+    for (const finding of shown) {
       const item = element("li", `severity-${finding.severity}`, "");
       item.textContent = `${finding.severity} · ${finding.label} · offset ${finding.offset}`;
       list.append(item);
     }
     result.replaceChildren(
       element("p", "files-note", `${fmt.format(stats.words)} words · ${fmt.format(stats.characters)} chars · ${fmt.format(previewBytes)} bytes${truncated ? ` (first ${formatBytes(MAX_TEXT_BYTES)} of the entry)` : ""}`),
-      element("p", "files-note", `Findings: ${summary.high} high · ${summary.medium} medium · ${summary.low} low${findings.truncated ? " (truncated)" : ""}`),
+      element("p", "files-note", `Findings: ${summary.high} high · ${summary.medium} medium · ${summary.low} low · showing ${shown.length}${findings.truncated ? " (scan truncated)" : ""}`),
       list,
     );
   } catch (error) {
@@ -1479,6 +1482,7 @@ async function runTextDiagnostics(source, result, isCurrent, signal, target, but
   } catch {
     tokenNote.textContent = "Token count unavailable.";
     button.disabled = false;
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
     return;
   }
   const cleanup = () => {
