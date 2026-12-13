@@ -163,6 +163,18 @@ test("GNU long-name records stay subject to path validation and record limits", 
     /chained GNU long-name/u,
   );
   await assert.rejects(readTarIndex(archive(longName("orphan.txt"))), /no following entry/u);
+  await assert.rejects(
+    readTarIndex(archive(tarRecord("././@LongLink", "target.txt\0", { type: "K", gnu: true }))),
+    /no following entry/u,
+  );
+  await assert.rejects(
+    readTarIndex(archive(
+      tarRecord("././@LongLink", "a.txt\0", { type: "K", gnu: true }),
+      tarRecord("././@LongLink", "b.txt\0", { type: "K", gnu: true }),
+      file,
+    )),
+    /chained GNU link-target/u,
+  );
   // 'K' link-target records are skipped together with the link entry itself.
   const withLink = await readTarIndex(archive(
     tarRecord("././@LongLink", "docs/target.txt\0", { type: "K", gnu: true }),

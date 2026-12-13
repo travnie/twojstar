@@ -131,6 +131,7 @@ export async function readTarIndex(blob, isCurrent = () => true) {
   const globalPax = new Map();
   let nextPax;
   let nextLongName;
+  let nextLongLink = false;
   let paxBytes = 0;
   let longBytes = 0;
   let offset = 0;
@@ -140,7 +141,7 @@ export async function readTarIndex(blob, isCurrent = () => true) {
     const header = new Uint8Array(await blob.slice(offset, offset + TAR_BLOCK_BYTES).arrayBuffer());
     if (!isCurrent()) throw new DOMException("TAR indexing canceled.", "AbortError");
     if (header.every((byte) => byte === 0)) {
-      if (nextPax || nextLongName !== undefined) invalidTar("extended header has no following entry");
+      if (nextPax || nextLongName !== undefined || nextLongLink) invalidTar("extended header has no following entry");
       const next = new Uint8Array(await blob.slice(offset + TAR_BLOCK_BYTES, offset + 2 * TAR_BLOCK_BYTES).arrayBuffer());
       if (next.length !== TAR_BLOCK_BYTES || next.some((byte) => byte !== 0)) invalidTar("invalid end blocks");
       return { entries };
@@ -184,6 +185,9 @@ export async function readTarIndex(blob, isCurrent = () => true) {
         let end = payload.length;
         while (end > 0 && payload[end - 1] === 0) end--;
         nextLongName = payload.subarray(0, end);
+      } else {
+        if (nextLongLink) invalidTar("chained GNU link-target records");
+        nextLongLink = true;
       }
       continue;
     }
@@ -205,6 +209,7 @@ export async function readTarIndex(blob, isCurrent = () => true) {
     const longPath = nextLongName;
     nextPax = undefined;
     nextLongName = undefined;
+    nextLongLink = false;
     const name = regular || directory ? tarPath(header, posix, directory, paxPath, paxCharset, longPath) : "";
     if (directory && name === ".") continue;
     entries.push({ name, directory, safe: Boolean(name), originalSize: size, start });
