@@ -536,16 +536,17 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
    and CLI-compatible repair (`gf16.mjs` + `par2-repair.mjs`: GF(2^16)
    Vandermonde inversion over recovery slices, reconstructed files re-verified
    and returned as new Blobs, originals untouched). All cross-checked against
-   par2cmdline-turbo v1.5.0 fixtures (`par2 v` passes on repaired output). No
-   parity generation, no Files UI yet.
+   par2cmdline-turbo v1.5.0 fixtures (`par2 v` passes on repaired output).
+   Parity generation ships too: `par2-create.mjs` emits standard `.par2` +
+   `.volNN+MM.par2` sets (same GF16 math, encoder side), cross-checked both
+   ways against par2cmdline-turbo v1.5.0 (`par2 v` / `par2 r` pass on
+   browser-created sets). No Files UI yet.
 
 ### Proposed order
 
-10. **PAR2 parity generation and Files UI.** Verify/repair core ships
-    (baseline 9). Remaining: generate standard .par2 index + .volNN+MM.par2
-    parity locally (same GF16 math, encoder side) and expose verify/generate/
-    repair in the Files UI with explicit save destination — never overwrite a
-    damaged original.
+10. **PAR2 Files UI.** Verify/repair/generation cores ship (baseline 9).
+    Remaining: expose verify/generate/repair in the Files UI with an explicit
+    save destination — never overwrite a damaged original.
     See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 11. **WebMCP for everything above.** Last, once the UI features exist: expose
     embedded metadata and each newly shipped Files/archive capability by
