@@ -9,7 +9,7 @@ if (!icon) throw new Error("Missing packaged SpaceMolt icon");
 
 export const MCP_IDENTITY = {
   name:"gremlin-spacemolt-gateway", title:"Gremlin-5 · SpaceMolt",
-  description:"Authenticated SpaceMolt bridge for Gremlin-5. Read game state, check docking and issue game commands. Actions can change game state.",
+  description:"Gremlin-5 game state and commands. Bearer required. Actions can change game state.",
   websiteUrl:guide, icons:[{src:origin + "/icon.svg", mimeType:"image/svg+xml", sizes:["any"]}],
 };
 
@@ -30,10 +30,13 @@ const operation = (operationId, summary, request, consequential = false) => ({
 
 function openapi(version) {
   const command = mcpTools().find(tool => tool.name === "spacemolt_command");
-  const rpc = operation("callGatewayMcp", "Send an MCP JSON-RPC request", {
+  const message = {
     type:"object", required:["jsonrpc","method"], properties:{
       jsonrpc:{const:"2.0"}, method:{type:"string"}, params:{type:"object"}, id:{type:["string","integer"]},
     },
+  };
+  const rpc = operation("callGatewayMcp", "Send an MCP request or legacy JSON-RPC batch", {
+    oneOf:[message,{type:"array",minItems:1,items:message,description:"Legacy protocol only"}],
   }, true);
   rpc.post.parameters = ["Mcp-Protocol-Version","Mcp-Method","Mcp-Name"].map(name => ({name,in:"header",schema:{type:"string"}}));
   rpc.post.responses[202] = {description:"Notification accepted"};
