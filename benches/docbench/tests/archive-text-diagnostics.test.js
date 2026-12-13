@@ -8,6 +8,7 @@ const { zipSync, strToU8 } = require("fflate");
 async function main() {
   const context = { TextDecoder, Uint8Array, Intl, atob };
   context.globalThis = context;
+  // codeql[js/code-injection] -- loads the repo's own inspector core, same pattern as text-inspector.test.js
   vm.runInNewContext(readFileSync(require.resolve("../public/text-inspector-core.js"), "utf8"), context);
   const { scanText, summarizeFindings } = context.DocBenchTextInspector;
   const { countDocumentStats } = await import("../public/token-counter-core.mjs");

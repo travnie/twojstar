@@ -1418,7 +1418,7 @@ async function renderPdfEntryPreview(file, target, isCurrent, signal) {
   }
 }
 
-function textDiagnosticsPanel(source, isCurrent, signal, target) {
+function textDiagnosticsPanel(source, isCurrent, signal, target, truncated) {
   const wrap = element("div", "files-diagnostics");
   const button = element("button", "button compact", "Run text diagnostics");
   button.type = "button";
@@ -1428,17 +1428,19 @@ function textDiagnosticsPanel(source, isCurrent, signal, target) {
     if (!isCurrent()) return;
     button.disabled = true;
     result.hidden = false;
-    runTextDiagnostics(source, result, isCurrent, signal, target, button);
+    runTextDiagnostics(source, result, isCurrent, signal, target, button, truncated);
   });
   wrap.append(button, result);
   return wrap;
 }
 
-async function runTextDiagnostics(source, result, isCurrent, signal, target, button) {
+async function runTextDiagnostics(source, result, isCurrent, signal, target, button, truncated) {
   result.replaceChildren(element("p", "files-note", "Running diagnostics…"));
   const fmt = new Intl.NumberFormat();
   try {
     const stats = countDocumentStats(source);
+    // Report the real UTF-8 size of the shown preview, not the LF-normalized serialization.
+    const previewBytes = new TextEncoder().encode(source).byteLength;
     const inspector = globalThis.DocBenchTextInspector;
     const findings = inspector ? inspector.scanText(source) : [];
     const summary = inspector ? inspector.summarizeFindings(findings) : { high: 0, medium: 0, low: 0 };
@@ -1450,7 +1452,7 @@ async function runTextDiagnostics(source, result, isCurrent, signal, target, but
       list.append(item);
     }
     result.replaceChildren(
-      element("p", "files-note", `${fmt.format(stats.words)} words · ${fmt.format(stats.characters)} chars · ${fmt.format(stats.bytes)} bytes`),
+      element("p", "files-note", `${fmt.format(stats.words)} words · ${fmt.format(stats.characters)} chars · ${fmt.format(previewBytes)} bytes${truncated ? ` (first ${formatBytes(MAX_TEXT_BYTES)} of the entry)` : ""}`),
       element("p", "files-note", `Findings: ${summary.high} high · ${summary.medium} medium · ${summary.low} low${findings.truncated ? " (truncated)" : ""}`),
       list,
     );
@@ -1531,7 +1533,7 @@ async function renderFileContent(file, info, target, isCurrent, signal = null, a
     if (info.format === "svg") {
       target.prepend(element("p", "files-note", "SVG shown as source only; external references are not loaded."));
     }
-    if (archivePreview) target.prepend(textDiagnosticsPanel(source, isCurrent, signal, target));
+    if (archivePreview) target.prepend(textDiagnosticsPanel(source, isCurrent, signal, target, file.size > MAX_TEXT_BYTES));
     return;
   }
   if (info.format === "pdf" || info.format === "docx") {
