@@ -141,6 +141,7 @@ const filesController = filesWorkspace
   .replace('import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,\n  extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";', "")
   .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders } from "./file-store.mjs";', "")
   .replace('import { isTextFile, resolveFileTool } from "./file-routing.mjs";', "")
+  .replace('import { countDocumentStats } from "./token-counter-core.mjs";', "")
   .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";', "")
   .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "");
 const [archiveGlue, archiveWasm, archiveWorker, archiveCore] = await Promise.all([
@@ -213,6 +214,7 @@ const filesWorkspacePortable = [
   withoutExports(portableZipExtract),
   withoutExports(fileStore),
   withoutExports(fileRouting),
+  withoutExports(tokenCounterCore),
   withoutExports(zipPack),
   withoutExports(fileHash),
   filesController,

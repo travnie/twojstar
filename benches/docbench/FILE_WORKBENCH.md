@@ -523,14 +523,16 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
    the same metadata budget as PAX (64 KiB per record, 2 MiB total); path
    validation still applies and 'K' link-target records are skipped with
    their links. Sparse files remain unsupported.
+8. **Text diagnostics inside archives.** Text entries in archive previews get an
+   on-demand panel reusing the shared inspector (Unicode/control findings,
+   word/char/byte stats) plus an o200k token count in the lazy token worker,
+   bounded to the 128 KiB text preview. Parent archive navigation is retained.
 
 Performance work covers lazy document parsers and repairs, PDF runtime reuse
 and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-8. **Text diagnostics inside archives.** Reuse token and Unicode inspection
-   for bounded text entry previews. Retain the parent archive navigation.
 9. **PAR2 feasibility.** Prototype local verify and repair with CLI-compatible
    fixtures. Measure browser memory and mobile usability before adding UI.
    See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
