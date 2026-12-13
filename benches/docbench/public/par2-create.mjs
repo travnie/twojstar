@@ -110,6 +110,7 @@ export async function createPar2(files, {
   volumeSlices = 0, // 0 = all recovery slices in one volume
   spark,
   signal,
+  onProgress,
   limits = PAR2_CREATE_LIMITS,
 } = {}) {
   if (!spark?.ArrayBuffer?.hash) throw new TypeError("spark-md5 (SparkMD5.ArrayBuffer) is required.");
@@ -141,7 +142,7 @@ export async function createPar2(files, {
 
   const entries = [];
   let blockOffset = 0;
-  for (const file of files) {
+  for (const [fileIndex, file] of files.entries()) {
     // Empty files have zero slices per the PAR2 v2 spec (ceil(0 / blockSize)).
     const sliceCount = Math.ceil(file.blob.size / blockSize);
     const slices = await sliceHashes(file.blob, sliceCount, blockSize, spark);
@@ -158,6 +159,7 @@ export async function createPar2(files, {
     };
     blockOffset += sliceCount;
     entries.push(entry);
+    onProgress?.({ phase: "hash", done: fileIndex + 1, total: files.length });
   }
   const sourceBlocks = blockOffset;
   let recoveryCount = redundancy > 0 ? Math.max(1, Math.ceil(sourceBlocks * redundancy)) : 0;
@@ -185,10 +187,12 @@ export async function createPar2(files, {
         for (let w = 0; w < wordsPerBlock; w++) acc[w] ^= gf16Mul(coeff, words[w]);
       }
       globalBlock++;
+      onProgress?.({ phase: "recovery", done: globalBlock, total: sourceBlocks });
     }
   }
 
   // Assemble packets.
+  onProgress?.({ phase: "packets", done: 0, total: 1 });
   const mainBody = new Uint8Array(12 + entries.length * 16);
   const mainView = new DataView(mainBody.buffer);
   mainView.setBigUint64(0, BigInt(blockSize), true);

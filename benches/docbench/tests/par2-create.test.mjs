@@ -82,6 +82,24 @@ test("PAR2 create output repairs damaged slices byte-exact", async () => {
   }
 });
 
+test("PAR2 create reports progress phases", async () => {
+  const files = par2Fixture2Blobs();
+  const phases = [];
+  await createPar2(
+    [
+      { name: "beta.txt", blob: files["beta.txt"] },
+      { name: "alpha.bin", blob: files["alpha.bin"] },
+    ],
+    {
+      blockSize: 2048, redundancy: 0.5, baseName: "gen", spark,
+      onProgress: (event) => phases.push(event),
+    },
+  );
+  assert.ok(phases.some((event) => event.phase === "hash" && event.done === 2 && event.total === 2));
+  assert.ok(phases.some((event) => event.phase === "recovery" && event.done === 8 && event.total === 8));
+  assert.ok(phases.some((event) => event.phase === "packets"));
+});
+
 test("PAR2 create validates inputs and budgets", async () => {
   const files = par2Fixture2Blobs();
   const one = [{ name: "a.txt", blob: files["beta.txt"] }];

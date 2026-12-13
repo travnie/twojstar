@@ -540,14 +540,20 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
    Parity generation ships too: `par2-create.mjs` emits standard `.par2` +
    `.volNN+MM.par2` sets (same GF16 math, encoder side), cross-checked both
    ways against par2cmdline-turbo v1.5.0 (`par2 v` / `par2 r` pass on
-   browser-created sets). No Files UI yet.
+   browser-created sets). Files UI shipped as item 10.
+
+10. **PAR2 Files UI.** Verify/repair/generation cores ship (baseline 9).
+    The Files workspace toolbar has "Create PAR2" with a redundancy select:
+    the set (base `.par2` + `.volNN+MM.par2`) is written to a chosen folder
+    via the directory picker, or downloaded, with progress and cancel.
+    Selecting a `.par2` file opens a PAR2 panel with Verify (per-file
+    slice/full-MD5 status against the local list) and Repair; reconstructed
+    files are exported via an explicit save dialog or download — the damaged
+    original is never overwritten.
+    See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 
 ### Proposed order
 
-10. **PAR2 Files UI.** Verify/repair/generation cores ship (baseline 9).
-    Remaining: expose verify/generate/repair in the Files UI with an explicit
-    save destination — never overwrite a damaged original.
-    See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 11. **WebMCP for everything above.** Last, once the UI features exist: expose
     embedded metadata and each newly shipped Files/archive capability by
     existing Files ID, backed by the same state and adapters as the visible

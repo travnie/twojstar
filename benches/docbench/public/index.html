@@ -380,6 +380,15 @@
               <option value="maximum">Maximum</option>
             </select>
           </label>
+          <button id="files-par2-create" class="button compact" type="button" disabled>Create PAR2</button>
+          <label class="files-zip-profile">Redundancy
+            <select id="files-par2-redundancy" aria-label="PAR2 redundancy">
+              <option value="0.05">5%</option>
+              <option value="0.1" selected>10%</option>
+              <option value="0.2">20%</option>
+              <option value="0.5">50%</option>
+            </select>
+          </label>
           <button id="files-duplicates" class="button compact" type="button" disabled>Find duplicates</button>
           <button id="files-remove" class="button compact" type="button" disabled>Remove selected</button>
           <button id="files-clear" class="button compact" type="button" disabled>Clear list</button>
@@ -390,6 +399,11 @@
           <progress id="files-zip-progress" value="0" max="100" aria-label="ZIP packing progress" hidden></progress>
           <span id="files-zip-status" role="status" aria-live="polite"></span>
           <button id="files-zip-cancel" class="button compact" type="button" hidden>Cancel ZIP</button>
+        </div>
+        <div class="files-zip-job" role="group" aria-label="PAR2 generation">
+          <progress id="files-par2-progress" value="0" max="100" aria-label="PAR2 generation progress" hidden></progress>
+          <span id="files-par2-job-status" role="status" aria-live="polite"></span>
+          <button id="files-par2-cancel" class="button compact" type="button" hidden>Cancel PAR2</button>
         </div>
         <p class="files-hint">Source files stay untouched · no uploads or telemetry</p>
       </div>
@@ -454,6 +468,15 @@
               <dl id="files-embedded-fields" class="files-metadata"></dl>
               <img id="files-embedded-cover" alt="Embedded cover art" hidden>
             </section>
+            <section id="files-par2-panel" class="files-embedded-metadata" aria-label="PAR2 parity tools" hidden>
+              <div class="panel-header"><strong>PAR2</strong></div>
+              <p id="files-par2-status" class="files-note" role="status" aria-live="polite"></p>
+              <div id="files-par2-actions" class="files-inspector-actions">
+                <button id="files-par2-verify" class="button compact primary" type="button">Verify</button>
+                <button id="files-par2-repair" class="button compact" type="button" disabled>Repair</button>
+              </div>
+              <ul id="files-par2-results" class="files-par2-results"></ul>
+            </section>
             <details class="answer-guide format-guide" id="file-format-reference" data-i18n-skip hidden>
               <summary>About this file format</summary>
               <p data-format-summary></p>
@@ -507,6 +530,7 @@
 <script src="/i18n.js"></script>
   <script src="/document-runtimes.js"></script>
   <script src="/vendor/fflate.min.js"></script>
+  <script src="/vendor/spark-md5.min.js"></script>
   <script src="/document-formats.js"></script>
   <script src="/local-files.js"></script>
   <script src="/format-reference.js"></script>
