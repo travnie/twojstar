@@ -149,8 +149,12 @@ export function createPar2Workspace({ listEntries, getEntry, importFile, getSpar
         if (entry.repaired && entry.ok && entry.blob) {
           const importedName = par2RepairedName(entry.name);
           const imported = importFile(importedName, entry.blob);
-          row.importedName = imported?.ok ? importedName : null;
-          row.importedId = imported?.ok ? imported.id : null;
+          if (imported?.ok) {
+            row.importedName = importedName;
+            row.importedId = imported.id;
+          } else {
+            row.importError = `Repaired but not added to the workspace (queue full?): ${importedName}`;
+          }
         }
         files.push(row);
       }
@@ -176,12 +180,20 @@ export function createPar2Workspace({ listEntries, getEntry, importFile, getSpar
         { baseName: name, blockSize, redundancy, spark: sparkOrThrow(), signal },
       );
       const outputs = [];
+      const failed = [];
       for (const [outputName, blob] of [
         [created.baseName, created.base],
         ...created.volumes.map((volume) => [volume.name, volume.blob]),
       ]) {
         const imported = importFile(outputName, blob);
-        outputs.push({ name: outputName, id: imported?.ok ? imported.id : null });
+        if (imported?.ok) outputs.push({ name: outputName, id: imported.id });
+        else {
+          outputs.push({ name: outputName, id: null });
+          failed.push(outputName);
+        }
+      }
+      if (failed.length) {
+        return { ok: false, error: `Could not add to the workspace (queue full?): ${failed.join(", ")}`, outputs };
       }
       return {
         ok: true,

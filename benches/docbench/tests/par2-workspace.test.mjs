@@ -123,6 +123,41 @@ test("par2 workspace rejects bad input and keeps sets path-scoped", async () => 
   assert.match(verified.error, /base/i);
 });
 
+test("par2 workspace propagates import failures", async () => {
+  const store = fakeStore();
+  const files = par2Fixture2Blobs();
+  const id = store.add("beta.txt", files["beta.txt"]);
+  const failing = createPar2Workspace({
+    ...store.deps,
+    importFile: () => ({ ok: false, error: "File queue full or unsupported input." }),
+  });
+  const created = await failing.createSet([id], { baseName: "gen", blockSize: 2048 });
+  assert.equal(created.ok, false);
+  assert.match(created.error, /gen\.par2, gen\.vol0\+1\.par2/);
+  assert.ok(created.outputs.every((output) => output.id === null));
+
+  // Repair still reports the reconstructed file, with the import error attached.
+  const store2 = fakeStore();
+  const failing2 = createPar2Workspace({
+    ...store2.deps,
+    importFile: () => ({ ok: false, error: "File queue full or unsupported input." }),
+  });
+  const created0 = await createPar2([{ name: "beta.txt", blob: files["beta.txt"] }], {
+    blockSize: 2048, redundancy: 1, baseName: "gen", spark,
+  });
+  const baseId = store2.add("gen.par2", created0.base);
+  store2.add(created0.volumes[0].name, created0.volumes[0].blob);
+  const damaged = new Uint8Array(await files["beta.txt"].arrayBuffer());
+  damaged[10] ^= 0xff;
+  store2.add("beta.txt", new Blob([damaged]));
+  const repaired = await failing2.repairSet(baseId);
+  assert.equal(repaired.canRepair, true);
+  const row = repaired.files.find((file) => file.name === "beta.txt");
+  assert.equal(row.repaired, true);
+  assert.equal(row.importedId, undefined);
+  assert.match(row.importError, /beta\.repaired\.txt/);
+});
+
 test("par2RepairedName and capabilities are bounded", () => {
   assert.equal(par2RepairedName("report.pdf"), "report.repaired.pdf");
   assert.equal(par2RepairedName("archive"), "archive.repaired");

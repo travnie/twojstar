@@ -125,15 +125,35 @@ let par2PanelController = null;
 let par2LastVerify = null;
 
 // One PAR2 adapter behind both the visible panel and the WebMCP tools.
+// Imports must not steal the active entry or abort a running panel job:
+// store.addFiles() activates the new entry synchronously, so suppress panel
+// resets while importing and restore the previous active/selection after.
+let par2Importing = 0;
+const par2ImportFile = (name, blob) => {
+  const activeBefore = store.activeId();
+  const selectionBefore = store.selectedIds();
+  par2Importing++;
+  let result;
+  try {
+    result = importLocalFile(
+      store,
+      new File([blob], name, { type: blob.type || "application/octet-stream" }),
+      () => {},
+      () => true,
+    );
+  } finally {
+    par2Importing--;
+  }
+  if (result.ok) {
+    if (activeBefore && store.get(activeBefore)) store.setActive(activeBefore);
+    if (selectionBefore.length) store.setSelection(selectionBefore);
+  }
+  return result;
+};
 const par2Workspace = createPar2Workspace({
   listEntries: () => store.visible({}),
   getEntry: (id) => store.get(id),
-  importFile: (name, blob) => importLocalFile(
-    store,
-    new File([blob], name, { type: blob.type || "application/octet-stream" }),
-    () => {},
-    () => true,
-  ),
+  importFile: par2ImportFile,
   getSpark: () => globalThis.SparkMD5,
 });
 let dupController = null;
@@ -1887,26 +1907,25 @@ function setPar2PanelStatus(message) {
 
 let par2PanelBase = null;
 function updatePar2Panel() {
+  if (par2Importing > 0) return; // importing outputs/repairs must not disturb the panel
   const activeId = store.activeId();
   const entry = activeId ? store.get(activeId) : null;
   const show = Boolean(entry && isPar2FileName(entry.name));
   const base = show ? par2BaseName(entry.path || entry.name) : null;
-  if (base !== par2PanelBase) {
+  const changed = base !== par2PanelBase;
+  if (changed) {
     // Switching sets (or leaving the panel) invalidates any running job.
     par2PanelController?.abort();
     par2PanelBase = base;
-  }
-  par2Panel.hidden = !show;
-  if (!show) {
     par2LastVerify = null;
     par2Results.replaceChildren();
-    return;
   }
-  par2LastVerify = null;
+  par2Panel.hidden = !show;
+  if (!show) return;
   par2VerifyButton.disabled = Boolean(par2PanelController);
-  par2RepairButton.disabled = true;
-  par2Results.replaceChildren();
-  setPar2PanelStatus(`Verify ${base} plus its volumes and source files from this list.`);
+  par2RepairButton.disabled = Boolean(par2PanelController)
+    || !par2LastVerify || !par2LastVerify.some((row) => row.missing || row.ok === false);
+  if (changed) setPar2PanelStatus(`Verify ${base} plus its volumes and source files from this list.`);
 }
 
 function renderPar2Results(rows) {
