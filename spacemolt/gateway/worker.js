@@ -1,3 +1,4 @@
+import {MCP_IDENTITY, discoveryDocuments} from "./discovery.js";
 import {
   parsePlannerDecision,
   gameRejection,
@@ -309,7 +310,8 @@ function mcpToolResult(id, out, modern) {
 // 2024-11-05 is left out: it uses the HTTP+SSE transport, which this Worker does not serve.
 const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26"];
 const MODERN_MCP_VERSION = "2026-07-28";
-const SERVER_INFO = {name:"gremlin-spacemolt-gateway",version:VERSION};
+const SERVER_INFO = {...MCP_IDENTITY,version:VERSION};
+const discovery = discoveryDocuments(VERSION,[MODERN_MCP_VERSION,...MCP_PROTOCOL_VERSIONS]);
 const MCP_CAPABILITIES = {tools:{}, ...SKILL_CAPABILITIES};
 
 function headerValue(value) {
@@ -1358,8 +1360,10 @@ export default {
     if (req.method === "OPTIONS") return new Response(null,{status:204,headers:{
       "access-control-allow-origin":"*",
       "access-control-allow-headers":"authorization, content-type, mcp-protocol-version, mcp-method, mcp-name",
-      "access-control-allow-methods":"GET, POST, OPTIONS"
+      "access-control-allow-methods":"GET, HEAD, POST, OPTIONS"
     }});
+    const meta = discovery(reqUrl.pathname,req.method);
+    if (meta) return meta;
     if (reqUrl.pathname === "/health" && req.method === "GET") {
       const configured = {
         clerk:Boolean(env.SPACEMOLT_CLERK_API_KEY),
