@@ -8,6 +8,7 @@ import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,
   extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";
 import { createFileStore, adjacentVisibleId, createFileIngress, childFolders } from "./file-store.mjs";
 import { isTextFile, resolveFileTool } from "./file-routing.mjs";
+import { countDocumentStats } from "./token-counter-core.mjs";
 import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";
 import { sha256File, findDuplicateGroups } from "./file-hash.mjs";
 
@@ -211,9 +212,17 @@ function closeAudioDock() {
   audioDockStatus.textContent = "";
 }
 
+const diagnosticsWorkers = new Map();
+
 function releasePreview(target = preview) {
   gzipReads.get(target)?.abort();
   gzipReads.delete(target);
+  const diagnostics = diagnosticsWorkers.get(target);
+  if (diagnostics) {
+    diagnostics.worker.terminate();
+    if (diagnostics.blobUrl) URL.revokeObjectURL(diagnostics.blobUrl);
+    diagnosticsWorkers.delete(target);
+  }
   archiveViews.get(target)?.close();
   archiveViews.delete(target);
   const job = zipJobs.get(target);
@@ -889,7 +898,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
           await renderPreview(extracted, info, revision, entryBody);
         }
       } else {
-        await renderFileContent(extracted, info, entryBody, isCurrent);
+        await renderFileContent(extracted, info, entryBody, isCurrent, controller.signal, true);
       }
       if (isCurrent()) entryStatus.textContent = zip
         ? (entry.aes ? "ZIP AES authenticated" : "CRC-32 verified")
@@ -1409,7 +1418,89 @@ async function renderPdfEntryPreview(file, target, isCurrent, signal) {
   }
 }
 
-async function renderFileContent(file, info, target, isCurrent) {
+function textDiagnosticsPanel(source, isCurrent, signal, target) {
+  const wrap = element("div", "files-diagnostics");
+  const button = element("button", "button compact", "Run text diagnostics");
+  button.type = "button";
+  const result = element("div", "files-diagnostics-result");
+  result.hidden = true;
+  button.addEventListener("click", () => {
+    if (!isCurrent()) return;
+    button.disabled = true;
+    result.hidden = false;
+    runTextDiagnostics(source, result, isCurrent, signal, target);
+  });
+  wrap.append(button, result);
+  return wrap;
+}
+
+async function runTextDiagnostics(source, result, isCurrent, signal, target) {
+  result.replaceChildren(element("p", "files-note", "Running diagnostics…"));
+  const fmt = new Intl.NumberFormat();
+  try {
+    const stats = countDocumentStats(source);
+    const inspector = globalThis.DocBenchTextInspector;
+    const findings = inspector ? inspector.scanText(source) : [];
+    const summary = inspector ? inspector.summarizeFindings(findings) : { high: 0, medium: 0, low: 0 };
+    if (!isCurrent()) return;
+    const list = element("ul", "files-findings");
+    for (const finding of findings.slice(0, 20)) {
+      const item = element("li", `severity-${finding.severity}`, "");
+      item.textContent = `${finding.severity} · ${finding.label} · offset ${finding.offset}`;
+      list.append(item);
+    }
+    result.replaceChildren(
+      element("p", "files-note", `${fmt.format(stats.words)} words · ${fmt.format(stats.characters)} chars · ${fmt.format(stats.bytes)} bytes`),
+      element("p", "files-note", `Findings: ${summary.high} high · ${summary.medium} medium · ${summary.low} low${findings.truncated ? " (truncated)" : ""}`),
+      list,
+    );
+  } catch (error) {
+    if (isCurrent()) result.replaceChildren(element("p", "files-note", `Diagnostics failed. ${error?.message || error}`));
+    return;
+  }
+  const assets = globalThis.__docbenchTokenizerAssets || {};
+  const liteModuleUrl = assets.liteUrl || "/vendor/js-tiktoken/lite.js";
+  const rankModuleUrl = assets.rankUrl || "/vendor/js-tiktoken/ranks/o200k_base.js";
+  const tokenNote = element("p", "files-note", "Token count: counting…");
+  result.append(tokenNote);
+  let worker;
+  let blobUrl = "";
+  try {
+    const portableSource = globalThis.__docbenchTokenWorkerSource;
+    if (typeof portableSource === "string" && portableSource) {
+      blobUrl = URL.createObjectURL(new Blob([portableSource], { type: "text/javascript" }));
+      worker = new Worker(blobUrl, { type: "module", name: "docbench-entry-stats" });
+    } else {
+      worker = new Worker("/token-counter-worker.mjs", { type: "module", name: "docbench-entry-stats" });
+    }
+  } catch {
+    tokenNote.textContent = "Token count unavailable.";
+    return;
+  }
+  const cleanup = () => {
+    worker.terminate();
+    diagnosticsWorkers.delete(target);
+    signal?.removeEventListener("abort", onAbort);
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+  };
+  const onAbort = () => cleanup();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  diagnosticsWorkers.set(target, { worker, blobUrl });
+  worker.onmessage = (event) => {
+    const data = event.data;
+    if (!data || data.revision !== 1) return;
+    if (data.type === "tokens") tokenNote.textContent = `Tokens: ${fmt.format(data.count)} · o200k`;
+    else tokenNote.textContent = "Token count unavailable.";
+    cleanup();
+  };
+  worker.onerror = () => {
+    tokenNote.textContent = "Token count unavailable.";
+    cleanup();
+  };
+  worker.postMessage({ type: "tokens", revision: 1, text: source, liteModuleUrl, rankModuleUrl });
+}
+
+async function renderFileContent(file, info, target, isCurrent, signal = null, archivePreview = false) {
   if (IMAGE_FORMATS.has(info.format)) {
     if (file.size > MAX_IMAGE_BYTES) {
       emptyPreview(`Image preview disabled above ${formatBytes(MAX_IMAGE_BYTES)} to protect browser memory.`, target);
@@ -1437,6 +1528,7 @@ async function renderFileContent(file, info, target, isCurrent) {
     if (info.format === "svg") {
       target.prepend(element("p", "files-note", "SVG shown as source only; external references are not loaded."));
     }
+    if (archivePreview) target.prepend(textDiagnosticsPanel(source, isCurrent, signal, target));
     return;
   }
   if (info.format === "pdf" || info.format === "docx") {

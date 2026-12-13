@@ -242,6 +242,28 @@
   background: #fff;
 }
 
+.files-diagnostics {
+  margin-bottom: 8px;
+}
+
+.files-diagnostics-result {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.files-findings {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 40vh;
+  overflow: auto;
+  font: 0.77rem/1.5 "Space Mono", ui-monospace, monospace;
+}
+
+.files-findings li {
+  overflow-wrap: anywhere;
+}
+
 .files-preview audio,
 .files-preview video {
   width: 100%;
