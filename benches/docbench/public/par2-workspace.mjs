@@ -14,11 +14,16 @@ const par2VolumeStart = (name) => {
 };
 
 // Repaired outputs are imported under a distinct name so the damaged original
-// entry is never overwritten: report.pdf -> report.repaired.pdf
+// entry is never overwritten: report.pdf -> report.repaired.pdf. The suffix
+// goes into the basename only, never into a directory segment (v1.2/README ->
+// v1.2/README.repaired).
 export function par2RepairedName(name) {
   const value = String(name);
-  const dot = value.lastIndexOf(".");
-  return dot > 0 ? value.slice(0, dot) + ".repaired" + value.slice(dot) : value + ".repaired";
+  const slash = value.lastIndexOf("/");
+  const dir = slash >= 0 ? value.slice(0, slash + 1) : "";
+  const base = slash >= 0 ? value.slice(slash + 1) : value;
+  const dot = base.lastIndexOf(".");
+  return dir + (dot > 0 ? base.slice(0, dot) + ".repaired" + base.slice(dot) : base + ".repaired");
 }
 
 export function par2WorkspaceCapabilities() {
@@ -139,6 +144,7 @@ export function createPar2Workspace({ listEntries, getEntry, importFile, getSpar
       const result = await repairPar2(index, present, volumeBlobs, { spark, signal });
       if (!result.canRepair) return { ok: false, canRepair: false, reason: result.reason };
       const files = [];
+      const importErrors = [];
       for (const entry of result.files) {
         const row = {
           name: entry.name,
@@ -154,11 +160,18 @@ export function createPar2Workspace({ listEntries, getEntry, importFile, getSpar
             row.importedId = imported.id;
           } else {
             row.importError = `Repaired but not added to the workspace (queue full?): ${importedName}`;
+            importErrors.push(row.importError);
           }
         }
         files.push(row);
       }
-      return { ok: result.allOk, canRepair: true, repaired: result.repaired, files };
+      return {
+        ok: result.allOk && importErrors.length === 0,
+        canRepair: true,
+        repaired: result.repaired,
+        importErrors,
+        files,
+      };
     } catch (error) {
       if (error?.name === "AbortError") return { ok: false, error: "Canceled.", canceled: true };
       return { ok: false, error: error?.message || String(error) };

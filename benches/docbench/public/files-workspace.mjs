@@ -2090,6 +2090,10 @@ async function runPar2Repair() {
     }
     par2Results.append(item);
   }
+  if (result.importErrors?.length) {
+    setPar2PanelStatus(`Repair complete but ${result.importErrors.length} file(s) not added to the list (queue full?). Originals left untouched.`);
+    return;
+  }
   setPar2PanelStatus(result.ok
     ? `Repair complete · ${result.repaired} file(s) added to the list. Originals left untouched.`
     : "Repair finished with unrepaired files.");

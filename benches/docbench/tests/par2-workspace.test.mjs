@@ -152,6 +152,8 @@ test("par2 workspace propagates import failures", async () => {
   store2.add("beta.txt", new Blob([damaged]));
   const repaired = await failing2.repairSet(baseId);
   assert.equal(repaired.canRepair, true);
+  assert.equal(repaired.ok, false); // import failed, so not fully ok
+  assert.equal(repaired.importErrors.length, 1);
   const row = repaired.files.find((file) => file.name === "beta.txt");
   assert.equal(row.repaired, true);
   assert.equal(row.importedId, undefined);
@@ -161,6 +163,8 @@ test("par2 workspace propagates import failures", async () => {
 test("par2RepairedName and capabilities are bounded", () => {
   assert.equal(par2RepairedName("report.pdf"), "report.repaired.pdf");
   assert.equal(par2RepairedName("archive"), "archive.repaired");
+  assert.equal(par2RepairedName("v1.2/README"), "v1.2/README.repaired");
+  assert.equal(par2RepairedName("dir.name/file.txt"), "dir.name/file.repaired.txt");
   const caps = par2WorkspaceCapabilities();
   assert.equal(caps.verify, true);
   assert.equal(caps.create, true);
