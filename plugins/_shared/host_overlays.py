@@ -2,7 +2,8 @@
 
 Sources stay canonical (plugin.json, mcp.json); packagers call write_overlays() on the staged copy.
 - Antigravity: .antigravity-plugin/plugin.json wins over root plugin.json (read as Antigravity's own
-  schema); MCP only from root mcp_config.json (`url`). antigravity.google/docs/build-plugins
+  schema); MCP only from root mcp_config.json (`serverUrl`; `url` is an alias).
+  antigravity.google/docs/build-plugins, antigravity.google/docs/mcp
 - Gemini CLI: gemini-extension.json (`httpUrl`). geminicli.com/docs/extensions/reference
 """
 from __future__ import annotations
@@ -23,12 +24,14 @@ def overlays(manifest: dict, servers: dict | None) -> dict[str, dict]:
     agy["displayName"] = interface["displayName"]
     agy["logo"] = interface["logo"].removeprefix("./")
     prompts = interface.get("defaultPrompt") or []
+    if isinstance(prompts, str):  # branding validator accepts a single string
+        prompts = [prompts]
     if prompts:
         agy["suggestedPrompts"] = prompts[:3]
     out = {".antigravity-plugin/plugin.json": agy}
     gemini = {key: manifest[key] for key in ("name", "version", "description")}
     if servers:
-        out["mcp_config.json"] = {"mcpServers": {n: {"url": s["url"]} for n, s in servers.items()}}
+        out["mcp_config.json"] = {"mcpServers": {n: {"serverUrl": s["url"]} for n, s in servers.items()}}
         gemini["mcpServers"] = {n: {"httpUrl": s["url"]} for n, s in servers.items()}
     out["gemini-extension.json"] = gemini
     return out

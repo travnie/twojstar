@@ -143,7 +143,7 @@ class HostOverlayTests(unittest.TestCase):
                 if mcp_path.is_file():
                     urls = {k: v["url"] for k, v in json.loads(mcp_path.read_text())["mcpServers"].items()}
                     agy_mcp = json.loads((dest / "mcp_config.json").read_text())["mcpServers"]
-                    self.assertEqual({k: v["url"] for k, v in agy_mcp.items()}, urls)
+                    self.assertEqual({k: v["serverUrl"] for k, v in agy_mcp.items()}, urls)
                     self.assertEqual({k: v["httpUrl"] for k, v in gemini["mcpServers"].items()}, urls)
                 else:
                     self.assertFalse((dest / "mcp_config.json").exists())
@@ -157,3 +157,10 @@ class HostOverlayTests(unittest.TestCase):
             self.assertIn("private", json.loads((dest / "mcp_config.json").read_text())["mcpServers"])
             self.assertIn("private", json.loads((dest / "gemini-extension.json").read_text())["mcpServers"])
             self.assertIn("private", json.loads((dest / ".mcp.json").read_text())["mcpServers"])
+
+    def test_single_string_prompt_stays_one_prompt(self):
+        overlays = runpy.run_path(str(ROOT / "plugins/_shared/host_overlays.py"))["overlays"]
+        manifest = json.loads((ROOT / "plugins/github/plugin.json").read_text())
+        manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"] = "Check this PR"
+        agy = overlays(manifest, None)[".antigravity-plugin/plugin.json"]
+        self.assertEqual(agy["suggestedPrompts"], ["Check this PR"])

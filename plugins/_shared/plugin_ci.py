@@ -69,7 +69,8 @@ def changed_packages(paths: set[str]) -> list[str]:
         chosen.update(SHARED_PACKAGES)
     if "plugins/allin/skills/plugin-dev/scripts/validate_plugin.py" in paths:
         chosen.update(SHARED_PACKAGES)
-    if paths & {"spacemolt/scripts/package_plugin.py", "spacemolt/scripts/test_plugin_package.py"}:
+    if paths & {"spacemolt/scripts/package_plugin.py", "spacemolt/scripts/test_plugin_package.py",
+                 "plugins/_shared/host_overlays.py"}:
         chosen.add("spacemolt")
     return sorted(chosen)
 
