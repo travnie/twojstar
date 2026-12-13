@@ -14,6 +14,7 @@ Portable ChatGPT/Codex and Claude Code plugin sources. [Agent Plugins 1.0](https
 | Branding | `branding.json` per plugin maps plugin, composer, each MCP and each skill's icon; no duplicate asset files needed |
 | OpenAI metadata | `extensions.com.openai`; optional `skills/<slug>/agents/openai.yaml` |
 | Packaging / CI | [Plugin Packages](../.github/workflows/plugin-packages.yml); `_shared/plugin_ci.py`, branding validator |
+| Other hosts | Generated at packaging by `_shared/host_overlays.py`: Antigravity `.antigravity-plugin/plugin.json` + `mcp_config.json`, Gemini CLI `gemini-extension.json`. Copilot CLI and Grok Build read the portable/Claude files as-is |
 
 ## Validate and package
 

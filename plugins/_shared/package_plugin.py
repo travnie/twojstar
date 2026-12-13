@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import re
+import runpy
 import stat
 import struct
 import tempfile
@@ -16,6 +17,7 @@ from urllib.parse import urlparse
 import yaml
 
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
+WRITE_OVERLAYS = runpy.run_path(str(Path(__file__).with_name("host_overlays.py")))["write_overlays"]
 
 
 class StrictSafeLoader(yaml.SafeLoader):
@@ -221,6 +223,7 @@ def stage(
     if mcp is not None:
         legacy = {"mcpServers": {name: {"type": "http", "url": server["url"]} for name, server in mcp["mcpServers"].items()}}
         (target / ".mcp.json").write_text(json.dumps(legacy, indent=2) + "\n", encoding="utf-8")
+    WRITE_OVERLAYS(target, manifest, mcp["mcpServers"] if mcp is not None else None)
 
 
 def package(
