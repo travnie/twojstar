@@ -14,7 +14,13 @@ Local-first file workbench with document and PDF tools. Files is the starting ex
   exact duplicate reports from the same UI and file store. Diagnostic results
   include opaque IDs, sizes and digests. Text repair previews return category
   counts, offsets, codepoints and operation examples. Apply repairs in the
-  document UI. No arbitrary filesystem paths or system pickers.
+  document UI. No arbitrary filesystem paths or system pickers. PAR2 ships
+  as `list_file_capabilities`, `par2_verify`, `par2_repair` and
+  `par2_create` over the same workspace adapter (`public/par2-workspace.mjs`)
+  as the visible panel: verify returns per-file slice/MD5 status, repair adds
+  reconstructed files under `.repaired` names (originals untouched), create
+  imports the generated `.par2` + volumes into the workspace. Results are
+  typed and bounded — never raw file content.
 
 The text editor toolbar keeps Find, Undo/Redo and Save or Download visible.
 More holds import, inspection, wrapping and export actions. Find and replace

@@ -191,6 +191,85 @@
         return { ok: true, ...files.snapshot() };
       },
     });
+
+    register({
+      name: "list_file_capabilities",
+      title: "List Docbench Files capabilities",
+      description: "Report observed Files capabilities and limits (hashing, duplicates, PAR2 verify/create/repair). Returns what actually ships, not wishlist items.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true },
+      execute(input = {}) {
+        if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length) {
+          return { ok: false, error: "This tool takes no arguments." };
+        }
+        if (typeof files.capabilities !== "function") return { ok: false, error: "Files capabilities are unavailable." };
+        return { ok: true, ...files.capabilities() };
+      },
+    });
+
+    register({
+      name: "par2_verify",
+      title: "Verify a PAR2 set in the Files workspace",
+      description: "Verify the PAR2 set of a .par2 file ID against source files in the same workspace (base plus .volNN+MM.par2 volumes, matched by path). Returns per-file slice/full-MD5 status; file names come from the PAR2 metadata and no file content is returned.",
+      inputSchema: {
+        type: "object",
+        properties: { id: { type: "string", maxLength: 128 } },
+        required: ["id"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      async execute({ id } = {}, { signal } = {}) {
+        if (typeof id !== "string" || !id || id.length > 128) return { ok: false, error: "Invalid file ID." };
+        return files.par2Verify(id, signal);
+      },
+    });
+
+    register({
+      name: "par2_repair",
+      title: "Repair a PAR2 set in the Files workspace",
+      description: "Reconstruct damaged or missing files of a PAR2 set and add each repaired file to the workspace under a .repaired name; originals are never overwritten. Returns typed per-file results with the new file IDs.",
+      inputSchema: {
+        type: "object",
+        properties: { id: { type: "string", maxLength: 128 } },
+        required: ["id"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, untrustedContentHint: true },
+      async execute({ id } = {}, { signal } = {}) {
+        if (typeof id !== "string" || !id || id.length > 128) return { ok: false, error: "Invalid file ID." };
+        return files.par2Repair(id, signal);
+      },
+    });
+
+    register({
+      name: "par2_create",
+      title: "Create PAR2 parity for workspace files",
+      description: "Generate a standard .par2 index plus .volNN+MM.par2 volumes for the given workspace file IDs and add them to the workspace. Returns the generation report and the new file IDs; no source content is returned.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          ids: { type: "array", maxItems: 2000, items: { type: "string", maxLength: 128 } },
+          redundancy: { type: "number", minimum: 0, maximum: 1, default: 0.1 },
+          baseName: { type: "string", maxLength: 200 },
+        },
+        required: ["ids"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, untrustedContentHint: true },
+      async execute({ ids, redundancy = 0.1, baseName } = {}, { signal } = {}) {
+        if (!Array.isArray(ids) || !ids.length || ids.length > 2000
+          || ids.some((id) => typeof id !== "string" || !id || id.length > 128)) {
+          return { ok: false, error: "ids must be 1..2000 workspace file IDs." };
+        }
+        if (!(typeof redundancy === "number" && redundancy >= 0 && redundancy <= 1)) {
+          return { ok: false, error: "redundancy must be a number between 0 and 1." };
+        }
+        if (baseName !== undefined && (typeof baseName !== "string" || !baseName || baseName.length > 200)) {
+          return { ok: false, error: "Invalid baseName." };
+        }
+        return files.par2Create(ids, { redundancy, baseName, signal });
+      },
+    });
   }
   document.addEventListener("docbench:files-ready", registerFilesTools, { once: true });
   registerFilesTools();

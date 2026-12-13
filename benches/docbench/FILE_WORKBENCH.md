@@ -272,7 +272,9 @@ All three Benches **already** register browser tools through the shared
 [`webmcp-lifecycle.js`](../shared/webmcp-lifecycle.js) and the experimental
 `document.modelContext` API. Docbench exposes document read, set, validate,
 format and text inspection, plus Files snapshots, header inspection, SHA-256,
-duplicate scans, focus and selection. Codebench has QR/barcode
+duplicate scans, focus, selection, capability discovery and PAR2
+verify/repair/create (`par2-workspace.mjs`, shared with the Files UI).
+Codebench has QR/barcode
 tools and scanner-state reporting; Streambench exposes playlist search and
 playback controls.
 No second parallel tool system or speculative remote MCP server is needed.
@@ -554,11 +556,14 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-11. **WebMCP for everything above.** Last, once the UI features exist: expose
-    embedded metadata and each newly shipped Files/archive capability by
-    existing Files ID, backed by the same state and adapters as the visible
-    controls. Register tools only after the UI feature ships. Explicit opt-in
-    for GPS; typed results without cover bytes or raw file content.
+11. **WebMCP for the shipped Files/PAR2 surface.** PAR2 is exposed by
+    existing Files IDs through the same adapter as the visible panel
+    (`public/par2-workspace.mjs`): `par2_verify`, `par2_repair` (repaired files
+    land in the workspace under `.repaired` names, originals untouched),
+    `par2_create` (generated set imported into the workspace) and
+    `list_file_capabilities` discovery. Results are typed and bounded; no raw
+    file content crosses the boundary. Remaining: archive entry listing and
+    embedded-metadata reads by file ID.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory

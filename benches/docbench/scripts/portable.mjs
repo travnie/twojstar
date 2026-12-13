@@ -110,6 +110,7 @@ const [
 
 const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, zipTree, zipExtract,
   fileStore, fileRouting, zipPack, fileHash, filesWorkspace, gf16, par2Index, par2Verify, par2Repair, par2Create,
+  par2Workspace,
 ] = await Promise.all([
   readFile("public/local-files.js", "utf8"),
   readFile("public/files-workspace.css", "utf8"),
@@ -129,6 +130,7 @@ const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex,
   readFile("public/par2-verify.mjs", "utf8"),
   readFile("public/par2-repair.mjs", "utf8"),
   readFile("public/par2-create.mjs", "utf8"),
+  readFile("public/par2-workspace.mjs", "utf8"),
 ]);
 
 const safeScript = (value) => value.replaceAll("$", "$$$$").replaceAll("</script", "<\\/script");
@@ -147,15 +149,13 @@ const filesController = filesWorkspace
   .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
   .replace('import { createZipTree } from "./zip-tree.mjs";', "")
   .replace('import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,\n  extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";', "")
-  .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders } from "./file-store.mjs";', "")
+  .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders, importLocalFile } from "./file-store.mjs";', "")
   .replace('import { isTextFile, resolveFileTool } from "./file-routing.mjs";', "")
   .replace('import { countDocumentStats } from "./token-counter-core.mjs";', "")
   .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";', "")
   .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "")
-  .replace('import { readPar2Index } from "./par2-index.mjs";', "")
-  .replace('import { verifyPar2File } from "./par2-verify.mjs";', "")
-  .replace('import { repairPar2 } from "./par2-repair.mjs";', "")
-  .replace('import { createPar2 } from "./par2-create.mjs";', "");
+  .replace('import { createPar2 } from "./par2-create.mjs";', "")
+  .replace('import { createPar2Workspace, isPar2FileName, par2BaseName, par2WorkspaceCapabilities } from "./par2-workspace.mjs";', "");
 const [archiveGlue, archiveWasm, archiveWorker, archiveCore] = await Promise.all([
   readFile("public/vendor/sevenzip/sevenzip-wasm.mjs", "utf8"),
   readFile("public/vendor/sevenzip/sevenzip-wasm.wasm"),
@@ -244,6 +244,11 @@ const filesWorkspacePortable = [
     .replaceAll("textEncoder", "par2CreateTextEncoder")
     .replaceAll("textDecoder", "par2CreateTextDecoder")
     .replaceAll("toBuffer", "par2CreateToBuffer")),
+  withoutExports(par2Workspace
+    .replace('import { readPar2Index, PAR2_LIMITS } from "./par2-index.mjs";', "")
+    .replace('import { verifyPar2File, PAR2_VERIFY_LIMITS } from "./par2-verify.mjs";', "")
+    .replace('import { repairPar2, PAR2_REPAIR_LIMITS } from "./par2-repair.mjs";', "")
+    .replace('import { createPar2, PAR2_CREATE_LIMITS } from "./par2-create.mjs";', "")),
   filesController,
   "})();",
 ].join("\n");
