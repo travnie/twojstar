@@ -561,9 +561,11 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     (`public/par2-workspace.mjs`): `par2_verify`, `par2_repair` (repaired files
     land in the workspace under `.repaired` names, originals untouched),
     `par2_create` (generated set imported into the workspace) and
-    `list_file_capabilities` discovery. Results are typed and bounded; no raw
-    file content crosses the boundary. Remaining: archive entry listing and
-    embedded-metadata reads by file ID.
+    `list_file_capabilities` discovery, plus `list_archive_entries`
+    (ZIP/TAR/TAR.GZ/7z/RAR entries by file ID, same index engines as the preview)
+    and `read_embedded_metadata` (bounded EXIF/media fields, GPS only with
+    explicit opt-in, never cover bytes) via `workspace-inspect.mjs`. Results are
+    typed and bounded; no raw file content crosses the boundary.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
