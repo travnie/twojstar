@@ -1428,13 +1428,13 @@ function textDiagnosticsPanel(source, isCurrent, signal, target) {
     if (!isCurrent()) return;
     button.disabled = true;
     result.hidden = false;
-    runTextDiagnostics(source, result, isCurrent, signal, target);
+    runTextDiagnostics(source, result, isCurrent, signal, target, button);
   });
   wrap.append(button, result);
   return wrap;
 }
 
-async function runTextDiagnostics(source, result, isCurrent, signal, target) {
+async function runTextDiagnostics(source, result, isCurrent, signal, target, button) {
   result.replaceChildren(element("p", "files-note", "Running diagnostics…"));
   const fmt = new Intl.NumberFormat();
   try {
@@ -1455,6 +1455,7 @@ async function runTextDiagnostics(source, result, isCurrent, signal, target) {
       list,
     );
   } catch (error) {
+    button.disabled = false;
     if (isCurrent()) result.replaceChildren(element("p", "files-note", `Diagnostics failed. ${error?.message || error}`));
     return;
   }
@@ -1475,6 +1476,7 @@ async function runTextDiagnostics(source, result, isCurrent, signal, target) {
     }
   } catch {
     tokenNote.textContent = "Token count unavailable.";
+    button.disabled = false;
     return;
   }
   const cleanup = () => {
@@ -1482,6 +1484,7 @@ async function runTextDiagnostics(source, result, isCurrent, signal, target) {
     diagnosticsWorkers.delete(target);
     signal?.removeEventListener("abort", onAbort);
     if (blobUrl) URL.revokeObjectURL(blobUrl);
+    button.disabled = false;
   };
   const onAbort = () => cleanup();
   signal?.addEventListener("abort", onAbort, { once: true });
