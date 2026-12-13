@@ -117,6 +117,7 @@ test("public metadata uses the packaged icon and keeps game access private", asy
   const card = await (await get(path)).json();
   assert.deepEqual(card,await (await get("/.well-known/mcp/server-card.json")).json());
   assert.equal(card.remotes[0].headers[0].isSecret,true);
+  assert.ok(card.description.length <= 100);
   assert.equal((await get(path,"HEAD")).body,null);
   assert.match(await (await get(new URL(card.icons[0].src).pathname)).text(),/<svg/);
   const api = await (await get("/openapi.json")).json();
