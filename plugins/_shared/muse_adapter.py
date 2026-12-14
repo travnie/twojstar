@@ -122,7 +122,7 @@ def frontmatter_description(skill_md: Path) -> str:
     m = re.match(r"---\n(.*?)\n---", text, re.DOTALL)
     if m:
         block = re.search(
-            r"^description:\s*[|>][-+]?\s*\n((?:[ \t]+.*\n?|\n)+)",
+            r"^description:\s*[|>][-+]?\s*\n((?:(?:[ \t].*)?(?:\n|$))+)",
             m.group(1),
             re.MULTILINE,
         )
@@ -144,20 +144,21 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
     scfg = cfg["skills"]
     wanted = scfg.get("plugins", "all")
     exclude = scfg.get("exclude", [])
-    # A typo must not shrink the plan: --write deletes whatever falls out of it.
-    names = {p["name"] for p in plugins}
-    if wanted != "all" and not (
-        isinstance(wanted, list) and all(n in names for n in wanted)
+    known = {p["name"] for p in plugins}
+    if wanted != "all":
+        if not isinstance(wanted, list) or not all(isinstance(w, str) for w in wanted):
+            raise SystemExit('skills.plugins must be "all" or a list of plugin names')
+        unknown = sorted(set(wanted) - known)
+        if unknown:
+            raise SystemExit(f"skills.plugins: unknown plugins {unknown}")
+    if not isinstance(exclude, list) or not all(
+        isinstance(e, str) and "/" in e for e in exclude
     ):
-        raise SystemExit(
-            f'skills.plugins: expected "all" or a list from {sorted(names)}, '
-            f"got {wanted!r}"
-        )
-    known = {f"{p['name']}/{s.name}" for p in plugins for s in p["skills"]}
-    if not isinstance(exclude, list) or any(e not in known for e in exclude):
-        raise SystemExit(
-            f"skills.exclude: expected '<plugin>/<skill>', got {exclude!r}"
-        )
+        raise SystemExit('skills.exclude must be a list of "<plugin>/<skill>" strings')
+    unknown = sorted({e.split("/", 1)[0] for e in exclude} - known)
+    if unknown:
+        raise SystemExit(f"skills.exclude: unknown plugins {unknown}")
+    exclude = set(exclude)
     plan = {}
     for p in plugins:
         if wanted != "all" and p["name"] not in wanted:
@@ -171,9 +172,9 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
                 if f.is_symlink() or not f.is_file():
                     continue  # never follow links out of the skill dir
                 rel = f.relative_to(skill)
-                # agents/openai.yaml is other clients' metadata; other files
-                # under agents/ are skill resources.
-                if rel == Path("agents/openai.yaml") or "__pycache__" in rel.parts:
+                if rel.parts[:2] == ("agents", "openai.yaml"):
+                    continue  # other clients' metadata; agents/*.md are resources
+                if "__pycache__" in rel.parts:
                     continue
                 files[str(rel)] = f.read_bytes()
             desc = frontmatter_description(skill / "SKILL.md").replace('"', "'")
