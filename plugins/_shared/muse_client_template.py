@@ -11,20 +11,19 @@ approved request to the registered host. No redirects, no retries.
 
 import argparse
 import json
-from pathlib import Path
 import sys
 import urllib.parse
+from pathlib import Path
 
 import requests
 
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
 from dynamic_credentials import DynamicCredentialError, dynamic_credential_entry
 
-
 PROVIDER = "custom.context7"
 ENDPOINT = "https://mcp.context7.com/mcp"
 AUTHENTICATED = False
-ALLOWED_TOOLS = {'query-docs', 'resolve-library-id'}
+ALLOWED_TOOLS = {"query-docs", "resolve-library-id"}
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26"}
 
 
@@ -45,7 +44,9 @@ class Client:
             or endpoint.fragment
             or endpoint.port not in (None, 443)
         ):
-            raise McpError("Configure a registered provider and its fixed HTTPS endpoint")
+            raise McpError(
+                "Configure a registered provider and its fixed HTTPS endpoint"
+            )
         self.host = endpoint.hostname
         self.session = None
         self.protocol = "2025-11-25"
@@ -59,7 +60,9 @@ class Client:
         placement = entry.get("placement")
         if placement == "bearer_header":
             return {"Authorization": f"Bearer {surrogate}"}
-        if isinstance(placement, dict) and isinstance(placement.get("custom_header"), str):
+        if isinstance(placement, dict) and isinstance(
+            placement.get("custom_header"), str
+        ):
             return {placement["custom_header"]: surrogate}
         raise DynamicCredentialError(f"unsupported credential placement: {placement!r}")
 
@@ -82,8 +85,12 @@ class Client:
             headers["Mcp-Session-Id"] = self.session
         try:
             response = requests.post(
-                ENDPOINT, json=body, headers=headers, timeout=45,
-                allow_redirects=False, stream=True,
+                ENDPOINT,
+                json=body,
+                headers=headers,
+                timeout=45,
+                allow_redirects=False,
+                stream=True,
             )
         except requests.RequestException:
             raise McpError(
@@ -91,7 +98,9 @@ class Client:
             ) from None
         with response:
             if 300 <= response.status_code < 400:
-                raise McpError("MCP endpoint redirected; verify the endpoint before continuing")
+                raise McpError(
+                    "MCP endpoint redirected; verify the endpoint before continuing"
+                )
             session = response.headers.get("Mcp-Session-Id")
             if session:
                 if not all(33 <= ord(c) <= 126 for c in session):
@@ -148,11 +157,14 @@ class Client:
         raise McpError("MCP event stream ended before the matching result")
 
     def initialize(self):
-        result = self.send("initialize", {
-            "protocolVersion": self.protocol,
-            "capabilities": {},
-            "clientInfo": {"name": "muse-custom-connector", "version": "1"},
-        })
+        result = self.send(
+            "initialize",
+            {
+                "protocolVersion": self.protocol,
+                "capabilities": {},
+                "clientInfo": {"name": "muse-custom-connector", "version": "1"},
+            },
+        )
         protocol = result.get("protocolVersion")
         capabilities = result.get("capabilities")
         if (
@@ -178,14 +190,18 @@ def main():
     args = parser.parse_args()
     if args.command == "call-tool":
         if args.name not in ALLOWED_TOOLS:
-            parser.error("Inspect this operation's schema and add its exact name to ALLOWED_TOOLS")
+            parser.error(
+                "Inspect this operation's schema and add its exact name to ALLOWED_TOOLS"
+            )
         arguments = json.loads(args.arguments_file.read_bytes())
         if not isinstance(arguments, dict):
             parser.error("arguments must be a JSON object")
     client = Client()
     client.initialize()
     if args.command == "list-tools":
-        result = client.send("tools/list", {"cursor": args.cursor} if args.cursor else {})
+        result = client.send(
+            "tools/list", {"cursor": args.cursor} if args.cursor else {}
+        )
     else:
         result = client.send("tools/call", {"name": args.name, "arguments": arguments})
     print(json.dumps(result, ensure_ascii=False))

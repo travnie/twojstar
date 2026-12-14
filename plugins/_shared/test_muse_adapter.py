@@ -1,4 +1,5 @@
 """Muse adapter: generate, check, drift, refusal paths on a fixture repo."""
+
 from __future__ import annotations
 
 import json
@@ -14,14 +15,36 @@ def fixture(root: Path) -> Path:
     plugin = repo / "plugins/demo"
     (plugin / "skills/hello").mkdir(parents=True)
     (plugin / "skills/hello/SKILL.md").write_text(
-        '---\nname: "hello"\ndescription: "Say hello. Use for greetings."\n---\n# Hello\n')
-    (plugin / "mcp.json").write_text(json.dumps({"mcpServers": {
-        "docs": {"type": "streamable-http", "url": "https://example.com/mcp"}}}))
+        '---\nname: "hello"\ndescription: "Say hello. Use for greetings."\n---\n# Hello\n'
+    )
+    (plugin / "mcp.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "docs": {
+                        "type": "streamable-http",
+                        "url": "https://example.com/mcp",
+                    }
+                }
+            }
+        )
+    )
     reg = repo / ".agents/plugins"
     reg.mkdir(parents=True)
-    (reg / "marketplace.json").write_text(json.dumps({"name": "demo", "plugins": [
-        {"name": "demo", "source": {"source": "local", "path": "./plugins/demo"},
-         "category": "Developer Tools"}]}))
+    (reg / "marketplace.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "plugins": [
+                    {
+                        "name": "demo",
+                        "source": {"source": "local", "path": "./plugins/demo"},
+                        "category": "Developer Tools",
+                    }
+                ],
+            }
+        )
+    )
     return repo
 
 
@@ -32,16 +55,21 @@ class MuseAdapterTests(unittest.TestCase):
         self.repo = fixture(root)
         muse_adapter.SKILLS_ROOT = root / "custom-skills"
         muse_adapter.CONNECTORS_ROOT = root / "custom-connectors"
-        self.cfg = {"repo": str(self.repo), "skills": {},
-                    "mcps": {"enabled": {"demo/docs": {"public": True, "tools": ["search"]}}}}
+        self.cfg = {
+            "repo": str(self.repo),
+            "skills": {},
+            "mcps": {"enabled": {"demo/docs": {"public": True, "tools": ["search"]}}},
+        }
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def plan(self):
         plugins = muse_adapter.registry(self.repo)
-        return {**muse_adapter.skill_plan(self.cfg, plugins),
-                **muse_adapter.connector_plan(self.cfg, plugins)}
+        return {
+            **muse_adapter.skill_plan(self.cfg, plugins),
+            **muse_adapter.connector_plan(self.cfg, plugins),
+        }
 
     def test_write_then_check_ok_and_drift_detected(self):
         plan = self.plan()
