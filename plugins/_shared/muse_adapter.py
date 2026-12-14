@@ -87,6 +87,8 @@ def registry(repo: Path) -> list[dict]:
         ):
             raise SystemExit(f"{reg_path}: plugins[{i}] needs a name and source.path")
         src = (repo / source["path"]).resolve()
+        if not src.is_relative_to(repo.resolve()):
+            raise SystemExit(f"{reg_path}: plugins[{i}] source.path escapes the repo")
         skills = (
             sorted(d for d in (src / "skills").glob("*") if (d / "SKILL.md").exists())
             if (src / "skills").exists()

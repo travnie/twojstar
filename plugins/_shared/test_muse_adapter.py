@@ -130,6 +130,14 @@ class MuseAdapterTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.plan()
 
+    def test_registry_path_escape_refused(self):
+        reg = self.repo / ".agents/plugins/marketplace.json"
+        data = json.loads(reg.read_text())
+        data["plugins"][0]["source"]["path"] = "../outside"
+        reg.write_text(json.dumps(data))
+        with self.assertRaises(SystemExit):
+            muse_adapter.registry(self.repo)
+
     def test_auth_mcp_refused(self):
         self.cfg["mcps"]["enabled"]["demo/docs"] = {"public": False, "tools": []}
         with self.assertRaises(SystemExit):
