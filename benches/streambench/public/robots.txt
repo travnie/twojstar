@@ -18,6 +18,9 @@ User-agent: Kimi-User
 User-agent: Meta-WebIndexer
 User-agent: Meta-ExternalFetcher
 User-agent: Meta-ExternalAgent
+User-agent: Meta-ExternalAds
+User-agent: facebookexternalhit
+User-agent: HatchFeed
 User-agent: Googlebot
 User-agent: Googlebot-News
 User-agent: Googlebot-Image
