@@ -11,6 +11,7 @@ approved request to the registered host. No redirects, no retries.
 
 import argparse
 import json
+import re
 import sys
 import urllib.parse
 from pathlib import Path
@@ -137,22 +138,38 @@ class Client:
 
     @staticmethod
     def capped_lines(response):
-        """Yield response lines, refusing unbounded buffering."""
-        buf = bytearray()
+        """Yield response lines (CR, LF or CRLF), refusing unbounded buffering.
+
+        Each chunk is scanned once; a CR at a chunk boundary sets skip_lf so
+        a CRLF split across chunks stays one separator, while CR-only event
+        streams still produce their blank line.
+        """
+        parts = []
+        size = 0
         total = 0
+        skip_lf = False
         for chunk in response.iter_content(chunk_size=65536):
+            if not chunk:
+                continue
             total += len(chunk)
             if total > MAX_RESPONSE_BYTES:
                 raise McpError("MCP response exceeded the size limit")
-            buf += chunk
-            while b"\n" in buf:
-                line, _, rest = buf.partition(b"\n")
-                buf = bytearray(rest)
-                yield bytes(line)
-            if len(buf) > MAX_RESPONSE_BYTES:
+            base = 1 if skip_lf and chunk.startswith(b"\n") else 0
+            skip_lf = False
+            prev = base
+            for m in re.finditer(rb"\r\n|\r|\n", chunk[base:]):
+                parts.append(chunk[prev : base + m.start()])
+                yield b"".join(parts)
+                parts, size = [], 0
+                prev = base + m.end()
+                if m.group() == b"\r" and prev == len(chunk):
+                    skip_lf = True
+            parts.append(chunk[prev:])
+            size += len(chunk) - prev
+            if size > MAX_RESPONSE_BYTES:
                 raise McpError("MCP response line exceeded the size limit")
-        if buf:
-            yield bytes(buf)
+        if size:
+            yield b"".join(parts)
 
     @classmethod
     def read_result(cls, response, request_id):

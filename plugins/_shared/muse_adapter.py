@@ -43,7 +43,9 @@ def slug(s: str) -> str:
 
 
 def load_config(path: Path | None) -> dict:
-    cfg = json.loads(path.read_text()) if path else {}
+    cfg = load_json(path) if path else {}
+    if not isinstance(cfg, dict):
+        raise SystemExit(f"{path}: config must be a JSON object")
     # In-repo location: plugins/_shared/ -> repo root. Standalone copies fall
     # back to the conventional clone path; config "repo" overrides both.
     in_repo = HERE.parents[1]
@@ -73,8 +75,18 @@ def registry(repo: Path) -> list[dict]:
     if not isinstance(reg, dict) or not isinstance(reg.get("plugins"), list):
         raise SystemExit(f"{reg_path}: expected object with a plugins list")
     out = []
-    for p in reg["plugins"]:
-        src = (repo / p["source"]["path"]).resolve()
+    for i, p in enumerate(reg["plugins"]):
+        source = p.get("source") if isinstance(p, dict) else None
+        if (
+            not isinstance(p, dict)
+            or not isinstance(p.get("name"), str)
+            or not p["name"]
+            or not isinstance(source, dict)
+            or not isinstance(source.get("path"), str)
+            or not source["path"]
+        ):
+            raise SystemExit(f"{reg_path}: plugins[{i}] needs a name and source.path")
+        src = (repo / source["path"]).resolve()
         skills = (
             sorted(d for d in (src / "skills").glob("*") if (d / "SKILL.md").exists())
             if (src / "skills").exists()
@@ -199,10 +211,11 @@ def connector_plan(cfg, plugins) -> dict[Path, dict]:
         title = f"twojstar {plugin_name}: {server}"
         helper_path = CONNECTORS_ROOT / cid / "bin/client.py"
         # Keep default-root docs portable; custom roots need the real path.
-        helper = shlex.quote(
-            f"~/workspace/custom-connectors/{cid}/bin/client.py"
+        # Tilde must stay outside quotes or the shell will not expand it.
+        helper = (
+            "~/" + shlex.quote(f"workspace/custom-connectors/{cid}/bin/client.py")
             if CONNECTORS_ROOT == DEFAULT_CONNECTORS_ROOT
-            else str(helper_path)
+            else shlex.quote(str(helper_path))
         )
         source = p.get("mcp_source") or (p["source"] / "mcp.json")
         files = {

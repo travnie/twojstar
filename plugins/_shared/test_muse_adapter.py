@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -132,6 +134,67 @@ class MuseAdapterTests(unittest.TestCase):
         self.cfg["mcps"]["enabled"]["demo/docs"] = {"public": False, "tools": []}
         with self.assertRaises(SystemExit):
             self.plan()
+
+    def test_default_root_helper_tilde_unquoted(self):
+        muse_adapter.CONNECTORS_ROOT = muse_adapter.DEFAULT_CONNECTORS_ROOT
+        plan = self.plan()
+        doc = next(
+            entry["files"]["CONNECTOR.md"].decode()
+            for dest, entry in plan.items()
+            if dest.name.startswith("custom.")
+        )
+        self.assertIn(
+            "python3 ~/workspace/custom-connectors/"
+            "custom.twojstar-demo-docs/bin/client.py list-tools",
+            doc,
+        )
+        self.assertNotIn("'~/", doc)
+
+    def test_load_config_refused_cleanly(self):
+        bad = Path(self.tmp.name) / "bad.json"
+        bad.write_text("[1, 2]")
+        with self.assertRaises(SystemExit):
+            muse_adapter.load_config(bad)
+        bad.write_text("{nope")
+        with self.assertRaises(SystemExit):
+            muse_adapter.load_config(bad)
+        with self.assertRaises(SystemExit):
+            muse_adapter.load_config(Path(self.tmp.name) / "missing.json")
+
+    def test_malformed_registry_entry_refused_cleanly(self):
+        reg = self.repo / ".agents/plugins/marketplace.json"
+        reg.write_text(json.dumps({"plugins": [{"name": "demo"}]}))
+        with self.assertRaises(SystemExit):
+            muse_adapter.registry(self.repo)
+
+    def test_capped_lines_cr_lf_crlf_and_chunk_splits(self):
+        # The template imports requests/dynamic_credentials, unavailable in
+        # CI, so lift capped_lines out of its source and run it standalone.
+        source = Path(muse_adapter.__file__).parent / "muse_client_template.py"
+        tree = ast.parse(source.read_text())
+        fn = next(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "capped_lines"
+        )
+        fn.decorator_list = []
+        ns = {"re": re, "MAX_RESPONSE_BYTES": 1_000_000, "McpError": RuntimeError}
+        exec(compile(ast.Module([fn], []), str(source), "exec"), ns)  # noqa: S102 - own template source, see above
+
+        class Response:
+            def __init__(self, chunks):
+                self.chunks = chunks
+
+            def iter_content(self, chunk_size):
+                return iter(self.chunks)
+
+        lines = ns["capped_lines"]
+        self.assertEqual(list(lines(Response([b"data: x\r\r"]))), [b"data: x", b""])
+        self.assertEqual(
+            list(lines(Response([b"a\r", b"\nb\nc\r", b"d"]))),
+            [b"a", b"b", b"c", b"d"],
+        )
+        self.assertEqual(list(lines(Response([b"x\n" * 5000]))), [b"x"] * 5000)
 
 
 if __name__ == "__main__":
