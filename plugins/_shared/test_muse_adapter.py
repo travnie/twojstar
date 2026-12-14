@@ -138,6 +138,28 @@ class MuseAdapterTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             muse_adapter.registry(self.repo)
 
+    def test_frontmatter_description_variants(self):
+        skill = self.repo / "plugins/demo/skills/hello/SKILL.md"
+        skill.write_text("---\ndescription: 'Single quoted.'\n---\n# Hi\n")
+        self.assertEqual(muse_adapter.frontmatter_description(skill), "Single quoted.")
+        skill.write_text(
+            "---\ndescription: >\n  Folded line one\n  line two.\n---\n# Hi\n"
+        )
+        self.assertEqual(
+            muse_adapter.frontmatter_description(skill), "Folded line one line two."
+        )
+
+    def test_symlink_and_source_skill_yaml(self):
+        hello = self.repo / "plugins/demo/skills/hello"
+        outside = Path(self.tmp.name) / "outside.txt"
+        outside.write_text("secret")
+        (hello / "link.txt").symlink_to(outside)
+        (hello / "skill.yaml").write_text('name: "authored"\n')
+        plan = self.plan()
+        files = next(v["files"] for v in plan.values() if v["meta"]["kind"] == "skill")
+        self.assertNotIn("link.txt", files)
+        self.assertEqual(files["skill.yaml"], b'name: "authored"\n')
+
     def test_auth_mcp_refused(self):
         self.cfg["mcps"]["enabled"]["demo/docs"] = {"public": False, "tools": []}
         with self.assertRaises(SystemExit):

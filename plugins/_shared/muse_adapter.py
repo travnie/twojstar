@@ -121,9 +121,21 @@ def frontmatter_description(skill_md: Path) -> str:
     text = skill_md.read_text(errors="replace")
     m = re.match(r"---\n(.*?)\n---", text, re.DOTALL)
     if m:
-        d = re.search(r'^description:\s*"?(.+?)"?\s*$', m.group(1), re.MULTILINE)
+        block = re.search(
+            r"^description:\s*[|>][-+]?\s*\n((?:[ \t]+.*\n?)+)",
+            m.group(1),
+            re.MULTILINE,
+        )
+        if block:
+            lines = [ln.strip() for ln in block.group(1).splitlines() if ln.strip()]
+            if lines:
+                return " ".join(lines)
+        d = re.search(r"^description:\s*(.+?)\s*$", m.group(1), re.MULTILINE)
         if d:
-            return d.group(1).strip().strip('"')
+            value = d.group(1).strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1].replace("''", "'")
+            return value
     return f"Skill from twojstar plugin ({skill_md.parent.name})."
 
 
@@ -142,20 +154,22 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
             name = f"twojstar_{slug(p['name'])}_{slug(skill.name)}"
             files = {}
             for f in sorted(skill.rglob("*")):
-                if not f.is_file():
-                    continue
+                if f.is_symlink() or not f.is_file():
+                    continue  # never follow links out of the skill dir
                 rel = f.relative_to(skill)
                 if rel.parts[0] == "agents" or "__pycache__" in rel.parts:
                     continue  # agents/openai.yaml: other clients' metadata
                 files[str(rel)] = f.read_bytes()
             desc = frontmatter_description(skill / "SKILL.md").replace('"', "'")
-            files["skill.yaml"] = (
-                f'name: "{name}"\n'
-                f'title: "{p["name"]}: {skill.name}"\n'
-                f'description: "{desc}"\n'
-                f'category: "Work and knowledge"\n'
-                f"include_in_prompt: {str(scfg.get('include_in_prompt', False)).lower()}\n"
-            ).encode()
+            # A source skill.yaml is the author's own Muse metadata; keep it.
+            if "skill.yaml" not in files:
+                files["skill.yaml"] = (
+                    f'name: "{name}"\n'
+                    f'title: "{p["name"]}: {skill.name}"\n'
+                    f'description: "{desc}"\n'
+                    f'category: "Work and knowledge"\n'
+                    f"include_in_prompt: {str(scfg.get('include_in_prompt', False)).lower()}\n"
+                ).encode()
             plan[SKILLS_ROOT / name] = {
                 "files": files,
                 "meta": {
