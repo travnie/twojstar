@@ -43,9 +43,6 @@ def slug(s: str) -> str:
 
 
 def load_config(path: Path | None) -> dict:
-    cfg = load_json(path) if path else {}
-    if not isinstance(cfg, dict):
-        raise SystemExit(f"{path}: config must be a JSON object")
     # In-repo location: plugins/_shared/ -> repo root. Standalone copies fall
     # back to the conventional clone path; config "repo" overrides both.
     in_repo = HERE.parents[1]
@@ -54,6 +51,19 @@ def load_config(path: Path | None) -> dict:
         if (in_repo / ".agents/plugins/marketplace.json").exists()
         else Path.home() / "workspace/projects/twojstar"
     )
+
+    cfg_path = None
+    if path:
+        try:
+            cfg_path = path.expanduser().resolve()
+            cfg_path.relative_to(in_repo.resolve())
+        except ValueError:
+            raise SystemExit(
+                f"{path}: config path must be within {in_repo.resolve()}"
+            ) from None
+    cfg = load_json(cfg_path) if cfg_path else {}
+    if not isinstance(cfg, dict):
+        raise SystemExit(f"{path}: config must be a JSON object")
     cfg.setdefault("repo", str(default_repo))
     cfg.setdefault("skills", {})
     cfg.setdefault("mcps", {})
