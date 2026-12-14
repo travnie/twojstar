@@ -1,3 +1,5 @@
+![foobar2000](https://img.shields.io/badge/foobar2000-000?logo=foobar2000&logoColor=fff&style=for-the-badge) ![C++](https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=fff&style=for-the-badge)
+
 # Starfetch for foobar2000
 
 foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from open music databases.
