@@ -1,4 +1,5 @@
-![foobar2000](https://img.shields.io/badge/foobar2000-000?logo=foobar2000&logoColor=fff&style=for-the-badge) ![C++](https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=fff&style=for-the-badge)
+![foobar2000](https://img.shields.io/badge/foobar2000-000?logo=foobar2000&logoColor=fff&style=for-the-badge) ![C++](https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=fff&style=for-the-badge)  <a href="https://www.foobar2000.org/" title="foobar2000 homepage"><img
+  src="https://www.foobar2000.org/button-small.png" alt="foobar2000 audio player" width="80" height="30" /></a>
 
 # Starfetch for foobar2000
 
