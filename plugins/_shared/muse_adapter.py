@@ -155,9 +155,10 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
         isinstance(e, str) and "/" in e for e in exclude
     ):
         raise SystemExit('skills.exclude must be a list of "<plugin>/<skill>" strings')
-    unknown = sorted({e.split("/", 1)[0] for e in exclude} - known)
+    known_skills = {f"{p['name']}/{sk.name}" for p in plugins for sk in p["skills"]}
+    unknown = sorted(set(exclude) - known_skills)
     if unknown:
-        raise SystemExit(f"skills.exclude: unknown plugins {unknown}")
+        raise SystemExit(f"skills.exclude: unknown skills {unknown}")
     exclude = set(exclude)
     plan = {}
     for p in plugins:
@@ -177,13 +178,13 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
                 if "__pycache__" in rel.parts:
                     continue
                 files[str(rel)] = f.read_bytes()
-            desc = frontmatter_description(skill / "SKILL.md").replace('"', "'")
+            desc = frontmatter_description(skill / "SKILL.md")
             # A source skill.yaml is the author's own Muse metadata; keep it.
             if "skill.yaml" not in files:
                 files["skill.yaml"] = (
-                    f'name: "{name}"\n'
-                    f'title: "{p["name"]}: {skill.name}"\n'
-                    f'description: "{desc}"\n'
+                    f"name: {json.dumps(name, ensure_ascii=False)}\n"
+                    f"title: {json.dumps(p['name'] + ': ' + skill.name, ensure_ascii=False)}\n"
+                    f"description: {json.dumps(desc, ensure_ascii=False)}\n"
                     f'category: "Work and knowledge"\n'
                     f"include_in_prompt: {str(scfg.get('include_in_prompt', False)).lower()}\n"
                 ).encode()

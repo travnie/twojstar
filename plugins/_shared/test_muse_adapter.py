@@ -5,9 +5,13 @@ from __future__ import annotations
 import ast
 import json
 import re
+import runpy
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import muse_adapter
 
@@ -181,6 +185,59 @@ class MuseAdapterTests(unittest.TestCase):
         files = next(v["files"] for v in plan.values() if v["meta"]["kind"] == "skill")
         self.assertIn("agents/grader.md", files)
         self.assertNotIn("agents/openai.yaml", files)
+
+    def test_load_config_outside_repo_and_bad_shapes(self):
+        good = Path(self.tmp.name) / "muse-adapter.json"
+        good.write_text('{"skills_root": "elsewhere"}')
+        self.assertEqual(muse_adapter.load_config(good)["skills_root"], "elsewhere")
+        for name, content in [("list.json", "[]"), ("bad.json", "{nope")]:
+            bad = Path(self.tmp.name) / name
+            bad.write_text(content)
+            with self.assertRaises(SystemExit):
+                muse_adapter.load_config(bad)
+        with self.assertRaises(SystemExit):
+            muse_adapter.load_config(Path(self.tmp.name) / "missing.json")
+
+    def test_unknown_skill_filters_refused(self):
+        for scfg in (
+            {"plugins": ["all"]},
+            {"plugins": "demo"},
+            {"exclude": ["demo/nope"]},
+            {"exclude": "demo/hello"},
+        ):
+            self.cfg["skills"] = scfg
+            with self.subTest(scfg=scfg), self.assertRaises(SystemExit):
+                self.plan()
+
+    def test_generated_client_accepts_endpoint_query(self):
+        mcp = self.repo / "plugins/demo/mcp.json"
+        mcp.write_text(mcp.read_text().replace("/mcp", "/mcp?preset=full"))
+        source = next(
+            v["files"]["bin/client.py"].decode()
+            for v in self.plan().values()
+            if v["meta"]["kind"] == "connector"
+        )
+        creds = types.ModuleType("dynamic_credentials")
+        creds.DynamicCredentialError = RuntimeError
+        creds.dynamic_credential_entry = None
+        stubs = {"requests": types.ModuleType("requests"), "dynamic_credentials": creds}
+        client = Path(self.tmp.name) / "client.py"
+        client.write_text(source)
+        with (
+            mock.patch.dict(sys.modules, stubs),
+            mock.patch.object(sys, "path", [*sys.path]),
+        ):
+            ns = runpy.run_path(str(client))
+        self.assertEqual(ns["Client"]().host, "example.com")
+
+    def test_description_backslash_yaml_safe(self):
+        hello = self.repo / "plugins/demo/skills/hello"
+        (hello / "SKILL.md").write_text(
+            '---\ndescription: "Match \\d digits."\n---\n# Hi\n'
+        )
+        plan = self.plan()
+        files = next(v["files"] for v in plan.values() if v["meta"]["kind"] == "skill")
+        self.assertIn(b"\\\\d", files["skill.yaml"])
 
     def test_auth_mcp_refused(self):
         self.cfg["mcps"]["enabled"]["demo/docs"] = {"public": False, "tools": []}
