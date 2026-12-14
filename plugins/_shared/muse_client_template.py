@@ -25,6 +25,7 @@ ENDPOINT = "https://mcp.context7.com/mcp"
 AUTHENTICATED = False
 ALLOWED_TOOLS = {"query-docs", "resolve-library-id"}
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26"}
+MAX_RESPONSE_BYTES = 10_000_000  # bound buffering of untrusted server output
 
 
 class McpError(RuntimeError):
@@ -134,24 +135,50 @@ class Client:
             raise McpError("MCP returned no result object")
         return message["result"]
 
+    @staticmethod
+    def capped_lines(response):
+        """Yield response lines, refusing unbounded buffering."""
+        buf = bytearray()
+        total = 0
+        for chunk in response.iter_content(chunk_size=65536):
+            total += len(chunk)
+            if total > MAX_RESPONSE_BYTES:
+                raise McpError("MCP response exceeded the size limit")
+            buf += chunk
+            while b"\n" in buf:
+                line, _, rest = buf.partition(b"\n")
+                buf = bytearray(rest)
+                yield bytes(line)
+            if len(buf) > MAX_RESPONSE_BYTES:
+                raise McpError("MCP response line exceeded the size limit")
+        if buf:
+            yield bytes(buf)
+
     @classmethod
     def read_result(cls, response, request_id):
         content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
         if content_type == "application/json":
-            result = cls.decode(response.content, request_id)
+            payload = b"\n".join(cls.capped_lines(response))
+            result = cls.decode(payload, request_id)
             if result is None:
                 raise McpError("MCP returned the wrong request ID")
             return result
         if content_type != "text/event-stream":
             raise McpError("MCP returned an unsupported content type")
         data = []
-        for raw_line in response.iter_lines():
+        data_bytes = 0
+        for raw_line in cls.capped_lines(response):
             line = raw_line.rstrip(b"\r")
             if line.startswith(b"data:"):
-                data.append(line[5:].lstrip(b" "))
+                part = line[5:].lstrip(b" ")
+                data_bytes += len(part) + 1
+                if data_bytes > MAX_RESPONSE_BYTES:
+                    raise McpError("MCP event exceeded the size limit")
+                data.append(part)
             elif not line and data:
                 result = cls.decode(b"\n".join(data), request_id)
                 data.clear()
+                data_bytes = 0
                 if result is not None:
                     return result
         raise McpError("MCP event stream ended before the matching result")

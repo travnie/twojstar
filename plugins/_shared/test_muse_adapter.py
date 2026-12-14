@@ -87,6 +87,47 @@ class MuseAdapterTests(unittest.TestCase):
         self.assertEqual(muse_adapter.do_write(self.plan()), 1)
         self.assertTrue((dest / "mine.md").exists())
 
+    def test_nested_pycache_not_generated(self):
+        cache = self.repo / "plugins/demo/skills/hello/scripts/__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "x.cpython-312.pyc").write_bytes(b"\x00")
+        plan = self.plan()
+        self.assertEqual(muse_adapter.do_write(plan), 0)
+        self.assertEqual(muse_adapter.do_check(plan), 0)
+
+    def test_conflict_preflight_preserves_stale(self):
+        plan = self.plan()
+        self.assertEqual(muse_adapter.do_write(plan), 0)
+        # Drop the connector from the plan (stale) and block the skill dest
+        # with a hand-made dir: refused write must delete nothing.
+        skill_dest = muse_adapter.SKILLS_ROOT / "twojstar_demo_hello"
+        import shutil
+
+        shutil.rmtree(skill_dest)
+        skill_dest.mkdir()
+        (skill_dest / "mine.md").write_text("hand-made")
+        skill_only = {k: v for k, v in plan.items() if "custom-skills" in str(k)}
+        self.assertEqual(muse_adapter.do_write(skill_only), 1)
+        stale = muse_adapter.CONNECTORS_ROOT / "custom.twojstar-demo-docs"
+        self.assertTrue((stale / muse_adapter.MARKER).exists())
+
+    def test_connector_doc_uses_configured_root_and_source(self):
+        plugin = self.repo / "plugins/demo"
+        (plugin / "mcp.json").rename(plugin / ".mcp.json")
+        plan = self.plan()
+        self.assertEqual(muse_adapter.do_write(plan), 0)
+        doc = (
+            muse_adapter.CONNECTORS_ROOT / "custom.twojstar-demo-docs/CONNECTOR.md"
+        ).read_text()
+        self.assertIn(str(muse_adapter.CONNECTORS_ROOT), doc)
+        self.assertIn(".mcp.json", doc)
+        self.assertNotIn("~/workspace/custom-connectors", doc)
+
+    def test_unknown_mcp_key_refused_cleanly(self):
+        self.cfg["mcps"]["enabled"] = {"nope/docs": {"public": True, "tools": []}}
+        with self.assertRaises(SystemExit):
+            self.plan()
+
     def test_auth_mcp_refused(self):
         self.cfg["mcps"]["enabled"]["demo/docs"] = {"public": False, "tools": []}
         with self.assertRaises(SystemExit):
