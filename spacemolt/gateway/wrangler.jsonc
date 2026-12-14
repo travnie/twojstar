@@ -29,6 +29,6 @@
     "DAILY_LOOP_BUDGET_SECONDS": "540"
   },
   "triggers": {
-    "crons": ["37 19,20 * * *"]
+    "crons": []
   }
 }
