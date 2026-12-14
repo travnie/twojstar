@@ -11,6 +11,7 @@ Portable ChatGPT/Codex and Claude Code plugin sources. [Agent Plugins 1.0](https
 | Plugin identity | One `<plugin>/plugin.json` per plugin; original `skills/`, `mcp.json`, assets |
 | Plugin registry | [`../.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json); **one maintained list** |
 | Claude marketplace | Generated `../.claude-plugin/marketplace.json`; do not edit independently |
+| Muse (Meta) | No marketplace; `_shared/muse_adapter.py` unpacks plugins into custom skills/connectors, see [MUSE.md](MUSE.md) |
 | Branding | `branding.json` per plugin maps plugin, composer, each MCP and each skill's icon; no duplicate asset files needed |
 | OpenAI metadata | `extensions.com.openai`; optional `skills/<slug>/agents/openai.yaml` |
 | Packaging / CI | [Plugin Packages](../.github/workflows/plugin-packages.yml); `_shared/plugin_ci.py`, branding validator |
@@ -33,7 +34,7 @@ From [Plugin Packages runs on main](https://github.com/travnie/twojstar/actions/
 - Public submission ZIPs must not contain `.app.json`. A published **With MCP** listing currently uses one MCP connection; do not register duplicate identities or revoke valid OAuth to change presentation.
 - Claude's generated marketplace reuses portable source, not separate skills/MCP URLs. MCP `serverInfo.icons` belongs to the remote server; package `branding.json` is a catalog hint, **not** an `mcp.json` protocol field.
 
-[OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins) · [Private App binding rules](https://developers.openai.com/plugins/deploy/submission-errors) · [Claude marketplace setup](CLAUDE_MARKETPLACE.md).
+[OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins) · [Private App binding rules](https://developers.openai.com/plugins/deploy/submission-errors) · [Claude marketplace setup](CLAUDE_MARKETPLACE.md) · [Muse adapter](MUSE.md).
 
 [lean-context](lean-context/) is a Claude-only hook plugin, outside the registry and the generated marketplace.
 
