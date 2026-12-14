@@ -385,7 +385,7 @@ def main() -> int:
     repo = Path(cfg["repo"]).expanduser()
     plugins = registry(repo)
     if args.list:
-        head = subprocess.run(
+        head = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
             ["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
             check=False,
             capture_output=True,

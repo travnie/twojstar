@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import ast
 import json
-import re
 import runpy
 import sys
 import tempfile
@@ -52,6 +50,19 @@ def fixture(root: Path) -> Path:
         )
     )
     return repo
+
+
+def load_client(path: Path) -> dict:
+    """Run a client file with stubs for the modules only Muse's VM has."""
+    creds = types.ModuleType("dynamic_credentials")
+    creds.DynamicCredentialError = RuntimeError
+    creds.dynamic_credential_entry = None
+    stubs = {"requests": types.ModuleType("requests"), "dynamic_credentials": creds}
+    with (
+        mock.patch.dict(sys.modules, stubs),
+        mock.patch.object(sys, "path", [*sys.path]),
+    ):
+        return runpy.run_path(str(path))
 
 
 class MuseAdapterTests(unittest.TestCase):
@@ -217,18 +228,9 @@ class MuseAdapterTests(unittest.TestCase):
             for v in self.plan().values()
             if v["meta"]["kind"] == "connector"
         )
-        creds = types.ModuleType("dynamic_credentials")
-        creds.DynamicCredentialError = RuntimeError
-        creds.dynamic_credential_entry = None
-        stubs = {"requests": types.ModuleType("requests"), "dynamic_credentials": creds}
         client = Path(self.tmp.name) / "client.py"
         client.write_text(source)
-        with (
-            mock.patch.dict(sys.modules, stubs),
-            mock.patch.object(sys, "path", [*sys.path]),
-        ):
-            ns = runpy.run_path(str(client))
-        self.assertEqual(ns["Client"]().host, "example.com")
+        self.assertEqual(load_client(client)["Client"]().host, "example.com")
 
     def test_description_backslash_yaml_safe(self):
         hello = self.repo / "plugins/demo/skills/hello"
@@ -284,18 +286,8 @@ class MuseAdapterTests(unittest.TestCase):
             muse_adapter.registry(self.repo)
 
     def test_capped_lines_cr_lf_crlf_and_chunk_splits(self):
-        # The template imports requests/dynamic_credentials, unavailable in
-        # CI, so lift capped_lines out of its source and run it standalone.
-        source = Path(muse_adapter.__file__).parent / "muse_client_template.py"
-        tree = ast.parse(source.read_text())
-        fn = next(
-            node
-            for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef) and node.name == "capped_lines"
-        )
-        fn.decorator_list = []
-        ns = {"re": re, "MAX_RESPONSE_BYTES": 1_000_000, "McpError": RuntimeError}
-        exec(compile(ast.Module([fn], []), str(source), "exec"), ns)  # noqa: S102 - own template source, see above
+        template = Path(muse_adapter.__file__).parent / "muse_client_template.py"
+        lines = load_client(template)["Client"].capped_lines
 
         class Response:
             def __init__(self, chunks):
@@ -304,7 +296,6 @@ class MuseAdapterTests(unittest.TestCase):
             def iter_content(self, chunk_size):
                 return iter(self.chunks)
 
-        lines = ns["capped_lines"]
         self.assertEqual(list(lines(Response([b"data: x\r\r"]))), [b"data: x", b""])
         self.assertEqual(
             list(lines(Response([b"a\r", b"\nb\nc\r", b"d"]))),
