@@ -43,7 +43,7 @@ def slug(s: str) -> str:
 
 
 def load_config(path: Path | None) -> dict:
-    cfg = load_json(path) if path else {}
+    cfg = load_json(path.expanduser()) if path else {}
     if not isinstance(cfg, dict):
         raise SystemExit(f"{path}: config must be a JSON object")
     # In-repo location: plugins/_shared/ -> repo root. Standalone copies fall
@@ -385,7 +385,7 @@ def main() -> int:
     repo = Path(cfg["repo"]).expanduser()
     plugins = registry(repo)
     if args.list:
-        head = subprocess.run(
+        head = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
             ["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
             check=False,
             capture_output=True,
