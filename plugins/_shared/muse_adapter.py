@@ -43,6 +43,9 @@ def slug(s: str) -> str:
 
 
 def load_config(path: Path | None) -> dict:
+    cfg = load_json(path) if path else {}
+    if not isinstance(cfg, dict):
+        raise SystemExit(f"{path}: config must be a JSON object")
     # In-repo location: plugins/_shared/ -> repo root. Standalone copies fall
     # back to the conventional clone path; config "repo" overrides both.
     in_repo = HERE.parents[1]
@@ -51,19 +54,6 @@ def load_config(path: Path | None) -> dict:
         if (in_repo / ".agents/plugins/marketplace.json").exists()
         else Path.home() / "workspace/projects/twojstar"
     )
-
-    cfg_path = None
-    if path:
-        try:
-            cfg_path = path.expanduser().resolve()
-            cfg_path.relative_to(in_repo.resolve())
-        except ValueError:
-            raise SystemExit(
-                f"{path}: config path must be within {in_repo.resolve()}"
-            ) from None
-    cfg = load_json(cfg_path) if cfg_path else {}
-    if not isinstance(cfg, dict):
-        raise SystemExit(f"{path}: config must be a JSON object")
     cfg.setdefault("repo", str(default_repo))
     cfg.setdefault("skills", {})
     cfg.setdefault("mcps", {})
@@ -132,7 +122,7 @@ def frontmatter_description(skill_md: Path) -> str:
     m = re.match(r"---\n(.*?)\n---", text, re.DOTALL)
     if m:
         block = re.search(
-            r"^description:\s*[|>][-+]?\s*\n((?:[ \t]+.*\n?)+)",
+            r"^description:\s*[|>][-+]?\s*\n((?:[ \t]+.*\n?|\n)+)",
             m.group(1),
             re.MULTILINE,
         )
@@ -153,7 +143,21 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
     """dest dir -> {files: {rel: bytes}, meta}"""
     scfg = cfg["skills"]
     wanted = scfg.get("plugins", "all")
-    exclude = set(scfg.get("exclude", []))
+    exclude = scfg.get("exclude", [])
+    # A typo must not shrink the plan: --write deletes whatever falls out of it.
+    names = {p["name"] for p in plugins}
+    if wanted != "all" and not (
+        isinstance(wanted, list) and all(n in names for n in wanted)
+    ):
+        raise SystemExit(
+            f'skills.plugins: expected "all" or a list from {sorted(names)}, '
+            f"got {wanted!r}"
+        )
+    known = {f"{p['name']}/{s.name}" for p in plugins for s in p["skills"]}
+    if not isinstance(exclude, list) or any(e not in known for e in exclude):
+        raise SystemExit(
+            f"skills.exclude: expected '<plugin>/<skill>', got {exclude!r}"
+        )
     plan = {}
     for p in plugins:
         if wanted != "all" and p["name"] not in wanted:
@@ -167,8 +171,10 @@ def skill_plan(cfg, plugins) -> dict[Path, dict]:
                 if f.is_symlink() or not f.is_file():
                     continue  # never follow links out of the skill dir
                 rel = f.relative_to(skill)
-                if rel.parts[0] == "agents" or "__pycache__" in rel.parts:
-                    continue  # agents/openai.yaml: other clients' metadata
+                # agents/openai.yaml is other clients' metadata; other files
+                # under agents/ are skill resources.
+                if rel == Path("agents/openai.yaml") or "__pycache__" in rel.parts:
+                    continue
                 files[str(rel)] = f.read_bytes()
             desc = frontmatter_description(skill / "SKILL.md").replace('"', "'")
             # A source skill.yaml is the author's own Muse metadata; keep it.

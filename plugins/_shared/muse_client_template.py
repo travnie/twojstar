@@ -42,7 +42,6 @@ class Client:
             or not endpoint.hostname
             or endpoint.username
             or endpoint.password
-            or endpoint.query
             or endpoint.fragment
             or endpoint.port not in (None, 443)
         ):
