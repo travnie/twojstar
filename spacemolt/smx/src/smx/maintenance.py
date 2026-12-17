@@ -29,8 +29,8 @@ VERSION_RE = re.compile(r"SpaceMolt CLI v?([0-9]+(?:\.[0-9]+)+)", re.IGNORECASE)
 USER_AGENT = f"spacemolt-smx/{__version__}"
 # Last backend release exercised end-to-end, versus newest source-reviewed v2.
 # Do not call source review a binary smoke test.
-TESTED_BACKEND = "1.5.93"
-SOURCE_REVIEWED_BACKEND = "1.5.151"
+TESTED_BACKEND = "1.5.160"
+SOURCE_REVIEWED_BACKEND = "1.5.160"
 
 
 @dataclass(frozen=True)
