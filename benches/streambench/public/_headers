@@ -7,3 +7,9 @@
 
 /portable.html
   ! Content-Security-Policy
+
+/index.md
+  Link: <https://streambench.bartek.lol/>; rel="canonical"
+
+/portable
+  X-Robots-Tag: noindex

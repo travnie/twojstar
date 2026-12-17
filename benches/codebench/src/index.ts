@@ -92,8 +92,10 @@ class InjectHead {
       + `<meta property="og:title" content="${TITLE}">`
       + `<meta property="og:description" content="${DESCRIPTION}">`
       + `<meta property="og:url" content="${SITE_URL}">`
-      + `<meta property="og:image" content="${SITE_URL}apple-touch-icon.png">`
-      + '<meta name="twitter:card" content="summary">'
+      + `<meta property="og:image" content="${SITE_URL}og.png">`
+      + '<meta property="og:image:width" content="1200">'
+      + '<meta property="og:image:height" content="630">'
+      + '<meta name="twitter:card" content="summary_large_image">'
       + `<meta name="twitter:title" content="${TITLE}">`
       + `<meta name="twitter:description" content="${DESCRIPTION}">`
       + `<script type="application/ld+json">${SCHEMA}</script>`
@@ -204,6 +206,9 @@ Sitemap: ${SITE_URL}sitemap.xml
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!portable || name !== "content-security-policy") headers.set(name, value);
     }
+
+    if (url.pathname === "/index.md") headers.set("link", `<${SITE_URL}>; rel="canonical"`);
+    if (url.pathname.startsWith("/portable")) headers.set("x-robots-tag", "noindex");
 
     const type = headers.get("content-type") ?? "";
     if (url.pathname === "/" && asset.ok && type.includes("text/html")) {

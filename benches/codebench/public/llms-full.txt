@@ -52,4 +52,4 @@ Website icons: optional direct /favicon.ico lookup; CORS required.
 
 - [Streambench](https://streambench.bartek.lol/): IPTV, radio, HLS and playlist workshop.
 - [Doc Bench](https://docbench.bartek.lol/): local-first document and PDF studio.
-- [Weather](https://weather.travny.workers.dev/): local weather ensemble.
+- [Weather](https://weather.bartek.lol/): local weather ensemble.

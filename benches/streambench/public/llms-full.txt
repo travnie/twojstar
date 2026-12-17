@@ -46,5 +46,5 @@ On browser hosts implementing WebMCP, Streambench exposes `read_stream_state`, `
 - [TVP IPTV](https://bartek.lol/tv/playlist.m3u): fresh TVP playlist endpoint.
 - [Codebench](https://codebench.bartek.lol/): QR and code utility.
 - [Doc Bench](https://docbench.bartek.lol/): local-first document and PDF studio.
-- [Weather](https://weather.travny.workers.dev/): local weather ensemble.
-- [Feeds](https://trvny.github.io/feedseek/): feed directory and generated RSS/Atom feeds.
+- [Weather](https://weather.bartek.lol/): local weather ensemble.
+- [Feeds](https://rss.bartek.lol/): feed directory and generated RSS/Atom feeds.

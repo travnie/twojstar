@@ -23,6 +23,8 @@ function page({ url, name, summary, schema, content, parent = "" }) {
 <meta name="description" content="${escape(summary)}">
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${app}">
 <meta property="og:title" content="${escape(name)} | ${app}">
 <meta property="og:description" content="${escape(summary)}">
 <meta property="og:url" content="${url}">
@@ -32,6 +34,7 @@ ${socialImage ? `<meta property="og:image" content="${origin + socialImage}">
 <script type="application/ld+json">${json({
   "@context": "https://schema.org", name, description: summary, url, inLanguage: "en",
   isPartOf: { "@type": "WebSite", name: app, url: origin + "/" },
+  creator: { "@type": "Person", "@id": "https://bartek.lol/#creator", name: "Bartek", url: "https://bartek.lol/about/" },
   ...schema,
 })}</script>
 <style>

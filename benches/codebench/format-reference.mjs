@@ -54,6 +54,7 @@ const formats = {
 export const guide = {
   app: "Codebench",
   origin: "https://codebench.bartek.lol",
+  socialImage: "/og.png",
   path: "/barcodes/",
   title: "Barcode symbology guide",
   description: "Explore linear, postal, stacked and matrix barcodes. Learn what each symbol encodes and open a working example in Codebench.",
