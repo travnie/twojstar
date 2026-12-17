@@ -396,12 +396,17 @@ class MaintenanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             backend = Path(tmp) / "spacemolt"
             backend.write_bytes(b"x")
-            with patch("smx.maintenance.resolve_backend", return_value=str(backend)), \
-                 patch("smx.maintenance.backend_version", return_value="999.0.0"):
+            with (
+                patch("smx.maintenance.resolve_backend", return_value=str(backend)),
+                patch.multiple("smx.maintenance", TESTED_BACKEND="1.5.100", SOURCE_REVIEWED_BACKEND="1.5.101"),
+                patch("smx.maintenance.backend_version", return_value="1.5.100") as version,
+            ):
+                self.assertFalse(backend_status(online=False)["newer_than_tested"])
+                version.return_value = "1.5.101"
                 status = backend_status(online=False)
             self.assertTrue(status["newer_than_tested"])
-            self.assertEqual(status["tested"], "1.5.93")
-            self.assertEqual(status["source_reviewed"], "1.5.151")
+            self.assertEqual(status["tested"], "1.5.100")
+            self.assertEqual(status["source_reviewed"], "1.5.101")
 
 
 if __name__ == "__main__":
