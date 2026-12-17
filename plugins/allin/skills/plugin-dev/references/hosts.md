@@ -4,14 +4,14 @@ How a house-layout plugin (`.claude-plugin/` + `.codex-plugin/` + `.mcp.json` + 
 
 ## Where to look things up
 
-Only `xai-docs` ships in this plugin. For the rest, **don't assume a connector exists**: if the session's tool list happens to have it, use it; otherwise WebFetch the official pages. Mention the connector to the user as an optional faster path, nothing more.
+Only `xai-docs` and `google-developer` ship in this plugin. For the rest, **don't assume a connector exists**: if the session's tool list happens to have it, use it; otherwise WebFetch the official pages. Mention the connector to the user as an optional faster path, nothing more.
 
 | Host | Official docs | Optional connector, if the user has it |
 |---|---|---|
 | Grok Build | docs.x.ai/build | `xai-docs` (bundled) |
 | GitHub Copilot CLI / cloud agent / VS Code | docs.github.com/en/copilot (`cli-plugin-reference`, `add-skills`) | GitHub MCP `github_support_docs_search` |
-| Google Antigravity (`agy`, App, IDE) | antigravity.google/docs (`plugins`, `build-plugins`, `skills`, `mcp`, `hooks`) | Google Developer Knowledge MCP `developerknowledge.googleapis.com/mcp` |
-| Gemini CLI | geminicli.com/docs (`extensions/reference`, `cli/skills`) | Google Developer Knowledge MCP |
+| Google Antigravity (`agy`, App, IDE) | antigravity.google/docs (`plugins`, `build-plugins`, `skills`, `mcp`, `hooks`) | `google-developer` (bundled; `developerknowledge.googleapis.com/mcp`) |
+| Gemini CLI | geminicli.com/docs (`extensions/reference`, `cli/skills`) | `google-developer` (bundled) |
 | Microsoft 365 Copilot / Copilot Cowork | learn.microsoft.com/microsoft-365-copilot/cowork/cowork-plugin-development | Microsoft Learn MCP `learn.microsoft.com/api/mcp` |
 
 ## Compatibility at a glance

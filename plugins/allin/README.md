@@ -39,7 +39,7 @@ connection reuse or registered App bindings in the target host.
 - **Antigravity:** `agy plugin import claude`, or the `.antigravity-plugin/` + `mcp_config.json` overlay from the account build. **Gemini CLI:** needs a `gemini-extension.json`. Neither overlay is kept in this repo: both would duplicate the `mcp.json` URL list.
 - **Grok Build, Copilot CLI:** load this plugin as a Claude Code plugin, no extra files.
 
-Docs for hosts without a bundled MCP (GitHub Copilot, Antigravity, Gemini CLI, M365) are fetched from their official sites; the GitHub and Microsoft Learn connectors are used only if the session already has them.
+Docs for hosts without a bundled MCP (GitHub Copilot, Antigravity, M365) are fetched from their official sites; the GitHub and Microsoft Learn connectors are used only if the session already has them.
 
 Related, not duplicated: `skill-creator-v2` (SKILL.md authoring, packaging, claude.ai compat), built-in `plugin-authoring` (mods), `product-self-knowledge` (plans, pricing), `cloudflare` (Worker hosting).
 
