@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import runpy
 import stat
 import struct
 import tempfile
@@ -96,6 +97,9 @@ class StrictLoader(yaml.SafeLoader):
                     raise ValueError(f"duplicate/merged metadata key: {key.value}")
                 seen.add(key.value)
         return super().construct_mapping(node, deep=deep)
+
+
+WRITE_OVERLAYS = runpy.run_path(str(Path(__file__).resolve().parents[2] / "_shared" / "host_overlays.py"))["write_overlays"]
 
 
 def parse_yaml(text: str) -> dict:
@@ -360,6 +364,7 @@ def stage(source: Path, target: Path, apps: dict[str, str] | None = None) -> Non
         json.dumps(legacy, indent=2) + "\n",
         encoding="utf-8",
     )
+    WRITE_OVERLAYS(target, manifest, config["mcpServers"])
 
 
 def package(output: Path, apps: dict[str, str] | None = None) -> dict:
