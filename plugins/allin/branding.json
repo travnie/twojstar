@@ -27,6 +27,9 @@
     },
     "mdn-docs": {
       "logo": "./assets/icon.svg"
+    },
+    "google-developer": {
+      "logo": "./assets/icon.svg"
     }
   },
   "skills": {
