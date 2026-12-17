@@ -42,7 +42,7 @@ if (!source.includes('const SITE_URL = "https://codebench.bartek.lol/";')) {
   throw new Error("Codebench canonical origin is incorrect");
 }
 if (!source.includes('if (url.pathname === "/index.html")') || source.includes("WORKERS_HOST")) {
-  throw new Error("Codebench workers.dev must serve directly without redirecting to trfny.com");
+  throw new Error("Codebench workers.dev must serve directly without redirecting to the canonical host");
 }
 if (!source.includes('rel="alternate" type="text/markdown" href="/index.md"')) throw new Error("Markdown alternate is missing");
 if (!source.includes('rel="alternate" type="text/plain" href="/llms.txt"')) throw new Error("llms.txt alternate discovery link is missing");

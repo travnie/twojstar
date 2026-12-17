@@ -194,7 +194,9 @@
     renderBarcode();
   });
   rebuild();
-  const initialFormat = new URLSearchParams(location.search).get("format");
+  // #format= keeps one crawlable app URL; ?format= stays for old links.
+  const initialFormat = new URLSearchParams(location.hash.slice(1)).get("format")
+    ?? new URLSearchParams(location.search).get("format");
   if (initialFormat && [...type.options].some((option) => option.value === initialFormat)) {
     goTab("bar");
     type.value = initialFormat;

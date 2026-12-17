@@ -12,7 +12,7 @@
 [![Latest](https://img.shields.io/github/v/release/travnie/twojstar?display_name=tag&include_prereleases&style=for-the-badge&label=latest&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest) [![license](https://img.shields.io/github/license/travnie/twojstar?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 [![Codebench](https://img.shields.io/badge/Codebench-barcodes-111827?style=flat-square&logo=qrcode&logoColor=white)](https://codebench.bartek.lol) [![Streambench](https://img.shields.io/badge/Streambench-media-7c3aed?style=flat-square&logo=vlcmediaplayer&logoColor=white)](https://streambench.bartek.lol) [![Docbench](https://img.shields.io/badge/Docbench-docs_%26_PDF-b45309?style=flat-square&logo=googledocs&logoColor=white)](https://docbench.bartek.lol)
-[![Weather](https://img.shields.io/badge/Weather-Ko%C5%9Bcielec-16a34a?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://weather.trfny.com)
+[![Weather](https://img.shields.io/badge/Weather-Ko%C5%9Bcielec-16a34a?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://weather.bartek.lol)
 
 </div>
 
@@ -23,7 +23,7 @@
 | 项目 | 入口 | 用途 |
 | --- | --- | --- |
 | 🔲 **Benches** | [`benches/`](benches/) · [![下载 Benches ZIP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/benches-portable.zip) · [Codebench](https://codebench.bartek.lol) · [Docbench](https://docbench.bartek.lol) · [Streambench](https://streambench.bartek.lol) | 浏览器端二维码/条形码、文档/PDF 与媒体处理工具。 |
-| 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.trfny.com](https://weather.trfny.com) | 多来源天气、空气质量与 IMGW 预警（Kościelec/Chrzanów）；提供网页、JSON、Atom。 |
+| 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.bartek.lol](https://weather.bartek.lol) | 多来源天气、空气质量与 IMGW 预警（Kościelec/Chrzanów）；提供网页、JSON、Atom。 |
 | 📰 **Feedboard** | [`feedboard/`](feedboard/) · [![下载 Feedboard ZIP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/feedboard.zip) | Windows 11 RSS/Atom/JSON Feed 小组件/提供器及小型设置应用。 |
 | 🛸 **SpaceMolt** | [`spacemolt/`](spacemolt/) · [`smx`](spacemolt/smx/) | 官方 v2 CLI 伴随与 SpaceMolt 工具。 |
 | 🌀 **Loopling** | [`pets/loopling/`](pets/loopling/) · [预览](pets/loopling/gallery/) | 程序生成的 ChatGPT/Codex 桌面宠物，含安装器、动画图集、预览与源素材。 |

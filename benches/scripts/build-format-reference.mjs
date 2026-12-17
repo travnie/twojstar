@@ -90,7 +90,7 @@ await Promise.all(formats.map(async ([id, entry]) => {
     parent: ` / <a href="${path}">${title}</a>`,
     content: `<h2>Using ${heading(entry)} in ${app}</h2>
 <p>${escape(use)}</p>
-<p><a class="action" href="/?format=${id}">${escape(action(entry))}</a></p>
+<p><a class="action" href="/#format=${id}">${escape(action(entry))}</a></p>
 ${sample ? `<h2>Example</h2><pre><code>${escape(sample)}</code></pre>` : ""}
 <p><a href="${escape(source)}">${heading(entry)} reference</a></p>`,
   }));

@@ -12,7 +12,7 @@
 [![Latest](https://img.shields.io/github/v/release/travnie/twojstar?display_name=tag&include_prereleases&style=for-the-badge&label=latest&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest) [![license](https://img.shields.io/github/license/travnie/twojstar?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 [![Codebench](https://img.shields.io/badge/Codebench-barcodes-111827?style=flat-square&logo=qrcode&logoColor=white)](https://codebench.bartek.lol) [![Streambench](https://img.shields.io/badge/Streambench-media-7c3aed?style=flat-square&logo=vlcmediaplayer&logoColor=white)](https://streambench.bartek.lol) [![Docbench](https://img.shields.io/badge/Docbench-docs_%26_PDF-b45309?style=flat-square&logo=googledocs&logoColor=white)](https://docbench.bartek.lol)
-[![Weather](https://img.shields.io/badge/Weather-Ko%C5%9Bcielec-16a34a?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://weather.trfny.com)
+[![Weather](https://img.shields.io/badge/Weather-Ko%C5%9Bcielec-16a34a?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://weather.bartek.lol)
 
 </div>
 
@@ -23,7 +23,7 @@
 | project | entry points | purpose |
 |---|---|---|
 | 🔳 **Benches** | [`benches/`](benches/) · [![Download Benches ZIP](https://img.shields.io/badge/Download%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/benches-portable.zip) · [Codebench](https://codebench.bartek.lol) · [Docbench](https://docbench.bartek.lol) · [Streambench](https://streambench.bartek.lol) | Browser-first QR/barcode, document/PDF and media workshops. |
-| 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.trfny.com](https://weather.trfny.com) | Multi-source weather, air-quality and IMGW alerts for Kościelec/Chrzanów, exposed as web, JSON and Atom. |
+| 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.bartek.lol](https://weather.bartek.lol) | Multi-source weather, air-quality and IMGW alerts for Kościelec/Chrzanów, exposed as web, JSON and Atom. |
 | 📰 **Feedboard** | [`feedboard/`](feedboard/) · [![Download Feedboard ZIP](https://img.shields.io/badge/Download%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/feedboard.zip) | Windows 11 feed widget/provider with RSS/Atom/JSON Feed support and a small settings app. |
 | 🛸 **SpaceMolt** | [`spacemolt/`](spacemolt/) · [`smx`](spacemolt/smx/) | Official v2 CLI companion and SpaceMolt tooling. |
 | 🌀 **Loopling** | [`pets/loopling/`](pets/loopling/) · [previews](pets/loopling/gallery/) | Procedurally generated ChatGPT/Codex desktop pet with installers, animation atlas, previews and source art. |
