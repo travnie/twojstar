@@ -40,7 +40,7 @@ EXPECTED_SKILLS = {
     "application-design-center",
 }
 EXPECTED_AUTH_MODES = {
-    "googleDeveloperKnowledge": "api_key_or_oauth",
+    "googleDeveloperKnowledge": "none",
     "googleCloudCli": "oauth",
     "googleCloudStorage": "oauth",
     "googleApplicationDesignCenter": "oauth",
@@ -52,7 +52,7 @@ EXPECTED_AUTH_MODES = {
     "geminiApiDocs": "none",
 }
 EXPECTED_AUTH_PROFILE_KEYS = {
-    "googleDeveloperKnowledge": {"mode", "preferred", "apiKey", "oauth"},
+    "googleDeveloperKnowledge": {"mode"},
     "googleCloudCli": {"mode", "oauth", "lifecycle"},
     "googleCloudStorage": {"mode", "oauth"},
     "googleApplicationDesignCenter": {"mode", "oauth", "lifecycle"},
@@ -263,13 +263,6 @@ def validate(root: Path):
             and oauth.get("readOnlyScopes") != expected_read_only
         ):
             raise ValueError(f"unexpected read-only OAuth scopes: {name}")
-
-    developer_key = auth_servers["googleDeveloperKnowledge"].get("apiKey")
-    if developer_key != {
-        "header": "X-Goog-Api-Key",
-        "env": "GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY",
-    }:
-        raise ValueError("unexpected Developer Knowledge API-key policy")
 
     names = set()
     for child in sorted((root / "skills").iterdir()):

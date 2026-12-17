@@ -72,8 +72,9 @@ OAuth scope and narrow access with IAM roles and MCP tool policies instead of
 inventing a narrower scope. Do not place the client secret in a repo-scoped
 config file.
 
-For Developer Knowledge, a local client can instead inject
-`GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY` as the `X-Goog-Api-Key` header.
+Developer Knowledge needs no authorization by default (verified live
+2026-12-17): connect it plain, with no OAuth client and no API key. An
+optional `X-Goog-Api-Key` header remains available for higher quota.
 
 ## Identity and permissions
 

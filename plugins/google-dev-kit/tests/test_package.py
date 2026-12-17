@@ -26,8 +26,8 @@ class PackageTests(unittest.TestCase):
         )
         self.assertEqual(auth["servers"]["geminiApiDocs"]["mode"], "none")
         self.assertEqual(
-            auth["servers"]["googleDeveloperKnowledge"]["apiKey"]["header"],
-            "X-Goog-Api-Key",
+            auth["servers"]["googleDeveloperKnowledge"]["mode"],
+            "none",
         )
         self.assertEqual(
             auth["servers"]["googleApiKeys"]["oauth"]["readOnlyScopes"],
@@ -142,11 +142,11 @@ class PackageTests(unittest.TestCase):
             PACK.stage(ROOT, target)
             path = target / "mcp-auth.json"
             auth = json.loads(path.read_text())
-            auth["servers"]["googleDeveloperKnowledge"]["apiKey"]["value"] = "nope"
+            auth["servers"]["googleDeveloperKnowledge"]["apiKey"] = {"value": "nope"}
             path.write_text(json.dumps(auth))
             with self.assertRaisesRegex(
                 ValueError,
-                "unexpected Developer Knowledge API-key policy",
+                "unexpected MCP auth profile fields",
             ):
                 PACK.validate(target)
 
