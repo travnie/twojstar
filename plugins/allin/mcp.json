@@ -32,6 +32,10 @@
     "mdn-docs": {
       "type": "streamable-http",
       "url": "https://mcp.mdn.mozilla.net/"
+    },
+    "google-developer": {
+      "type": "streamable-http",
+      "url": "https://developerknowledge.googleapis.com/mcp"
     }
   }
 }
