@@ -1,14 +1,14 @@
 ---
 name: google-developer-knowledge
-description: Retrieve and verify Google developer docs, API signatures, CLI flags, IAM, quotas and product choices; diagnose Developer Knowledge MCP authentication or discover official Google skills.
+description: Retrieve and verify Google developer docs, API signatures, CLI flags, IAM, quotas and product choices via the no-auth Developer Knowledge MCP; discover official Google skills.
 license: Apache-2.0
 ---
 
 # Google Developer Knowledge
 
-- Discover connected `search_documents`, `get_documents`, `answer_query`; a declared MCP is not a connected tool.
+- Discover connected `search_documents`, `get_documents`, `answer_query`; a declared MCP is not a connected tool. The server needs no authorization by default: connect it plain, never ask for OAuth or an API key up front.
 - Exact APIs, flags, errors and IAM: search with 2–5 focused keywords, then fetch relevant documents using returned parent names unchanged. Conceptual synthesis: `answer_query`; on 429 use search. Cite returned official URIs, not the synthesis alone for exact syntax.
-- Empty/error/401/403 results are failed lookups. Do not confuse quota with OAuth. See [connection and REST fallback](references/connection.md).
+- Empty/error results are failed lookups. Do not confuse quota (429) with auth; a 401/403 on the default no-auth connection means the access model changed or a bad credential was injected. See [connection and REST fallback](references/connection.md).
 - Verify against resolved dependency versions; current docs do not prove an older project supports an API. Documentation tools cannot execute cloud, CLI or device operations.
 - Android → `android-compose`; Chrome/web → `chrome-web`. Cloud resource operations → `google-cloud-mcp`. Gemini and deeper Cloud implementation → Google Dev Kit if available. Otherwise discover the specific upstream recipe.
 

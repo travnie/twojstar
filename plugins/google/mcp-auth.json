@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "servers": {
+    "google-developer": {
+      "mode": "none"
+    },
+    "google-cloud-cli": {
+      "mode": "oauth"
+    },
+    "google-cloud-storage": {
+      "mode": "oauth"
+    },
+    "google-compute": {
+      "mode": "oauth"
+    },
+    "google-monitoring": {
+      "mode": "oauth"
+    }
+  }
+}
