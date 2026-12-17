@@ -34,6 +34,6 @@ On browser hosts that implement WebMCP, Code Bench exposes `read_code_state`, `s
 - [TRAVNY hub](https://bartek.lol/): family landing page.
 - [Streambench](https://streambench.bartek.lol/): IPTV, radio, HLS and playlist workshop.
 - [Doc Bench](https://docbench.bartek.lol/): local-first document and PDF studio.
-- [Weather](https://weather.travny.workers.dev/): local weather ensemble.
+- [Weather](https://weather.bartek.lol/): local weather ensemble.
 
 Website icons: optional direct /favicon.ico lookup; CORS required.

@@ -71,5 +71,5 @@ and file bytes.
 - [TRAVNY hub](https://bartek.lol/): family landing page.
 - [Streambench](https://streambench.bartek.lol/): IPTV, radio, HLS, M3U and XMLTV workshop.
 - [Codebench](https://codebench.bartek.lol/): local QR and barcode studio.
-- [Weather](https://weather.travny.workers.dev/): local weather ensemble.
-- [Feeds](https://trvny.github.io/feedseek/): feed directory and generated RSS/Atom feeds.
+- [Weather](https://weather.bartek.lol/): local weather ensemble.
+- [Feeds](https://rss.bartek.lol/): feed directory and generated RSS/Atom feeds.

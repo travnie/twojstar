@@ -30,8 +30,8 @@
   <g transform="translate(555 145)" font-family="system-ui, sans-serif">
     <text x="0" y="95" fill="#f4f7fa" font-size="88" font-weight="800" letter-spacing="-3">Streambench</text>
     <text x="2" y="165" fill="#55e6a5" font-size="34" font-weight="700">IPTV · RADIO · HLS · M3U</text>
-    <text x="2" y="242" fill="#bdc7d0" font-size="34">Warsztat do odtwarzania,</text>
-    <text x="2" y="288" fill="#bdc7d0" font-size="34">diagnostyki i porządkowania streamów.</text>
+    <text x="2" y="242" fill="#bdc7d0" font-size="30">Warsztat do odtwarzania,</text>
+    <text x="2" y="288" fill="#bdc7d0" font-size="30">diagnostyki i porządkowania streamów.</text>
     <rect x="0" y="340" width="480" height="3" fill="#55e6a5" opacity=".45"/>
     <text x="2" y="390" fill="#7f8c98" font-size="24">streambench.bartek.lol</text>
   </g>

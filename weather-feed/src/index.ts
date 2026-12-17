@@ -502,7 +502,7 @@ function discoveryResponse(pathname: string): Response | undefined {
     case "/sitemap.xml":
       return cachedResponse(SITEMAP, "application/xml; charset=utf-8", 86400);
     case "/index.md":
-      return cachedResponse(INDEX_MD, "text/markdown; charset=utf-8", 3600);
+      return cachedResponse(INDEX_MD, "text/markdown; charset=utf-8", 3600, { link: `<${SITE_ORIGIN}/>; rel="canonical"` });
     case "/llms.txt":
       return cachedResponse(LLMS, "text/plain; charset=utf-8", 3600);
     case "/llms-full.txt":
@@ -510,11 +510,12 @@ function discoveryResponse(pathname: string): Response | undefined {
   }
 }
 
-function cachedResponse(body: string, contentType: string, maxAge: number): Response {
+function cachedResponse(body: string, contentType: string, maxAge: number, extra: Record<string, string> = {}): Response {
   return new Response(body, {
     headers: {
       "content-type": contentType,
       "cache-control": `max-age=${maxAge}`,
+      ...extra,
     },
   });
 }

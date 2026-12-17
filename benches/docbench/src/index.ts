@@ -53,6 +53,8 @@ export default {
       headers.set("content-security-policy", policy.replace("connect-src 'self'", "connect-src 'self' https:"));
     }
 
+    if (pathname === "/index.md") headers.set("link", '<https://docbench.bartek.lol/>; rel="canonical"');
+    if (pathname.startsWith("/portable")) headers.set("x-robots-tag", "noindex");
     if (isHtml) {
       headers.set("cache-control", "no-cache");
     }
