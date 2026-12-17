@@ -194,10 +194,14 @@
     renderBarcode();
   });
   rebuild();
-  const initialFormat = new URLSearchParams(location.search).get("format");
-  if (initialFormat && [...type.options].some((option) => option.value === initialFormat)) {
+  const openFormat = (format: string | null): void => {
+    if (!format || ![...type.options].some((option) => option.value === format)) return;
     goTab("bar");
-    type.value = initialFormat;
+    type.value = format;
     type.dispatchEvent(new Event("change", { bubbles: true }));
-  }
+  };
+  // #format= keeps one crawlable app URL; ?format= stays for old links, read once.
+  const hashFormat = (): string | null => new URLSearchParams(location.hash.slice(1)).get("format");
+  openFormat(hashFormat() ?? new URLSearchParams(location.search).get("format"));
+  window.addEventListener("hashchange", () => openFormat(hashFormat()));
 })();

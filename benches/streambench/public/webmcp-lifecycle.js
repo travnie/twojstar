@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const ownershipKey = Symbol.for("trfny.benches.webmcp.owners");
+  const ownershipKey = Symbol.for("travny.benches.webmcp.owners");
   const existingOwners = globalThis[ownershipKey];
   const owners = existingOwners instanceof Map ? existingOwners : new Map();
   globalThis[ownershipKey] = owners;

@@ -736,7 +736,9 @@
     if (!pdfSave.disabled) pdfSave.click();
   });
 
-  const requestedFormat = new URLSearchParams(location.search).get("format");
+  // #format= keeps one crawlable app URL; ?format= stays for old links.
+  const requestedFormat = new URLSearchParams(location.hash.slice(1)).get("format")
+    ?? new URLSearchParams(location.search).get("format");
   const reference = globalThis.benchFormatReference;
   const example = reference?.get(requestedFormat);
   const initialTab = modeTabs.find((tab) => tab.dataset.mode === example?.mode)

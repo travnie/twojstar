@@ -333,8 +333,8 @@ test("warning feed Last-Modified changes when pruning removes older warnings", a
 });
 
 test("weather page advertises its canonical and llms surface", () => {
-  const html = renderPage("https://weather.trfny.com");
-  assert.match(html, /rel="canonical" href="https:\/\/weather\.trfny\.com\/"/);
+  const html = renderPage("https://weather.bartek.lol");
+  assert.match(html, /rel="canonical" href="https:\/\/weather\.bartek\.lol\/"/);
   assert.match(html, /rel="alternate" type="text\/markdown" href="\/index\.md"/);
   assert.match(html, /rel="alternate" type="text\/plain" href="\/llms\.txt"/);
   assert.match(html, /rel="describedby" href="\/llms\.txt"/);
@@ -370,7 +370,7 @@ test("weather page collapses long warning and change lists and keeps feed contro
     published: `2026-09-28T0${index}:00:00.000Z`,
   }));
   const html = renderPage(
-    "https://weather.trfny.com",
+    "https://weather.bartek.lol",
     { warnings } as unknown as CurrentState,
     entries,
   );
@@ -386,7 +386,7 @@ test("weather page collapses long warning and change lists and keeps feed contro
   assert.ok(footer > controls);
 });
 
-test("workers.dev serves the dashboard without depending on trfny.com", async () => {
+test("workers.dev serves the dashboard without depending on the canonical host", async () => {
   const env = { WEATHER_KV: { get: async () => null } } as unknown as Env;
   const response = await worker.fetch(new Request("https://weather.travny.workers.dev/"), env);
   assert.equal(response.status, 200);
@@ -408,7 +408,7 @@ test("weather discovery routes do not require storage", async () => {
 
   for (const [path, expectedUrl] of Object.entries(expected)) {
     const response = await worker.fetch(
-      new Request(`https://weather.trfny.com${path}`),
+      new Request(`https://weather.travny.workers.dev${path}`),
       {} as Env,
     );
     assert.equal(response.status, 200);
@@ -444,7 +444,7 @@ test("both dashboard aliases use durable canonicals and keep Atom identities", a
     summary: "An existing warning", published: "2026-10-01T12:00:00.000Z",
   };
   const env = { WEATHER_KV: { get: async (key: string) => key === "entries" ? [entry] : null } } as unknown as Env;
-  for (const host of [origin, "https://weather.trfny.com"]) {
+  for (const host of [origin, "https://weather.travny.workers.dev"]) {
     const dashboard = await worker.fetch(new Request(`${host}/`), env);
     assert.equal(dashboard.status, 200);
     assert.equal(dashboard.headers.get("location"), null);

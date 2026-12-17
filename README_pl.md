@@ -12,7 +12,7 @@
 [![Latest](https://img.shields.io/github/v/release/travnie/twojstar?display_name=tag&include_prereleases&style=for-the-badge&label=latest&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest) [![license](https://img.shields.io/github/license/travnie/twojstar?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 [![Codebench](https://img.shields.io/badge/Codebench-barcodes-111827?style=flat-square&logo=qrcode&logoColor=white)](https://codebench.bartek.lol) [![Streambench](https://img.shields.io/badge/Streambench-media-7c3aed?style=flat-square&logo=vlcmediaplayer&logoColor=white)](https://streambench.bartek.lol) [![Docbench](https://img.shields.io/badge/Docbench-docs_%26_PDF-b45309?style=flat-square&logo=googledocs&logoColor=white)](https://docbench.bartek.lol)
-[![Weather](https://img.shields.io/badge/Weather-Ko%C5%9Bcielec-16a34a?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://weather.trfny.com)
+[![Weather](https://img.shields.io/badge/Weather-Ko%C5%9Bcielec-16a34a?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://weather.bartek.lol)
 
 </div>
 
@@ -23,7 +23,7 @@
 | Projekt | Gdzie zajrzeć | Co robi |
 | --- | --- | --- |
 | 🔲 **Benches** | [`benches/`](benches/) · [![Pobierz Benches ZIP](https://img.shields.io/badge/Pobierz%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/benches-portable.zip) · [Codebench](https://codebench.bartek.lol) · [Docbench](https://docbench.bartek.lol) · [Streambench](https://streambench.bartek.lol) | Narzędzia przeglądarkowe do kodów QR/barcode, dokumentów/PDF i multimediów. |
-| 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.trfny.com](https://weather.trfny.com) | Pogoda z wielu źródeł, jakość powietrza i alerty IMGW dla Kościelca/Chrzanowa; web, JSON i Atom. |
+| 🌦️ **Weather Feed** | [`weather-feed/`](weather-feed/) · [weather.bartek.lol](https://weather.bartek.lol) | Pogoda z wielu źródeł, jakość powietrza i alerty IMGW dla Kościelca/Chrzanowa; web, JSON i Atom. |
 | 📰 **Feedboard** | [`feedboard/`](feedboard/) · [![Pobierz Feedboard ZIP](https://img.shields.io/badge/Pobierz%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/feedboard.zip) | Widżet i dostawca feedów RSS/Atom/JSON Feed dla Windows 11 z małą aplikacją ustawień. |
 | 🛸 **SpaceMolt** | [`spacemolt/`](spacemolt/) · [`smx`](spacemolt/smx/) | Oficjalny towarzysz CLI v2 i narzędzia SpaceMolt. |
 | 🌀 **Loopling** | [`pets/loopling/`](pets/loopling/) · [podglądy](pets/loopling/gallery/) | Proceduralnie generowany pet ChatGPT/Codex z instalatorami, atlasem animacji, podglądami i źródłami. |

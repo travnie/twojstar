@@ -4,7 +4,7 @@ export const WEBMCP_SCRIPT = String.raw`"use strict";
   if (!context?.registerTool) return;
 
   const runtime = globalThis;
-  const ownerKey = "__trfnyWeatherWebMcpLifecycle";
+  const ownerKey = "__travnyWeatherWebMcpLifecycle";
   const previous = runtime[ownerKey];
   if (previous && typeof previous.abort === "function") previous.abort();
 
