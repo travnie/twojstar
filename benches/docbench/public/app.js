@@ -737,27 +737,20 @@
   });
 
   // #format= keeps one crawlable app URL; ?format= stays for old links.
-  let untouchedText = editor.value;
-  function openLinkedFormat() {
-    const requestedFormat = new URLSearchParams(location.hash.slice(1)).get("format")
-      ?? new URLSearchParams(location.search).get("format");
-    const example = globalThis.benchFormatReference?.get(requestedFormat);
-    const tab = modeTabs.find((item) => item.dataset.mode === example?.mode)
-      || modeTabs.find((item) => item.classList.contains("active"))
-      || modeTabs[0];
-    // Later fragment changes never replace an opened file or edited text.
-    if (example?.mode === "document" && state.filename.startsWith("untitled.") && editor.value === untouchedText
-      && [...formatSelect.options].some((option) => option.value === requestedFormat)) {
-      formatSelect.value = requestedFormat;
-      eolSelect.value = example.eol;
-      editor.value = example.sample;
-      untouchedText = editor.value;
-      state.filename = `untitled.${textFormats.preferredExtension(requestedFormat)}`;
-      filenameLabel.textContent = state.filename;
-    }
-    activateModeTab(tab);
-    renderValidation();
+  const requestedFormat = new URLSearchParams(location.hash.slice(1)).get("format")
+    ?? new URLSearchParams(location.search).get("format");
+  const reference = globalThis.benchFormatReference;
+  const example = reference?.get(requestedFormat);
+  const initialTab = modeTabs.find((tab) => tab.dataset.mode === example?.mode)
+    || modeTabs.find((tab) => tab.classList.contains("active"))
+    || modeTabs[0];
+  if (example?.mode === "document" && [...formatSelect.options].some((option) => option.value === requestedFormat)) {
+    formatSelect.value = requestedFormat;
+    eolSelect.value = example.eol;
+    editor.value = example.sample;
+    state.filename = `untitled.${textFormats.preferredExtension(requestedFormat)}`;
+    filenameLabel.textContent = state.filename;
   }
-  openLinkedFormat();
-  window.addEventListener("hashchange", openLinkedFormat);
+  activateModeTab(initialTab);
+  renderValidation();
 })();
