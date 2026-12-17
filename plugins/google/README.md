@@ -23,7 +23,7 @@ Gemini implementation and deeper Cloud workflows → [Google Dev Kit](../google-
 ## Surfaces
 
 - **claude.ai chat / Cowork:** skills + the remote MCPs (each connected separately). Use Playwright Chromium for extension load tests when available.
-- **Claude Code / Codex:** same, plus `npx modern-web-guidance@latest` for Google's curated web guides. Developer Knowledge MCP works without authorization; an optional API key (`X-Goog-Api-Key`, for higher quota) belongs in the client's MCP config, never in this plugin. The four Cloud MCPs still need Google OAuth.
+- **Claude Code / Codex:** same, plus `npx modern-web-guidance@latest` for Google's curated web guides. Developer Knowledge MCP search works without authorization (`answer_query` needs a key); an optional API key (`X-Goog-Api-Key`) belongs in the client's MCP config, never in this plugin. The four Cloud MCPs still need Google OAuth.
 
 ## Upstream
 
