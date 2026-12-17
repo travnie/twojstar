@@ -6,7 +6,6 @@ import hashlib
 import json
 import math
 import re
-import runpy
 import stat
 import struct
 import tempfile
@@ -40,7 +39,7 @@ EXPECTED_SKILLS = {
     "application-design-center",
 }
 EXPECTED_AUTH_MODES = {
-    "googleDeveloperKnowledge": "api_key_or_oauth",
+    "googleDeveloperKnowledge": "none",
     "googleCloudCli": "oauth",
     "googleCloudStorage": "oauth",
     "googleApplicationDesignCenter": "oauth",
@@ -52,7 +51,7 @@ EXPECTED_AUTH_MODES = {
     "geminiApiDocs": "none",
 }
 EXPECTED_AUTH_PROFILE_KEYS = {
-    "googleDeveloperKnowledge": {"mode", "preferred", "apiKey", "oauth"},
+    "googleDeveloperKnowledge": {"mode"},
     "googleCloudCli": {"mode", "oauth", "lifecycle"},
     "googleCloudStorage": {"mode", "oauth"},
     "googleApplicationDesignCenter": {"mode", "oauth", "lifecycle"},
@@ -97,9 +96,6 @@ class StrictLoader(yaml.SafeLoader):
                     raise ValueError(f"duplicate/merged metadata key: {key.value}")
                 seen.add(key.value)
         return super().construct_mapping(node, deep=deep)
-
-
-WRITE_OVERLAYS = runpy.run_path(str(Path(__file__).resolve().parents[2] / "_shared" / "host_overlays.py"))["write_overlays"]
 
 
 def parse_yaml(text: str) -> dict:
@@ -264,13 +260,6 @@ def validate(root: Path):
         ):
             raise ValueError(f"unexpected read-only OAuth scopes: {name}")
 
-    developer_key = auth_servers["googleDeveloperKnowledge"].get("apiKey")
-    if developer_key != {
-        "header": "X-Goog-Api-Key",
-        "env": "GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY",
-    }:
-        raise ValueError("unexpected Developer Knowledge API-key policy")
-
     names = set()
     for child in sorted((root / "skills").iterdir()):
         if not child.is_dir() or child.is_symlink():
@@ -371,7 +360,6 @@ def stage(source: Path, target: Path, apps: dict[str, str] | None = None) -> Non
         json.dumps(legacy, indent=2) + "\n",
         encoding="utf-8",
     )
-    WRITE_OVERLAYS(target, manifest, config["mcpServers"])
 
 
 def package(output: Path, apps: dict[str, str] | None = None) -> dict:
