@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["public/file-routing.mjs"]
+  "include": ["public/file-routing.mjs", "public/tool-dispatch.mjs"]
 }

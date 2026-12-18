@@ -8,6 +8,7 @@ import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,
   extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";
 import { createFileStore, adjacentVisibleId, createFileIngress, childFolders, importLocalFile } from "./file-store.mjs";
 import { isTextFile, resolveFileTool } from "./file-routing.mjs";
+import { dispatchToTool } from "./tool-dispatch.mjs";
 import { countDocumentStats } from "./token-counter-core.mjs";
 import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";
 import { sha256File, findDuplicateGroups } from "./file-hash.mjs";
@@ -865,12 +866,14 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
   const checked = new Set();
   let entryController = null;
   let previewedEntry = null;
+  let entryToolButton = null;
   const selectedEntries = () => [...checked].map((id) => result.entries[id]);
   function refreshActions() {
     const running = zipJobs.has(target);
     verifyChecked.disabled = !checked.size || running;
     extractChecked.disabled = (wasm ? Boolean(batchReason) : !checked.size) || running;
     downloadAllZip.disabled = Boolean(batchReason) || running;
+    if (entryToolButton) entryToolButton.disabled = running || openingTool;
     for (const button of listNode.querySelectorAll(".files-zip-preview-button")) button.disabled = running;
   }
   function report(message) {
@@ -896,11 +899,35 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
     if (job && !job.committing) job.controller.abort();
   });
 
+  function clearEntryToolButton() {
+    entryToolButton?.remove();
+    entryToolButton = null;
+  }
+
+  async function openEntryInTool(button, action, file, isCurrent) {
+    if (openingTool) return;
+    openingTool = true;
+    button.disabled = true;
+    const reportStatus = (message, failed = false) => {
+      if (!isCurrent()) return;
+      entryStatus.textContent = message;
+      entryStatus.classList.toggle("files-error", failed);
+    };
+    reportStatus("Opening in specialist tool…");
+    try {
+      await dispatchToTool(action, file, { doc: document, sheet: inspectorSheet, setStatus: reportStatus });
+    } finally {
+      openingTool = false;
+      if (isCurrent()) button.disabled = zipJobs.has(target);
+    }
+  }
+
   function closeEntryPreview(restoreFocus = false) {
     if (!entryController) return;
     const controller = entryController;
     controller.abort();
     entryController = null;
+    clearEntryToolButton();
     nestedPreviews.delete(entryBody);
     releasePreview(entryBody);
     entryView.hidden = true;
@@ -933,6 +960,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
     entryController = controller;
     previewedEntry = item.sourceIndex;
     const isCurrent = () => !controller.signal.aborted && isCurrentPreview(target, revision);
+    clearEntryToolButton();
     entryTitle.textContent = item.path;
     entryStatus.textContent = "Preparing preview…";
     box.hidden = true;
@@ -955,10 +983,23 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       const extracted = new File([output], item.name);
       const info = await inspectLocalFile(extracted);
       if (!isCurrent()) return;
+      const action = resolveFileTool(info, extracted.size);
+      if (action) {
+        clearEntryToolButton();
+        const button = element("button", "button compact", action.label);
+        button.type = "button";
+        button.disabled = zipJobs.has(target) || openingTool;
+        button.addEventListener("click", () => {
+          if (openingTool || zipJobs.has(target) || !isCurrent()) return;
+          void openEntryInTool(button, action, extracted, isCurrent);
+        });
+        entryToolButton = button;
+        entryHeader.append(button);
+      }
       if (info.format === "pdf" && info.signature === "pdf") {
         await renderPdfEntryPreview(extracted, entryBody, isCurrent, controller.signal);
-      } else if (resolveFileTool(info, extracted.size)?.mode === "pdf") {
-        emptyPreview("Extract this file to open it in PDF tools.", entryBody);
+      } else if (action?.mode === "pdf") {
+        emptyPreview("Converted to PDF locally when opened in the PDF tools.", entryBody);
       } else if (["zip", "tar", "sevenz", "rar"].includes(info.format) || isCompressedTar(extracted, info)) {
         if (depth >= MAX_NESTED_ARCHIVES) {
           emptyPreview("Nested archive depth limit reached. Extract this archive to browse it separately.", entryBody);
@@ -1476,7 +1517,7 @@ async function renderPdfEntryPreview(file, target, isCurrent, signal) {
     await page.render({ canvasContext: context, viewport, background: "#ffffff" }).promise;
     if (!isCurrent()) return;
     target.append(
-      element("p", "files-note", `Page 1 of ${pdf.numPages}, rendered locally from the archive entry. Extract to use full PDF tools.`),
+      element("p", "files-note", `Page 1 of ${pdf.numPages}, rendered locally from the archive entry. Open in PDF tools for the full document.`),
       canvas,
     );
   } catch (error) {
@@ -1659,29 +1700,7 @@ async function openInTool() {
   toolButton.disabled = true;
   setStatus("Opening in specialist tool…");
   try {
-    const request = new CustomEvent(action.event, {
-      cancelable: true,
-      detail: { file: entry.file, openPromise: null },
-    });
-    if (document.dispatchEvent(request)) {
-      setStatus("The selected tool is not ready. Try again.", true);
-      return;
-    }
-    if (!request.detail.openPromise) {
-      setStatus("The selected tool did not acknowledge opening.", true);
-      return;
-    }
-    const result = await request.detail.openPromise;
-    if (!result?.ok) {
-      setStatus(result?.error || "File opening was canceled.", !result?.cancelled);
-      return;
-    }
-    if (inspectorSheet.open) inspectorSheet.close();
-    document.dispatchEvent(new CustomEvent("docbench:activate-workspace", {
-      detail: { mode: action.mode },
-    }));
-  } catch (error) {
-    setStatus(error?.message || "Could not open this file.", true);
+    await dispatchToTool(action, entry.file, { doc: document, sheet: inspectorSheet, setStatus });
   } finally {
     openingTool = false;
     toolButton.disabled = false;
