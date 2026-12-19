@@ -17,7 +17,10 @@ public sealed class AiRestoreEffect : PropertyBasedBitmapEffect
     // has a strict 34-pixel low-resolution receptive-field radius.
     private const int ContextRadius = 34;
     private const int CoreTileSize = RestorationMath.CoreTileSize;
-    private const int MaxCachedTiles = 8;
+    // A restored 128 px core tile is 3 float planes = 192 KiB; 1024 tiles cap the cache near 192 MiB.
+    private const int MaxCachedTilesLimit = 1024;
+    private const int MinCachedTiles = 16;
+    private int maxCachedTiles = MinCachedTiles;
     private const string ModelFileName = "realesr-general-x4v3.onnx";
 
     private static readonly Lazy<RealEsrganSession> SharedSession =
@@ -55,6 +58,9 @@ public sealed class AiRestoreEffect : PropertyBasedBitmapEffect
     {
         renderInfo.OutputPixelFormat = PixelFormats.Bgra32;
         sourceBitmap = Environment.GetSourceBitmap<ColorBgra32>();
+        long imageTiles = (long)((sourceBitmap.Size.Width + CoreTileSize - 1) / CoreTileSize) *
+            ((sourceBitmap.Size.Height + CoreTileSize - 1) / CoreTileSize);
+        maxCachedTiles = (int)Math.Clamp(imageTiles, MinCachedTiles, MaxCachedTilesLimit);
         tileCache.Clear();
         while (tileOrder.TryDequeue(out _))
         {
@@ -181,7 +187,7 @@ public sealed class AiRestoreEffect : PropertyBasedBitmapEffect
     private void TrimTileCache()
     {
         ICollection<KeyValuePair<TileKey, Lazy<RestoredTile>>> cacheEntries = tileCache;
-        while (tileCache.Count > MaxCachedTiles &&
+        while (tileCache.Count > maxCachedTiles &&
                tileOrder.TryDequeue(out KeyValuePair<TileKey, Lazy<RestoredTile>> oldest))
         {
             cacheEntries.Remove(oldest);
