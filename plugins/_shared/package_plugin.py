@@ -17,7 +17,9 @@ from urllib.parse import urlparse
 import yaml
 
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
-WRITE_OVERLAYS = runpy.run_path(str(Path(__file__).with_name("host_overlays.py")))["write_overlays"]
+_OVERLAYS = runpy.run_path(str(Path(__file__).with_name("host_overlays.py")))
+WRITE_OVERLAYS = _OVERLAYS["write_overlays"]
+validate_headers = _OVERLAYS["validate_headers"]
 
 
 class StrictSafeLoader(yaml.SafeLoader):
@@ -147,24 +149,6 @@ def validate(root: Path) -> tuple[dict, dict | None]:
     if not any(path.is_file() for path in root.rglob("LICENSE*")):
         raise ValueError("plugin package must include license text")
     return manifest, mcp
-
-
-HEADER_NAME = re.compile(r"[A-Za-z0-9-]+")
-# Static, public request options only (e.g. X-MCP-Toolsets); credentials belong to host auth.
-SECRET_HEADERS = {"authorization", "proxy-authorization", "cookie", "x-api-key"}
-
-
-def validate_headers(name: str, headers) -> None:
-    if headers is None:
-        return
-    if not isinstance(headers, dict) or not headers:
-        raise ValueError(f"{name}: headers must be a non-empty object")
-    for key, value in headers.items():
-        if not HEADER_NAME.fullmatch(key) or not isinstance(value, str) or not value or "${" in value:
-            raise ValueError(f"{name}: invalid header {key!r}")
-        lowered = key.lower()
-        if lowered in SECRET_HEADERS or any(word in lowered for word in ("token", "secret", "password")):
-            raise ValueError(f"{name}: credential header {key!r} is not allowed")
 
 
 def claude_server(server: dict) -> dict:

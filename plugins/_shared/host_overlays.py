@@ -9,11 +9,30 @@ Sources stay canonical (plugin.json, mcp.json); packagers call write_overlays() 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ANTIGRAVITY_SCHEMA = "https://antigravity.google/schemas/v1/plugin.json"
 # Antigravity's schema rejects unknown top-level keys; copy only these.
 ANTIGRAVITY_KEYS = ("name", "description", "version", "author", "homepage", "repository", "license", "keywords")
+
+
+HEADER_NAME = re.compile(r"[A-Za-z0-9-]+")
+# Static, public request options only (e.g. X-MCP-Toolsets); credentials belong to host auth.
+SECRET_HEADERS = {"authorization", "proxy-authorization", "cookie", "x-api-key"}
+
+
+def validate_headers(name: str, headers) -> None:
+    if headers is None:
+        return
+    if not isinstance(headers, dict) or not headers:
+        raise ValueError(f"{name}: headers must be a non-empty object")
+    for key, value in headers.items():
+        if not HEADER_NAME.fullmatch(key) or not isinstance(value, str) or not value or "${" in value:
+            raise ValueError(f"{name}: invalid header {key!r}")
+        lowered = key.lower()
+        if lowered in SECRET_HEADERS or any(word in lowered for word in ("token", "secret", "password")):
+            raise ValueError(f"{name}: credential header {key!r} is not allowed")
 
 
 def _with_headers(entry: dict, server: dict) -> dict:
