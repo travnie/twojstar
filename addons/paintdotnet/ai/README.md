@@ -6,7 +6,7 @@
 > **Validate / distribution:** [Paint.NET CI](../../../.github/workflows/paintdotnet-ci.yml) builds the plugin and model smoke tests; [release](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip).
 > **Boundary:** local inference only, no runtime model downloads/uploads; 1x restoration is shipped, document-resizing upscale remains a proposal.
 
-Local AI/restoration pack for Paint.NET. **AI Restore** stays the fast, small general default; **AI DeJPEG** and **AI Denoise** add stronger 1x restoration for compression artifacts and real-world noise without changing the canvas size.
+Local AI/restoration pack for Paint.NET; effects appear under **Effects > AI**. **AI Restore** stays the fast, small general default; **AI DeJPEG** and **AI Denoise** add stronger 1x restoration for compression artifacts and real-world noise without changing the canvas size.
 
 ## Profiles
 
@@ -26,7 +26,7 @@ Local AI/restoration pack for Paint.NET. **AI Restore** stays the fast, small ge
 Both effects reuse the same local ONNX Runtime, cancellation and bounded tile cache as AI Restore.
 
 - **AI DeJPEG** — FBCNN Color FP16. `Strength` controls FBCNN's compression-removal input; 50 is the default. The model runs at multiples of 25 and in-between values are interpolated from the two neighbouring cached levels, so dragging the slider inside a computed band is instant. Uses 16 px tile context and applies the model at the current image size.
-- **AI Denoise** — SCUNet Color Real-PSNR FP16. `Strength` blends the denoised result with the source; 75 is the default. Uses 128 px context to avoid SCUNet tile seams.
+- **AI Denoise** — SCUNet Color Real-PSNR FP16. `Strength` blends the denoised result with the source; 75 is the default. Uses 128 px context to avoid SCUNet tile seams. **Fast mode** (off by default) cuts the context to 32 px: about 4-5x faster per tile on CPU (measured 1.5 s vs 7.3 s for one tile), with a mean difference of 0.2/255 from the full-context result on a noisy test image.
 - Existing alpha is preserved; RGB inference never changes document dimensions.
 - No network access at runtime. Models are bundled and checksum-verified by CI.
 
