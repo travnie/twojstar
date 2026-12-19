@@ -920,7 +920,8 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       if (opened && dialog.open) dialog.close();
     } finally {
       openingTool = false;
-      if (isCurrent()) button.disabled = zipJobs.has(target);
+      // The user may have moved to another entry meanwhile; refresh whichever button is live.
+      refreshArchiveActions();
     }
   }
 
@@ -964,6 +965,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
     const isCurrent = () => !controller.signal.aborted && isCurrentPreview(target, revision);
     clearEntryToolButton();
     entryTitle.textContent = item.path;
+    entryStatus.classList.remove("files-error");
     entryStatus.textContent = "Preparing preview…";
     box.hidden = true;
     entryView.hidden = false;
@@ -1694,6 +1696,9 @@ function updateTool(entry, info) {
 }
 
 let openingTool = false;
+function refreshArchiveActions() {
+  for (const view of archiveViews.values()) view.refreshActions();
+}
 async function openInTool() {
   const entry = store.get(store.activeId());
   if (openingTool || !activeTool || !entry || activeTool.id !== entry.id) return;
@@ -1706,6 +1711,7 @@ async function openInTool() {
   } finally {
     openingTool = false;
     toolButton.disabled = false;
+    refreshArchiveActions();
   }
 }
 
