@@ -166,8 +166,18 @@
     // Conservative TOML-only signals; generic key=value text stays INI.
     // Signals avoid JSON shapes: named [[tables]], dotted keys with =,
     // unquoted datetimes and multiline basic/literal strings.
-    if (/^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/mu.test(source)) return "toml";
-    if (/^\s*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\s*=/mu.test(source)) return "toml";
+    if (/^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/mu.test(source)) {
+      // Valid JSON arrays-of-arrays ([[1]], [[true]]) must stay JSON.
+      try {
+        JSON.parse(source);
+        return null;
+      } catch {
+        return "toml";
+      }
+    }
+    // Dotted keys only count with a TOML-shaped value, so INI content such as
+    // "log.level=debug" keeps its INI detection.
+    if (/^\s*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\s*=\s*(?:["'\d\[{+-]|true\b|false\b|inf\b|nan\b)/mu.test(source)) return "toml";
     if (/^\s*[A-Za-z0-9_-]+\s*=\s*\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/mu.test(source)) return "toml";
     if (/^\s*[A-Za-z0-9_-]+\s*=\s*(?:'''|""")/mu.test(source)) return "toml";
     return null;
@@ -275,6 +285,77 @@
     return null;
   }
 
+  // smol-toml range-checks date fields but lets impossible calendar days
+  // (2020-02-30) roll over silently. Scan date tokens in value position,
+  // outside strings and comments, and reject impossible days.
+  function validateTomlCalendarDates(source) {
+    const text = String(source || "");
+    const daysInMonth = (year, month) => {
+      if (month === 2) {
+        const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+        return leap ? 29 : 28;
+      }
+      return [4, 6, 9, 11].includes(month) ? 30 : 31;
+    };
+    let state = "code";
+    let line = 1;
+    let lineStart = 0;
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text[i];
+      if (char === "\n") {
+        line += 1;
+        lineStart = i + 1;
+        if (state !== "mlBasic" && state !== "mlLiteral") state = "code";
+        continue;
+      }
+      if (state === "comment") continue;
+      if (state === "basic") {
+        if (char === "\\") i += 1;
+        else if (char === '"') state = "code";
+        continue;
+      }
+      if (state === "literal") {
+        if (char === "'") state = "code";
+        continue;
+      }
+      if (state === "mlBasic") {
+        if (char === "\\") i += 1;
+        else if (text.startsWith('"""', i)) { state = "code"; i += 2; }
+        continue;
+      }
+      if (state === "mlLiteral") {
+        if (text.startsWith("'''", i)) { state = "code"; i += 2; }
+        continue;
+      }
+      if (char === "#") { state = "comment"; continue; }
+      if (char === '"') {
+        if (text.startsWith('"""', i)) { state = "mlBasic"; i += 2; } else state = "basic";
+        continue;
+      }
+      if (char === "'") {
+        if (text.startsWith("'''", i)) { state = "mlLiteral"; i += 2; } else state = "literal";
+        continue;
+      }
+      const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.slice(i, i + 10));
+      if (!dateMatch) continue;
+      // Value position only: after =, [ or , (bare keys may look like dates).
+      let before = i - 1;
+      while (before >= 0 && (text[before] === " " || text[before] === "\t")) before -= 1;
+      if (before < 0 || !"=[,".includes(text[before])) continue;
+      const year = Number(dateMatch[1]);
+      const month = Number(dateMatch[2]);
+      const day = Number(dateMatch[3]);
+      if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+        return {
+          message: `Invalid calendar date ${dateMatch[0]}.`,
+          position: { line, column: i - lineStart + 1 },
+        };
+      }
+      i += 9;
+    }
+    return null;
+  }
+
   function detectFormat(name, text) {
     const filenameFormat = formatHintFromFilename(name);
     if (filenameFormat && filenameFormat !== "txt") return filenameFormat;
@@ -311,6 +392,7 @@
     xmlPreviewSource,
     xmlDoctypeMatchesRoot,
     detectFormat,
+    validateTomlCalendarDates,
     preferredExtension,
     labelFor,
     isRaw,
