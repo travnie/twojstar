@@ -102,6 +102,11 @@ internal sealed class ImageModelSession : IDisposable
             {
                 // Some GPU/driver combinations fail inside DirectML kernels (e.g. fp16 MatMul on GTX 1650).
                 // Switch this session to CPU for good and retry the same tile.
+                if (cancelRequested())
+                {
+                    throw new OperationCanceledException();
+                }
+
                 InferenceSession gpuSession = session;
                 session = CreateSession(allowGpu: false);
                 gpuSession.Dispose();
