@@ -4,7 +4,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 internal static class Program
 {

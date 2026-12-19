@@ -1,7 +1,7 @@
 using PaintDotNet;
 using System;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 public sealed class PluginSupportInfo : IPluginSupportInfo
 {

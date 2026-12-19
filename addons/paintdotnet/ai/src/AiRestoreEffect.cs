@@ -8,7 +8,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 [PluginSupportInfo(typeof(PluginSupportInfo))]
 public sealed class AiRestoreEffect : PropertyBasedBitmapEffect
@@ -33,7 +33,7 @@ public sealed class AiRestoreEffect : PropertyBasedBitmapEffect
     public AiRestoreEffect()
         : base(
             "AI Restore",
-            "Travny Paint.NET AI",
+            "Paint.NET AI",
             BitmapEffectOptions.Create() with { IsConfigurable = true })
     {
     }

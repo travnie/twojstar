@@ -1,7 +1,7 @@
 using PaintDotNet;
 using System;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 public sealed class PluginSupportInfo : IPluginSupportInfo
 {

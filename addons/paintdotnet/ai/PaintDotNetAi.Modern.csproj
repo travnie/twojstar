@@ -13,7 +13,7 @@
     <AssemblyTitle>C:\Program Files\paint.net\Effects\AIEffects</AssemblyTitle>
     <Description>C:\Program Files\paint.net\Effects\AIEffects</Description>
     <Company>trvny</Company>
-    <RootNamespace>Travny.PaintDotNet.AI</RootNamespace>
+    <RootNamespace>PaintDotNet.AI</RootNamespace>
     <Version>0.4.0</Version>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <Deterministic>false</Deterministic>

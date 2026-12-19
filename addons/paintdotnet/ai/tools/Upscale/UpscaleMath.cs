@@ -1,4 +1,4 @@
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 internal static class UpscaleMath
 {

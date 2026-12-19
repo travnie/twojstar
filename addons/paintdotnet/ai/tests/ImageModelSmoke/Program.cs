@@ -1,6 +1,6 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
-using Travny.PaintDotNet.AI;
+using PaintDotNet.AI;
 
 if (args.Length != 2)
 {

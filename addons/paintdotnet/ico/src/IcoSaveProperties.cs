@@ -2,7 +2,7 @@ using PaintDotNet.PropertySystem;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 internal static class IcoSaveProperties
 {

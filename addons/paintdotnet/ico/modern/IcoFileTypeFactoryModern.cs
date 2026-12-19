@@ -1,6 +1,6 @@
 using PaintDotNet.FileTypes;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 public sealed class IcoFileTypeFactoryModern : IFileTypeFactory
 {
