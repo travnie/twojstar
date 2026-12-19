@@ -186,3 +186,26 @@ test("ISO index normalizes the empty-extension separator in filenames", async ()
   assert.equal(readme.safe, true);
   assert.equal(await blob.slice(readme.start, readme.start + readme.originalSize).text(), "hello");
 });
+
+test("ISO index lists children of unsafe-named directories as hidden", async () => {
+  // The strict engine recurses into every directory so its entry set matches
+  // the library parser; children inherit safe=false through their full path.
+  const blob = new Blob([isoFixture({
+    rootRecords: [
+      isoDirectoryRecord({ extent: 21, size: SECTOR, flags: 0x02, name: "CON" }),
+    ],
+    files: new Map([
+      [21, isoDirectory(
+        isoDirectoryRecord({ extent: 21, size: SECTOR, flags: 0x02, name: [0] }),
+        isoDirectoryRecord({ extent: 20, size: SECTOR, flags: 0x02, name: [1] }),
+        isoDirectoryRecord({ extent: 22, size: 5, name: "INNER.TXT;1" }),
+      )],
+      [22, isoText("hello")],
+    ]),
+  })]);
+  const { entries } = await readIsoIndex(blob);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  assert.equal(byName.get("CON").safe, false);
+  assert.equal(byName.get("CON/INNER.TXT").safe, false);
+  assert.equal(byName.get("CON/INNER.TXT").originalSize, 5);
+});

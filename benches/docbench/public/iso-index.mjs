@@ -175,7 +175,11 @@ export async function readIsoIndex(blob, isCurrent = () => true) {
       };
       if (!directory && entry.start + record.size > blob.size) invalidIso("file extent extends beyond the image");
       pushEntry(entry);
-      if (directory && safe) await walk(record, fullPath, depth + 1);
+      // Recurse into every directory, even unsafe-named ones: children inherit
+      // safe=false through their full path, and the library parser lists them
+      // too — skipping them here would make the cooked cross-check reject the
+      // whole image over a subtree that is hidden either way.
+      if (directory) await walk(record, fullPath, depth + 1);
     }
   }
 

@@ -207,6 +207,32 @@ test("raw image declaring a multi-volume set is rejected", async () => {
   await assert.rejects(readIsoIndex(new Blob([rawFixture(cooked)])), /multi-volume raw images/u);
 });
 
+test("cooked image with an unsafe-named directory opens with the subtree hidden", async () => {
+  // Both parsers must list the same entries: the strict engine recurses into
+  // unsafe-named directories (children inherit safe=false) exactly like the
+  // library parser, so the cross-check agrees instead of rejecting the image.
+  const blob = new Blob([isoFixture({
+    rootRecords: [
+      isoDirectoryRecord({ extent: 21, size: SECTOR, flags: 0x02, name: "CON" }),
+      isoDirectoryRecord({ extent: 22, size: 5, name: "README.TXT;1" }),
+    ],
+    files: new Map([
+      [21, isoDirectory(
+        isoDirectoryRecord({ extent: 21, size: SECTOR, flags: 0x02, name: [0] }),
+        isoDirectoryRecord({ extent: 20, size: SECTOR, flags: 0x02, name: [1] }),
+        isoDirectoryRecord({ extent: 23, size: 3, name: "INNER.TXT;1" }),
+      )],
+      [22, isoText("hello")],
+      [23, isoText("abc")],
+    ]),
+  })]);
+  const { entries } = await readIsoIndex(blob);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  assert.equal(byName.get("CON").safe, false);
+  assert.equal(byName.get("CON/INNER.TXT").safe, false);
+  assert.equal(byName.get("README.TXT").safe, true);
+});
+
 test("extensionless names encoded with a trailing dot stay visible", async () => {
   // ISO writers emit "README.;1" for extensionless files; both parsers must
   // normalize the empty-extension separator to the same name.
