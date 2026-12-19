@@ -81,6 +81,7 @@ for (const [filename, content, expected] of [
   ["settings.txt", "title = \"demo\"\n[owner]\nname = \"Bartek\"", "ini"],
   ["settings.txt", "[[products]]\nname = \"Hammer\"", "toml"],
   ["settings.txt", "phys.color = \"orange\"", "toml"],
+  ["settings.txt", "[core]\nlog.level=debug", "ini"],
   ["settings.txt", "released = 1979-05-27T07:32:00Z", "toml"],
 ]) {
   assert.equal(formats.detectFormat(filename, content), expected, filename);
@@ -93,6 +94,28 @@ assert.equal(formats.formatFromContent("<svg xmlns=\"http://www.w3.org/2000/svg\
 assert.equal(formats.formatFromContent("key = \"value\"\n[section]\nother = 1"), "ini");
 assert.equal(formats.formatFromContent("[[tables]]\nkey = 1"), "toml");
 assert.equal(formats.formatFromContent("[[1,2]]"), "json");
+assert.equal(formats.formatFromContent("[[1]]"), "json");
+assert.equal(formats.formatFromContent("[[true]]"), "json");
+assert.equal(formats.formatFromContent("[[null]]"), "json");
+
+// smol-toml rolls impossible calendar days over silently; the editor
+// validates them from the source before parsing.
+assert.equal(formats.validateTomlCalendarDates("d = 2020-02-30")?.message, "Invalid calendar date 2020-02-30.");
+const calendarPosition = formats.validateTomlCalendarDates("d = 2020-02-30")?.position;
+assert.equal(calendarPosition?.line, 1);
+assert.equal(calendarPosition?.column, 5);
+assert.equal(formats.validateTomlCalendarDates("d = 2019-02-29") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-02-29"), null);
+assert.equal(formats.validateTomlCalendarDates("d = 2000-02-29"), null);
+assert.equal(formats.validateTomlCalendarDates("d = 1900-02-29") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-04-31") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-13-01") !== null, true);
+assert.equal(formats.validateTomlCalendarDates('s = "2020-02-30"'), null);
+assert.equal(formats.validateTomlCalendarDates("# d = 2020-02-30"), null);
+assert.equal(formats.validateTomlCalendarDates('s = """\n2020-02-30\n"""'), null);
+assert.equal(formats.validateTomlCalendarDates("d = [2020-02-30]") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 1979-05-27T07:32:00Z"), null);
+assert.equal(formats.validateTomlCalendarDates("2020-02-30 = 1"), null);
 
 assert.equal(formats.preferredExtension("toml"), "toml");
 assert.equal(formats.preferredExtension("svg"), "svg");

@@ -142,8 +142,10 @@ export function signatureFormat(input, descriptors = null) {
   if (starts(bytes, [0x28, 0xb5, 0x2f, 0xfd])) return "zstd";
   if (starts(bytes, [0x51, 0x46, 0x49, 0xfb])) return "qcow2";
   if (ascii(bytes, 0, 8) === "vhdxfile") return "vhdx";
-  // VDI: u32 signature 0xBEDA107F at 0x40, or the file-info text at 0.
-  if (starts(bytes, [0x7f, 0x10, 0xda, 0xbe], 0x40) || ascii(bytes, 0, 5) === "<<< O") return "vdi";
+  // VDI: u32 signature 0xBEDA107F at 0x40, or the full file-info marker at 0.
+  const vdiMarker = "<<< Oracle VM VirtualBox Disk Image >>>";
+  if (starts(bytes, [0x7f, 0x10, 0xda, 0xbe], 0x40)
+    || ascii(bytes, 0, vdiMarker.length) === vdiMarker) return "vdi";
   if (starts(bytes, [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])) return "png";
   if (starts(bytes, [0xff, 0xd8, 0xff])) return "jpeg";
   if (ascii(bytes, 0, 6) === "GIF87a" || ascii(bytes, 0, 6) === "GIF89a") return "gif";
@@ -245,6 +247,9 @@ function compatibleFormat(signature, hint) {
   if (signature === "ebml" && ["webm", "matroska"].includes(hint)) return true;
   if (signature === "udf" && hint === "iso") return true;
   if (signature === "iso" && hint === "udf") return true;
+  // A raw .img can carry any filesystem; a concrete ISO/UDF signature inside
+  // it is compatible with the generic disk-image hint.
+  if (["iso", "udf"].includes(signature) && hint === "img") return true;
   return false;
 }
 
