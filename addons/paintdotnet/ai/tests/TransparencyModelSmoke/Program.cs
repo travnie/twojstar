@@ -1,4 +1,4 @@
-using Travny.PaintDotNet.AI;
+using PaintDotNet.AI;
 if (args.Length != 1) throw new ArgumentException("Usage: TransparencyModelSmoke <u2netp.onnx>");
 static void Assert(bool valid, string message) {
     if (!valid) throw new InvalidDataException(message);

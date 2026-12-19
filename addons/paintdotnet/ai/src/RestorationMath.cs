@@ -1,6 +1,6 @@
 using System;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 internal static class RestorationMath
 {

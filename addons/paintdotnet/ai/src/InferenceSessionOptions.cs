@@ -2,7 +2,7 @@ using Microsoft.ML.OnnxRuntime;
 using System;
 using System.Collections.Generic;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 internal static class InferenceSessionOptions
 {

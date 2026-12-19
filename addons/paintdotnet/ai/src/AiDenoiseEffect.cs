@@ -2,7 +2,7 @@ using PaintDotNet;
 using System;
 using System.Threading;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 [PluginSupportInfo(typeof(PluginSupportInfo))]
 public sealed class AiDenoiseEffect : ImageRestorationEffectBase

@@ -1,4 +1,4 @@
-using Travny.PaintDotNet.AI;
+using PaintDotNet.AI;
 
 if (RestorationMath.CoreTileSize != 128)
 {
