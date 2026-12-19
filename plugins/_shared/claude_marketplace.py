@@ -11,9 +11,11 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import runpy
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
+VALIDATE_HEADERS = runpy.run_path(str(Path(__file__).with_name("host_overlays.py")))["validate_headers"]
 SOURCE = ROOT / ".agents/plugins/marketplace.json"
 TARGET = ROOT / ".claude-plugin/marketplace.json"
 
@@ -87,7 +89,7 @@ def catalog() -> tuple[dict, dict[Path, dict]]:
             "displayName": interface["displayName"],
             "category": entry.get("category", "Productivity"),
         }
-        servers: dict[str, dict[str, str]] = {}
+        servers: dict[str, dict] = {}
         config_path = root / "mcp.json"
         if config_path.is_file():
             config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -99,6 +101,9 @@ def catalog() -> tuple[dict, dict[Path, dict]]:
                 if parsed.scheme != "https" or not parsed.netloc:
                     raise ValueError(f"MCP endpoint must be HTTPS: {slug}/{key}")
                 servers[key] = {"type": "http", "url": url}
+                VALIDATE_HEADERS(f"{slug}/{key}", server.get("headers"))
+                if server.get("headers"):
+                    servers[key]["headers"] = dict(server["headers"])
         # With a plugin manifest present, Claude ignores marketplace-entry MCPs,
         # so the servers live in the generated manifest only.
         manifests[root / ".claude-plugin/plugin.json"] = claude_manifest(portable, slug, servers)

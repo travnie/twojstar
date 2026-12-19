@@ -2,7 +2,7 @@
 
 Discipline for driving a PR to merge *safely* — what must be true before merging, and the mistakes that merge over unaddressed feedback. The main skill covers committing/PR mechanics; this covers the gate in front of the merge.
 
-**Auth reality (read first).** The `/mcp/x/all` connector can verify pull-request review threads, while repository rulesets and check-run annotations still require capabilities the connector may not expose. Authed `gh` can run the full gate below. So:
+**Auth reality (read first).** The GitHub connector can verify pull-request review threads, while repository rulesets and check-run annotations still require capabilities the connector may not expose. Authed `gh` can run the full gate below. So:
 
 - **Connector-only chat:** use `pull_request_read` with `method=get_review_comments`, paginate with `perPage` and `after`, and inspect each returned thread's resolution state before merging. Use the other pull-request read methods for PR state/checks. Do **not** claim rulesets or CI annotations are verified unless the live MCP tool schema actually exposes them.
 - **Authed `gh` (sandbox with `GH_TOKEN`, or Claude Code):** the full gate below runs. Check auth first: `gh auth status`, or `gh api user -q .login` behind a proxy. In Claude Code cloud sessions `gh` is authed via the GitHub proxy, which only allows a pinned set of GraphQL operations: if a `--json` field or `gh api graphql` query gets a 403 `This GraphQL query is not enabled for this session`, use the REST equivalents (`gh api repos/{owner}/{repo}/pulls/N`, `.../pulls/N/reviews`, `.../commits/SHA/check-runs`, `.../rules/branches/BASE`) and say which gate items you could not verify.

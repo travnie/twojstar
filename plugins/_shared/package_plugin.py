@@ -17,7 +17,9 @@ from urllib.parse import urlparse
 import yaml
 
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
-WRITE_OVERLAYS = runpy.run_path(str(Path(__file__).with_name("host_overlays.py")))["write_overlays"]
+_OVERLAYS = runpy.run_path(str(Path(__file__).with_name("host_overlays.py")))
+WRITE_OVERLAYS = _OVERLAYS["write_overlays"]
+validate_headers = _OVERLAYS["validate_headers"]
 
 
 class StrictSafeLoader(yaml.SafeLoader):
@@ -115,6 +117,7 @@ def validate(root: Path) -> tuple[dict, dict | None]:
         parsed = urlparse(url) if isinstance(url, str) else None
         if not parsed or parsed.scheme != "https" or not parsed.netloc:
             raise ValueError(f"{name}: MCP URL must be HTTPS")
+        validate_headers(name, server.get("headers"))
 
     skills = root / "skills"
     if not skills.is_dir():
@@ -146,6 +149,14 @@ def validate(root: Path) -> tuple[dict, dict | None]:
     if not any(path.is_file() for path in root.rglob("LICENSE*")):
         raise ValueError("plugin package must include license text")
     return manifest, mcp
+
+
+def claude_server(server: dict) -> dict:
+    """Claude `.mcp.json` entry: transport `http`, static headers carried through."""
+    out = {"type": "http", "url": server["url"]}
+    if server.get("headers"):
+        out["headers"] = dict(server["headers"])
+    return out
 
 
 # asdk_app stays strict (typo guard); the other two documented prefixes have no fixed length.
@@ -192,7 +203,7 @@ def stage(
         claude = target / ".claude-plugin/plugin.json"
         if claude.is_file():
             data = json.loads(claude.read_text(encoding="utf-8"))
-            data["mcpServers"] = {name: {"type": "http", "url": server["url"]} for name, server in mcp["mcpServers"].items()}
+            data["mcpServers"] = {name: claude_server(server) for name, server in mcp["mcpServers"].items()}
             claude.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if app_id is not None:
         if app_bindings:
@@ -221,7 +232,7 @@ def stage(
     (target / ".codex-plugin").mkdir(exist_ok=True)
     (target / ".codex-plugin/plugin.json").write_text(json.dumps(overlay, indent=2) + "\n", encoding="utf-8")
     if mcp is not None:
-        legacy = {"mcpServers": {name: {"type": "http", "url": server["url"]} for name, server in mcp["mcpServers"].items()}}
+        legacy = {"mcpServers": {name: claude_server(server) for name, server in mcp["mcpServers"].items()}}
         (target / ".mcp.json").write_text(json.dumps(legacy, indent=2) + "\n", encoding="utf-8")
     WRITE_OVERLAYS(target, manifest, mcp["mcpServers"] if mcp is not None else None)
 

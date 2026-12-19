@@ -16,4 +16,4 @@ dependencies:
     value: github
     description: GitHub repository and pull-request tools
     transport: streamable_http
-    url: https://api.githubcopilot.com/mcp/x/all
+    url: https://api.githubcopilot.com/mcp/

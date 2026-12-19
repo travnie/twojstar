@@ -1,7 +1,7 @@
 {
   "name": "github",
-  "version": "1.2.2",
-  "description": "GitHub operations and merge-gate workflows paired with GitHub's official remote MCP toolset.",
+  "version": "1.3.0",
+  "description": "GitHub operations and merge-gate workflows paired with a curated selection of GitHub's official remote MCP toolsets.",
   "author": {
     "name": "travnie",
     "url": "https://github.com/travnie"
@@ -25,7 +25,10 @@
   "mcpServers": {
     "github": {
       "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/x/all"
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "X-MCP-Toolsets": "default,actions,git,pull_requests,github_support_docs_search"
+      }
     }
   }
 }
