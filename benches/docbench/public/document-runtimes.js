@@ -5,6 +5,7 @@
     ["md", ["marked.umd.js", "marked", "Markdown parser"]],
     ["yaml", ["js-yaml.min.js", "jsyaml", "YAML parser"]],
     ["json5", ["json5.min.js", "JSON5", "JSON5 parser"]],
+    ["toml", ["smol-toml.js", "smolToml", "TOML parser"]],
     ["repair", ["jsonrepair.min.js", "JSONRepair", "JSON repair engine"]],
     ["pdf", ["pdf-lib.min.js", "PDFLib", "PDF editing engine"]],
   ]);
