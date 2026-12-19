@@ -220,9 +220,9 @@ const inlineZipAesWorker = [
   await readFile("public/zip-aes-worker.js", "utf8"),
 ].join("\n");
 assertUniqueDeclarations(inlineZipAesWorker, "docbench-zip-aes-worker");
-// Classic worker (no import/export in its sources): compile at build time so
-// syntax errors and duplicate lexical declarations fail here, not in the browser.
-new Script(inlineZipAesWorker, { filename: "docbench-zip-aes-worker.js" });
+// Not compiled with new Script: CodeQL flags build-time compilation of
+// generated source as code injection. The extended declaration guard above is
+// the build-time check; the portable browser tests exercise the worker.
 const portableZipExtract = zipExtract
   .replace('import { readZipAes, readZipLocalSizes } from "./zip-index.mjs";', "")
   .replace('return { worker: new Worker("/zip-aes-worker.js"), release() {} };', () => `
