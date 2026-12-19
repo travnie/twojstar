@@ -23,7 +23,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
     private int strength;
 
     protected ImageRestorationEffectBase(string effectName, int defaultStrength)
-        : base(effectName, "Paint.NET AI", BitmapEffectOptions.Create() with { IsConfigurable = true })
+        : base(effectName, "AI", BitmapEffectOptions.Create() with { IsConfigurable = true })
     {
         DefaultStrength = defaultStrength;
     }
@@ -48,12 +48,24 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
         Strength
     }
 
+    /// <summary>Lets a derived effect add its own properties after <c>Strength</c>.</summary>
+    protected virtual void OnAddProperties(List<Property> properties)
+    {
+    }
+
+    /// <summary>Called from <see cref="OnSetToken"/> so a derived effect can read its own properties.</summary>
+    protected virtual void OnReadProperties(PropertyBasedEffectConfigToken token)
+    {
+    }
+
     protected override PropertyCollection OnCreatePropertyCollection()
     {
-        return new PropertyCollection(new List<Property>
+        var properties = new List<Property>
         {
             new Int32Property(PropertyNames.Strength, DefaultStrength, 0, 100)
-        });
+        };
+        OnAddProperties(properties);
+        return new PropertyCollection(properties);
     }
 
     protected override void OnInitializeRenderInfo(IBitmapEffectRenderInfo renderInfo)
@@ -68,6 +80,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
     protected override void OnSetToken(PropertyBasedEffectConfigToken? newToken)
     {
         strength = newToken!.GetProperty<Int32Property>(PropertyNames.Strength)!.Value;
+        OnReadProperties(newToken);
         base.OnSetToken(newToken);
     }
 
@@ -113,7 +126,8 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
             }
         }
 
-        TileKey firstKey = TileKey.FromPixel(outputLeft, outputTop, lowStrength);
+        int contextRadius = ContextRadius;
+        TileKey firstKey = TileKey.FromPixel(outputLeft, outputTop, lowStrength, contextRadius);
 
         try
         {
@@ -126,9 +140,9 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
                         return;
                     }
 
-                    RestoredTile restored = GetRestoredTile(new TileKey(tileX, tileY, lowStrength));
+                    RestoredTile restored = GetRestoredTile(new TileKey(tileX, tileY, lowStrength, contextRadius));
                     RestoredTile? upper = highWeight > 0f
-                        ? GetRestoredTile(new TileKey(tileX, tileY, highStrength))
+                        ? GetRestoredTile(new TileKey(tileX, tileY, highStrength, contextRadius))
                         : null;
                     int startX = Math.Max(outputLeft, tileX);
                     int endX = Math.Min(outputRight, checked(tileX + RestorationMath.CoreTileSize));
@@ -255,7 +269,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
             key.Y,
             RestorationMath.CoreTileSize,
             RestorationMath.CoreTileSize);
-        RectInt32 sourceRect = RectInt32.Inflate(coreRect, ContextRadius, ContextRadius);
+        RectInt32 sourceRect = RectInt32.Inflate(coreRect, key.ContextRadius, key.ContextRadius);
         using IBitmap<ColorBgra32> sourceTile = sourceBitmap!
             .CreateClipper(sourceRect, BitmapExtendMode.Clamp)
             .ToBitmap();
@@ -284,7 +298,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
             throw new OperationCanceledException();
         }
 
-        return CropCore(modelOutput, inputWidth, inputHeight);
+        return CropCore(modelOutput, inputWidth, inputHeight, key.ContextRadius);
     }
 
     private void FillInput(RegionPtr<ColorBgra32> source, float[] input, int width, int height)
@@ -313,7 +327,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
         }
     }
 
-    private RestoredTile CropCore(float[] restored, int inputWidth, int inputHeight)
+    private static RestoredTile CropCore(float[] restored, int inputWidth, int inputHeight, int contextRadius)
     {
         int planeSize = checked(inputWidth * inputHeight);
         if (restored.Length != checked(planeSize * 3))
@@ -332,7 +346,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
             for (int y = 0; y < coreSize; y++)
             {
                 int sourceOffset = sourceChannel +
-                    ((y + ContextRadius) * inputWidth) + ContextRadius;
+                    ((y + contextRadius) * inputWidth) + contextRadius;
                 int targetOffset = targetChannel + (y * coreSize);
                 Array.Copy(restored, sourceOffset, core, targetOffset, coreSize);
             }
@@ -349,14 +363,15 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
         }
     }
 
-    private readonly record struct TileKey(int X, int Y, int ModelStrength)
+    private readonly record struct TileKey(int X, int Y, int ModelStrength, int ContextRadius)
     {
-        public static TileKey FromPixel(int x, int y, int modelStrength)
+        public static TileKey FromPixel(int x, int y, int modelStrength, int contextRadius)
         {
             return new TileKey(
                 RestorationMath.TileStart(x),
                 RestorationMath.TileStart(y),
-                modelStrength);
+                modelStrength,
+                contextRadius);
         }
     }
 
