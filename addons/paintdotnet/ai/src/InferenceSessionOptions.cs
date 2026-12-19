@@ -11,7 +11,11 @@ internal static class InferenceSessionOptions
     internal const string SimplifiedLayerNormFusionOptimizer = "SimplifiedLayerNormFusion";
 
     public static SessionOptions Create(params string[] disabledOptimizers)
+        => Create(true, out _, disabledOptimizers);
+
+    public static SessionOptions Create(bool allowGpu, out bool usesGpu, params string[] disabledOptimizers)
     {
+        usesGpu = false;
         var options = new SessionOptions
         {
             GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
@@ -28,7 +32,7 @@ internal static class InferenceSessionOptions
         }
 
         OrtEnv env = OrtEnv.Instance();
-        OrtEpDevice? directMlDevice = FindDirectMlDiscreteGpu(env.GetEpDevices());
+        OrtEpDevice? directMlDevice = allowGpu ? FindDirectMlDiscreteGpu(env.GetEpDevices()) : null;
         if (directMlDevice is not null)
         {
             options.EnableMemoryPattern = false;
@@ -36,6 +40,7 @@ internal static class InferenceSessionOptions
                 env,
                 new[] { directMlDevice },
                 new Dictionary<string, string>());
+            usesGpu = true;
         }
 
         return options;
