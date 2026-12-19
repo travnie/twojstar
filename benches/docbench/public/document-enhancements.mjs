@@ -1403,7 +1403,7 @@ function renderReadyPreview() {
     try {
       const toml = globalThis.smolToml;
       if (!toml?.parse) throw new Error("TOML runtime is unavailable.");
-      const value = toml.parse(editor.value);
+      const value = toml.parse(editor.value, { integersAsBigInt: "asNeeded" });
       setPreviewMode("tree", "TOML tree");
       preview.replaceChildren(renderValueTree(tomlPreviewValue(value), "TOML"));
       setStatus("good", "Valid · tree");

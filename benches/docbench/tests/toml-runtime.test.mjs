@@ -24,6 +24,14 @@ assert.equal(typeof parsed.owner.dob?.toISOString, "function", "TOML dates parse
 assert.equal(parsed.owner.dob.toISOString(), "1979-05-27T07:32:00.000Z");
 assert.equal(JSON.stringify(parsed.ports), "[8000,8001]");
 
+// TOML integers are int64; unsafe values must not fail validation.
+// Call sites pass integersAsBigInt: "asNeeded" so they parse losslessly.
+const big = toml.parse("big = 9007199254740993", { integersAsBigInt: "asNeeded" });
+assert.equal(typeof big.big, "bigint");
+assert.equal(big.big.toString(), "9007199254740993");
+const safe = toml.parse("small = 42", { integersAsBigInt: "asNeeded" });
+assert.equal(typeof safe.small, "number");
+
 assert.throws(
   () => toml.parse("key = "),
   (error) => {
