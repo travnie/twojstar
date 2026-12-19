@@ -515,7 +515,7 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
 5. **Embedded metadata inspector.** EXIF, orientation, ICC and GPS in JPEG,
    TIFF, PNG and HEIF via exifr 7.1.3; audio/video tags, cover art, codecs
    and track properties via Mediabunny 1.66.6, both in a disposable worker
-   with bounded read budgets. UI only for now; WebMCP exposure is last.
+   with bounded read budgets. WebMCP exposure shipped as item 11.
 6. **PDF preview inside archives.** The first page of a PDF entry renders
    locally in the archive entry preview under the existing 8 MiB entry
    budget; larger entries fall back to extraction. Rendering resources are
@@ -554,8 +554,6 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     original is never overwritten.
     See [Archive reliability and recovery data](#archive-reliability-and-recovery-data).
 
-### Proposed order
-
 11. **WebMCP for the shipped Files/PAR2 surface.** PAR2 is exposed by
     existing Files IDs through the same adapter as the visible panel
     (`public/par2-workspace.mjs`): `par2_verify`, `par2_repair` (repaired files
@@ -566,6 +564,17 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     and `read_embedded_metadata` (bounded EXIF/media fields, GPS only with
     explicit opt-in, never cover bytes) via `workspace-inspect.mjs`. Results are
     typed and bounded; no raw file content crosses the boundary.
+
+### Proposed order
+
+12. **Archive entries into specialist tools.** The archive entry preview
+    (ZIP, TAR, TAR.GZ, 7z, RAR) gets the same "Open in ..." action as the
+    top-level Files toolbar, via one shared dispatch helper: PDF entries open
+    in PDF tools, DOCX entries convert, text entries open in the editor. The
+    full extracted `File` is passed (EOL fidelity), never the truncated
+    preview source. The 8 MiB entry preview budget stays the cap; larger
+    entries are extracted first. Replacement prompts, cancel, Back and
+    stale-result guards behave as for top-level files. No WebMCP surface yet.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
