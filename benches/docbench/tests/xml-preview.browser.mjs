@@ -129,7 +129,13 @@ frame.addEventListener("load", async () => {
     editor.value = "<svg><unclosed></svg>";
     editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
     for (let i = 0; i < 50 && !doc.getElementById("status-badge").classList.contains("bad"); i++) await wait(100);
-    if (!doc.getElementById("status-badge").classList.contains("bad")) throw Error("Malformed SVG not flagged");
+    const svgBadge = doc.getElementById("status-badge");
+    if (!svgBadge.classList.contains("bad")) {
+      throw Error("Malformed SVG not flagged · class=" + svgBadge.className
+        + " · text=" + svgBadge.textContent + " · format=" + format.value
+        + " · editor=" + editor.value.slice(0, 60)
+        + " · preview=" + preview.textContent.slice(0, 150));
+    }
     editor.value = "<root/>";
     editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
     for (let i = 0; i < 50 && !preview.textContent.includes("Root element is not"); i++) await wait(100);
