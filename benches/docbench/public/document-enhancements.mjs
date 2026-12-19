@@ -553,6 +553,9 @@ function renderValueTree(value, label = "JSON5") {
 function tomlPreviewValue(value, seen = new WeakSet()) {
   // TomlDate extends Date; convert before the generic object walk renders it.
   if (value instanceof Date) return value.toISOString();
+  // integersAsBigInt: "asNeeded" yields bigint beyond the safe range; the tree
+  // only styles number/string/boolean, so show it as text like app.js does.
+  if (typeof value === "bigint") return value.toString();
   if (!value || typeof value !== "object" || seen.has(value)) return value;
   seen.add(value);
   const result = Array.isArray(value)
@@ -1346,6 +1349,9 @@ function renderReadyPreview() {
     return;
   }
   if (format === "svg") {
+    // This render either replaces the graphic or shows an error; release any
+    // previous blob URL up front so the error early-returns cannot leak it.
+    revokeSvgPreviewUrl();
     let doc;
     try {
       // Detached XML only; the graphic renders through an image below.

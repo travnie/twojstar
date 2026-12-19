@@ -172,6 +172,20 @@
         JSON.parse(source);
         return null;
       } catch {
+        // Multi-line JSONL ([[1]]\n[[2]]) is not one JSON value; when every
+        // line is a JSON value starting with { or [, stay JSON-family and let
+        // the JSONL/JSON detectors take over instead of claiming TOML.
+        const lines = source.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
+        const allJsonLines = lines.length > 1 && lines.every((line) => {
+          if (!/^[{[]/u.test(line)) return false;
+          try {
+            JSON.parse(line);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+        if (allJsonLines) return null;
         return "toml";
       }
     }
@@ -298,6 +312,7 @@
       return [4, 6, 9, 11].includes(month) ? 30 : 31;
     };
     let state = "code";
+    let prior = "";
     let line = 1;
     let lineStart = 0;
     for (let i = 0; i < text.length; i += 1) {
@@ -309,22 +324,45 @@
         continue;
       }
       if (state === "comment") continue;
+      // `prior` tracks the last significant code character seen so far, one
+      // forward pass: a finished string counts as a value token (`"`), comments
+      // and whitespace are invisible, `[` is transparent. Strings and comments
+      // are therefore never re-scanned, so `#` inside a string cannot be mistaken
+      // for a comment start.
       if (state === "basic") {
-        if (char === "\\") i += 1;
-        else if (char === '"') state = "code";
+        if (char === "\\") {
+          // An escaped newline still advances the line counter, otherwise
+          // later error positions drift.
+          if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
+          i += 1;
+        }
+        else if (char === '"') { state = "code"; prior = '"'; }
         continue;
       }
       if (state === "literal") {
-        if (char === "'") state = "code";
+        if (char === "'") { state = "code"; prior = "'"; }
         continue;
       }
       if (state === "mlBasic") {
-        if (char === "\\") i += 1;
-        else if (text.startsWith('"""', i)) { state = "code"; i += 2; }
+        if (char === "\\") {
+          // Line-ending backslash is legal here; keep line numbers exact.
+          if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
+          i += 1;
+        }
+        else if (text.startsWith('"""', i)) {
+          // Up to two extra quotes right before the closing delimiter are string content.
+          let end = i + 3;
+          while (end < i + 5 && text[end] === '"') end += 1;
+          state = "code"; prior = '"'; i = end - 1;
+        }
         continue;
       }
       if (state === "mlLiteral") {
-        if (text.startsWith("'''", i)) { state = "code"; i += 2; }
+        if (text.startsWith("'''", i)) {
+          let end = i + 3;
+          while (end < i + 5 && text[end] === "'") end += 1;
+          state = "code"; prior = "'"; i = end - 1;
+        }
         continue;
       }
       if (char === "#") { state = "comment"; continue; }
@@ -336,12 +374,29 @@
         if (text.startsWith("'''", i)) { state = "mlLiteral"; i += 2; } else state = "literal";
         continue;
       }
+      if (char === " " || char === "\t" || char === "\r" || char === "[") continue;
       const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.slice(i, i + 10));
-      if (!dateMatch) continue;
-      // Value position only: after =, [ or , (bare keys may look like dates).
-      let before = i - 1;
-      while (before >= 0 && (text[before] === " " || text[before] === "\t")) before -= 1;
-      if (before < 0 || !"=[,".includes(text[before])) continue;
+      if (!dateMatch) { prior = char; continue; }
+      // Value position only: the last significant character must be = or , —
+      // [ is transparent (array values and table headers both use it) and
+      // whitespace including newlines is skipped, so dates inside multiline
+      // arrays are validated while date-shaped table headers ([2020-02-30])
+      // and bare keys are not.
+      const valuePosition = prior === "=" || prior === ",";
+      prior = "0";
+      if (!valuePosition) { i += 9; continue; }
+      // A date-shaped prefix of a longer bare/dotted key (2020-02-30.x, 2020-02-300)
+      // is not a date value. T/t stays allowed: it starts a datetime time part.
+      const next = text[i + 10];
+      if (next !== undefined && /[0-9A-Za-z_.-]/u.test(next) && next !== "T" && next !== "t") {
+        i += 9;
+        continue;
+      }
+      // A date followed by = is a bare key (inline tables separate keys with
+      // commas), not a value.
+      let after = i + 10;
+      while (after < text.length && (text[after] === " " || text[after] === "\t")) after += 1;
+      if (text[after] === "=") { i += 9; continue; }
       const year = Number(dateMatch[1]);
       const month = Number(dateMatch[2]);
       const day = Number(dateMatch[3]);
