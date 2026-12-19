@@ -60,6 +60,23 @@ test("ISO entries slice the exact payload bytes", async () => {
   assert.equal(await blob.slice(inner.start, inner.start + inner.originalSize).text(), "abc");
 });
 
+test("extended attribute blocks shift the file section start", async () => {
+  const image = isoFixture({
+    rootRecords: [
+      isoDirectoryRecord({ extent: 22, size: 5, extAttrLength: 1, name: "ATTR.TXT;1" }),
+    ],
+    files: new Map([
+      [22, isoText("ATTRBLOCK")],
+      [23, isoText("hello")],
+    ]),
+  });
+  const { entries } = await readIsoIndex(new Blob([image]));
+  const entry = entries.find((item) => item.name === "ATTR.TXT");
+  assert.equal(entry.start, 23 * SECTOR);
+  const blob = new Blob([image]);
+  assert.equal(await blob.slice(entry.start, entry.start + entry.originalSize).text(), "hello");
+});
+
 test("ISO index feeds the shared archive tree", async () => {
   const { entries } = await readIsoIndex(new Blob([basicFixture()]));
   const tree = createZipTree(entries);

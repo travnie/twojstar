@@ -15,11 +15,12 @@ function writeBoth32(bytes, offset, value) {
   view.setUint32(4, value, false);
 }
 
-export function isoDirectoryRecord({ extent, size, flags = 0, name, unitSize = 0, gapSize = 0 }) {
+export function isoDirectoryRecord({ extent, size, flags = 0, name, unitSize = 0, gapSize = 0, extAttrLength = 0 }) {
   const nameBytes = typeof name === "string" ? ascii(name) : name;
   const length = 33 + nameBytes.length + (nameBytes.length % 2 === 0 ? 1 : 0);
   const record = new Uint8Array(length);
   record[0] = length;
+  record[1] = extAttrLength;
   writeBoth32(record, 2, extent);
   writeBoth32(record, 10, size);
   record.set([124, 93, 16, 12, 0, 0, 0], 18); // recording date placeholder

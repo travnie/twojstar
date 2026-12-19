@@ -46,6 +46,7 @@ function parseRecord(bytes, offset) {
     length,
     extent,
     size,
+    extAttrLength: bytes[offset + 1],
     flags: bytes[offset + 25],
     unitSize: bytes[offset + 26],
     gapSize: bytes[offset + 27],
@@ -120,13 +121,17 @@ export async function readIsoIndex(blob, isCurrent = () => true) {
     entries.push(entry);
   }
 
-  async function walk(extent, size, path, depth) {
+  // An extended attribute record, when present, occupies the first blocks of
+  // the extent; the file section follows it.
+  const dataStart = (record) => (record.extent + record.extAttrLength) * blockSize;
+
+  async function walk(record, path, depth) {
     if (depth > ISO_INDEX_LIMITS.maxDepth) invalidIso("directory depth limit exceeded");
-    directoryBytes += size;
+    directoryBytes += record.size;
     if (directoryBytes > ISO_INDEX_LIMITS.maxDirectoryBytes) invalidIso("directory data limit exceeded");
-    const start = extent * blockSize;
-    if (!Number.isSafeInteger(start) || start + size > blob.size) invalidIso("directory extends beyond the image");
-    const data = new Uint8Array(await blob.slice(start, start + size).arrayBuffer());
+    const start = dataStart(record);
+    if (!Number.isSafeInteger(start) || start + record.size > blob.size) invalidIso("directory extends beyond the image");
+    const data = new Uint8Array(await blob.slice(start, start + record.size).arrayBuffer());
     if (!isCurrent()) throw new DOMException("ISO indexing canceled.", "AbortError");
     let offset = 0;
     while (offset < data.length) {
@@ -153,14 +158,14 @@ export async function readIsoIndex(blob, isCurrent = () => true) {
         directory,
         safe,
         originalSize: directory ? 0 : record.size,
-        start: record.extent * blockSize,
+        start: dataStart(record),
       };
       if (!directory && entry.start + record.size > blob.size) invalidIso("file extent extends beyond the image");
       pushEntry(entry);
-      if (directory && safe) await walk(record.extent, record.size, fullPath, depth + 1);
+      if (directory && safe) await walk(record, fullPath, depth + 1);
     }
   }
 
-  await walk(root.extent, root.size, "", 0);
+  await walk(root, "", 0);
   return { entries, volumeId };
 }
