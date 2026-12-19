@@ -375,6 +375,11 @@
         break;
       }
       if (before < 0 || !"=,".includes(text[before])) continue;
+      // A date followed by = is a bare key (inline tables separate keys with
+      // commas), not a value.
+      let after = i + 10;
+      while (after < text.length && (text[after] === " " || text[after] === "\t")) after += 1;
+      if (text[after] === "=") continue;
       const year = Number(dateMatch[1]);
       const month = Number(dateMatch[2]);
       const day = Number(dateMatch[3]);

@@ -1346,6 +1346,9 @@ function renderReadyPreview() {
     return;
   }
   if (format === "svg") {
+    // This render either replaces the graphic or shows an error; release any
+    // previous blob URL up front so the error early-returns cannot leak it.
+    revokeSvgPreviewUrl();
     let doc;
     try {
       // Detached XML only; the graphic renders through an image below.

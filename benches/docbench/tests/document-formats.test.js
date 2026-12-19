@@ -123,6 +123,8 @@ assert.equal(formats.validateTomlCalendarDates('s = """\n2020-02-30\n"""'), null
 assert.equal(formats.validateTomlCalendarDates("d = [2020-02-30]") !== null, true);
 assert.equal(formats.validateTomlCalendarDates("d = 1979-05-27T07:32:00Z"), null);
 assert.equal(formats.validateTomlCalendarDates("2020-02-30 = 1"), null);
+// A date followed by = is a bare key, even after a comma inside an inline table.
+assert.equal(formats.validateTomlCalendarDates("a = { first = 1, 2020-02-30 = 2 }"), null);
 // Date-shaped table headers are bare keys, not value positions.
 assert.equal(formats.validateTomlCalendarDates("[2020-02-30]\nx = 1"), null);
 assert.equal(formats.validateTomlCalendarDates("[[2020-02-30]]\nx = 1"), null);
