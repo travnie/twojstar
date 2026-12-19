@@ -156,3 +156,17 @@ test("ISO indexing honors cancellation", async () => {
     (error) => error?.name === "AbortError",
   );
 });
+
+test("ISO index normalizes the empty-extension separator in filenames", async () => {
+  // Extensionless files are encoded as "README.;1"; the trailing dot must not
+  // hide them behind the path-safety trailing-period rule.
+  const blob = new Blob([isoFixture({
+    rootRecords: [isoDirectoryRecord({ extent: 22, size: 5, name: "README.;1" })],
+    files: new Map([[22, isoText("hello")]]),
+  })]);
+  const { entries } = await readIsoIndex(blob);
+  const readme = entries.find((entry) => entry.name === "README");
+  assert.ok(readme, "extensionless file listed under its normalized name");
+  assert.equal(readme.safe, true);
+  assert.equal(await blob.slice(readme.start, readme.start + readme.originalSize).text(), "hello");
+});

@@ -157,6 +157,22 @@ test("parse byte budget bounds library reads on raw images", async () => {
   await assert.rejects(readIsoIndex(new Blob([rawFixture(cooked)])), /parse byte budget exceeded/u);
 });
 
+test("extensionless names encoded with a trailing dot stay visible", async () => {
+  // ISO writers emit "README.;1" for extensionless files; both parsers must
+  // normalize the empty-extension separator to the same name.
+  const image = isoFixture({
+    rootRecords: [
+      isoDirectoryRecord({ extent: 22, size: 5, name: "README.;1" }),
+    ],
+    files: new Map([[22, isoText("hello")]]),
+  });
+  const { entries } = await readIsoIndex(new Blob([image]));
+  const readme = entries.find((entry) => entry.name === "README");
+  assert.ok(readme, "extensionless file listed under its normalized name");
+  assert.equal(readme.safe, true);
+  assert.equal(readme.start, 22 * SECTOR);
+});
+
 test("library failure on a cooked image falls back to the strict engine", async () => {
   // Trailing partial sector: the strict engine reads bytes, the library
   // counts whole sectors and refuses the directory at sector 64.

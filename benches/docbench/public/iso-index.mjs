@@ -58,8 +58,10 @@ function recordName(nameBytes) {
   if (nameBytes.length === 1 && (nameBytes[0] === 0 || nameBytes[0] === 1)) {
     return nameBytes[0] === 0 ? "." : "..";
   }
-  // Strip the ISO 9660 version suffix (";1").
-  return isoTextDecoder.decode(nameBytes).replace(/;[0-9]+$/u, "");
+  // Strip the ISO 9660 version suffix (";1") and the empty-extension
+  // separator ("README.;1" -> "README"), matching the library parser so
+  // both engines agree on names.
+  return isoTextDecoder.decode(nameBytes).replace(/;[0-9]+$/u, "").replace(/\.$/u, "");
 }
 
 export function isoSafePath(name) {
