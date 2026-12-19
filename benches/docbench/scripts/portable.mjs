@@ -110,7 +110,7 @@ const [
   readFile("public/vendor/qpdf/lib/qpdf.wasm"),
 ]);
 
-const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, isoIndex, zipTree, zipExtract,
+const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, isoIndex, isoBrowser, iso9660Lib, zipTree, zipExtract,
   fileStore, fileRouting, zipPack, fileHash, filesWorkspace, gf16, par2Index, par2Verify, par2Repair, par2Create,
   par2Workspace, workspaceInspect, toolDispatch,
 ] = await Promise.all([
@@ -121,6 +121,8 @@ const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex,
   readFile("public/zip-index.mjs", "utf8"),
   readFile("public/tar-index.mjs", "utf8"),
   readFile("public/iso-index.mjs", "utf8"),
+  readFile("public/iso-browser.mjs", "utf8"),
+  readFile("public/vendor/iso9660.mjs", "utf8"),
   readFile("public/zip-tree.mjs", "utf8"),
   readFile("public/zip-extract.mjs", "utf8"),
   readFile("public/file-store.mjs", "utf8"),
@@ -152,7 +154,7 @@ const filesController = filesWorkspace
   .replace('import { readZipIndex } from "./zip-index.mjs";', "")
   .replace('import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";', "")
   .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
-  .replace('import { readIsoIndex } from "./iso-index.mjs";', "")
+  .replace('import { readIsoIndex } from "./iso-browser.mjs";', "")
   .replace('import { createZipTree } from "./zip-tree.mjs";', "")
   .replace('import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,\n  extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";', "")
   .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders, importLocalFile } from "./file-store.mjs";', "")
@@ -230,7 +232,13 @@ const filesWorkspacePortable = [
   withoutExports(archiveEngine),
   withoutExports(zipIndex),
   withoutExports(tarIndex),
-  withoutExports(isoIndex),
+  // Strict engine renamed in bundle scope: the browser wrapper keeps its own
+  // readIsoIndex export and reaches the strict engine as readStrictIsoIndex.
+  withoutExports(isoIndex.replaceAll("readIsoIndex", "readStrictIsoIndex")),
+  withoutExports(iso9660Lib),
+  withoutExports(isoBrowser
+    .replace('import { ISO_INDEX_LIMITS, isoSafePath, readIsoIndex as readStrictIsoIndex } from "./iso-index.mjs";', "")
+    .replace('import { blobSectorReader, detectIsoImage, hasSync, isRawEntry, parseIso9660, RAW_SECTOR_SIZE, USER_SECTOR_SIZE } from "./vendor/iso9660.mjs";', "")),
   withoutExports(zipTree),
   withoutExports(portableZipExtract),
   withoutExports(fileStore),
@@ -263,7 +271,7 @@ const filesWorkspacePortable = [
     .replace('import { inspectLocalFile } from "./file-signatures.mjs";', "")
     .replace('import { readZipIndex } from "./zip-index.mjs";', "")
     .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
-    .replace('import { readIsoIndex } from "./iso-index.mjs";', "")
+    .replace('import { readIsoIndex } from "./iso-browser.mjs";', "")
     .replace('import { runWasmArchiveJob } from "./archive-engine.mjs";', "")),
   filesController,
   "})();",

@@ -85,3 +85,30 @@ export function isoFixture({
 }
 
 export const isoText = (value) => new Uint8Array(ascii(value));
+
+// Raw 2352-byte sector view of a cooked image: sync pattern + MSF header +
+// mode byte + 2048 user data + zero EDC/ECC.
+export const RAW_SECTOR = 2352;
+
+const bcd = (value) => (Math.floor(value / 10) << 4) | (value % 10);
+
+export function rawSector(lba, data) {
+  const sector = new Uint8Array(RAW_SECTOR);
+  sector.set([0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00], 0);
+  const frames = lba + 150;
+  sector[12] = bcd(Math.floor(frames / 4500));
+  sector[13] = bcd(Math.floor(frames / 75) % 60);
+  sector[14] = bcd(frames % 75);
+  sector[15] = 1; // mode 1: user data at offset 16
+  sector.set(data.subarray(0, SECTOR), 16);
+  return sector;
+}
+
+export function rawFixture(cooked) {
+  const sectors = cooked.length / SECTOR;
+  const raw = new Uint8Array(sectors * RAW_SECTOR);
+  for (let lba = 0; lba < sectors; lba += 1) {
+    raw.set(rawSector(lba, cooked.subarray(lba * SECTOR, (lba + 1) * SECTOR)), lba * RAW_SECTOR);
+  }
+  return raw;
+}

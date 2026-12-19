@@ -3,7 +3,7 @@ import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";
 import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
-import { readIsoIndex } from "./iso-index.mjs";
+import { readIsoIndex } from "./iso-browser.mjs";
 import { createZipTree } from "./zip-tree.mjs";
 import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,
   extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";

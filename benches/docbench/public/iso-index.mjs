@@ -62,7 +62,7 @@ function recordName(nameBytes) {
   return isoTextDecoder.decode(nameBytes).replace(/;[0-9]+$/u, "");
 }
 
-function isoSafePath(name) {
+export function isoSafePath(name) {
   return name.length > 0 && name.length <= ISO_INDEX_LIMITS.maxPathChars
     && !name.startsWith("/") && !name.includes("\\") && !/^[A-Za-z]:/u.test(name)
     && !/[\x00-\x1f\x7f<>:"|?*\p{Bidi_Control}\u200b-\u200d\u2060\ufeff]/u.test(name)

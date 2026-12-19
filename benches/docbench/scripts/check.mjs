@@ -138,6 +138,8 @@ if (portableFiles.includes('src="/local-files.js"') || portableFiles.includes('s
   || portableFiles.includes('from "./file-signatures.mjs"')
   || portableFiles.includes('from "./zip-index.mjs"')
   || portableFiles.includes('from "./iso-index.mjs"')
+  || portableFiles.includes('from "./iso-browser.mjs"')
+  || portableFiles.includes('from "./vendor/iso9660.mjs"')
   || portableFiles.includes('from "./zip-tree.mjs"')
   || portableFiles.includes('from "./zip-extract.mjs"')
   || !portableFiles.includes("async function inspectLocalFile(file)")

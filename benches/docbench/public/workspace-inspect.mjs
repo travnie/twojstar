@@ -5,7 +5,7 @@
 import { inspectLocalFile } from "./file-signatures.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
-import { readIsoIndex } from "./iso-index.mjs";
+import { readIsoIndex } from "./iso-browser.mjs";
 import { runWasmArchiveJob } from "./archive-engine.mjs";
 
 export const ARCHIVE_LIST_LIMITS = Object.freeze({

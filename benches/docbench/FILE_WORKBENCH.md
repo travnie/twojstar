@@ -147,8 +147,9 @@ extract / encode or pack / encrypted support / tested browsers.
     gzip, bzip2, xz and zstd.
   - Later: multi-volume, solid and password-protected archives; CAB,
     UDF, AR/CPIO, WIM/DMG and read-only exploration of other disk images
-    (ISO 9660 browsing shipped; Joliet names and multi-extent files are
-    not decoded).
+    (ISO 9660 browsing shipped; Joliet names are not decoded, and cooked
+    images whose records the two parsers read differently — multi-extent,
+    extended-attribute — are rejected rather than listed).
 - **Images**
   - First: JPEG, PNG/APNG, GIF, WebP, AVIF, SVG, BMP, TIFF and ICO.
   - Later: **JPEG XL (JXL)**, HEIF/HEIC, QOI, animated/multipage images,

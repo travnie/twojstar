@@ -125,6 +125,18 @@ Local archive reading; no user data sent to an external service.
   CJS build is wrapped in an IIFE during the build (`scripts/vendor.mjs`) so
   the classic-script runtime loader can expose it as `globalThis.smolToml`.
 
+## @tootallnate/iso9660
+
+- Package: `@tootallnate/iso9660` 0.1.0
+- Project: <https://github.com/TooTallNate/switch-tools>
+- License: MIT, declared in the package's package.json; the package ships no
+  LICENSE file.
+- Use: local ISO 9660 directory parsing for the Files workspace, cooked
+  (2048-byte) and raw (2352-byte) sector images. Cooked images are
+  cross-checked entry for entry against the strict local engine in
+  `public/iso-index.mjs` and fail closed on any disagreement; the strict
+  engine remains the fallback on library errors. See `public/iso-browser.mjs`.
+
 ## Space Grotesk / Space Mono
 
 - Packages: `@fontsource-variable/space-grotesk` 5.3.0 and
