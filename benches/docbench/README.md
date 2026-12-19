@@ -26,8 +26,9 @@ Local-first file workbench with document and PDF tools. Files is the starting ex
   bounded EXIF/media fields with GPS coordinates only on explicit opt-in and
   never cover bytes.
 
-The text editor toolbar keeps Find, Undo/Redo and Save or Download visible.
-More holds import, inspection, wrapping and export actions. Find and replace
+The text editor toolbar keeps Open file, New, Find, Copy, Undo/Redo and Save or
+Download visible. More holds the remaining import, inspection, wrapping and
+export actions. Find and replace
 matches literal text, supports case matching and groups Replace all as one undo
 within the editor's existing history limit.
 
