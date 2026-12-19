@@ -252,6 +252,8 @@
       case "toml": {
         const toml = globalThis.smolToml;
         if (!toml?.parse) return { ok: true, value: text };
+        const calendarError = textFormats.validateTomlCalendarDates(text);
+        if (calendarError) return { ok: false, error: calendarError };
         try {
           return { ok: true, value: toml.parse(text, { integersAsBigInt: "asNeeded" }) };
         } catch (error) {

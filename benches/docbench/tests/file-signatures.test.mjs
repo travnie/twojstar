@@ -243,6 +243,9 @@ test("disk image head signatures", () => {
   assert.equal(signatureFormat(fromText("vhdxfile")), "vhdx");
   assert.equal(signatureFormat(withAt(0x44, 0x40, bytes(0x7f, 0x10, 0xda, 0xbe))), "vdi");
   assert.equal(signatureFormat(fromText("<<< Oracle VM VirtualBox Disk Image >>>")), "vdi");
+  // Plain text that merely starts with a similar marker is not a VDI.
+  assert.equal(signatureFormat(fromText("<<< Output >>>\nplain text")), null);
+  assert.equal(inspectHeader(fromText("<<< Output >>>"), { name: "output.txt" }).format, "txt");
 });
 
 test("disk image extension hints and bridge compatibility", () => {
@@ -262,6 +265,13 @@ test("disk image extension hints and bridge compatibility", () => {
   const isoNamed = inspectHeader(new Uint8Array(16), { name: "disc.iso" }, descriptorWindow([[16, "CD001"]]));
   assert.equal(isoNamed.format, "iso");
   assert.equal(isoNamed.mismatch, false);
+  // A generic .img hint is compatible with the concrete filesystem inside.
+  const rawImg = inspectHeader(new Uint8Array(16), { name: "disc.img" }, descriptorWindow([[16, "CD001"]]));
+  assert.equal(rawImg.format, "iso");
+  assert.equal(rawImg.mismatch, false);
+  const rawUdf = inspectHeader(new Uint8Array(16), { name: "disc.img" }, descriptorWindow([[16, "BEA01"]]));
+  assert.equal(rawUdf.format, "udf");
+  assert.equal(rawUdf.mismatch, false);
   const mimeIso = inspectHeader(new Uint8Array(16), { name: "disc.bin", type: "application/x-iso9660-image" });
   assert.equal(mimeIso.mimeHint, "iso");
 });

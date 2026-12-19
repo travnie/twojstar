@@ -1403,6 +1403,13 @@ function renderReadyPreview() {
     try {
       const toml = globalThis.smolToml;
       if (!toml?.parse) throw new Error("TOML runtime is unavailable.");
+      const calendarError = textFormats.validateTomlCalendarDates(editor.value);
+      if (calendarError) {
+        throw Object.assign(new Error(calendarError.message), {
+          line: calendarError.position.line,
+          column: calendarError.position.column,
+        });
+      }
       const value = toml.parse(editor.value, { integersAsBigInt: "asNeeded" });
       setPreviewMode("tree", "TOML tree");
       preview.replaceChildren(renderValueTree(tomlPreviewValue(value), "TOML"));
