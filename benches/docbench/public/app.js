@@ -174,14 +174,7 @@
     } catch (error) {
       return { message: error.message, position: null };
     }
-    const root = doc.documentElement;
-    const parserNamespaces = new Set([
-      "http://www.mozilla.org/newlayout/xml/parsererror.xml",
-      "http://www.w3.org/1999/xhtml",
-    ]);
-    const error = root?.localName === "parsererror" && parserNamespaces.has(root.namespaceURI)
-      ? root
-      : null;
+    const error = textFormats.findXmlParserError(doc);
     if (!error) {
       return textFormats.xmlDoctypeMatchesRoot(doc)
         ? null : { message: "XML DOCTYPE does not match the root element.", position: null };
