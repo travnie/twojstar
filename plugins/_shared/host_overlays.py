@@ -28,7 +28,7 @@ def validate_headers(name: str, headers) -> None:
     if not isinstance(headers, dict) or not headers:
         raise ValueError(f"{name}: headers must be a non-empty object")
     for key, value in headers.items():
-        if not HEADER_NAME.fullmatch(key) or not isinstance(value, str) or not value or "${" in value:
+        if not HEADER_NAME.fullmatch(key) or not isinstance(value, str) or not value or "$" in value:
             raise ValueError(f"{name}: invalid header {key!r}")
         lowered = key.lower()
         if lowered in SECRET_HEADERS or any(word in lowered for word in ("token", "secret", "password")):

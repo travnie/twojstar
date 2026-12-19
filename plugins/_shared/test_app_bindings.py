@@ -91,7 +91,7 @@ class AppBindingTests(unittest.TestCase):
                 self.assertEqual(json.loads((dest / rel).read_text())["mcpServers"]["github"]["headers"], want, rel)
 
     def test_credential_headers_rejected(self):
-        for headers in ({"Authorization": "Bearer x"}, {"X-Api-Token": "x"}, {"X-Mcp": "${user_config.k}"}, {}):
+        for headers in ({"Authorization": "Bearer x"}, {"X-Api-Token": "x"}, {"X-Mcp": "${user_config.k}"}, {"X-Mcp": "$HOME"}, {}):
             with self.subTest(headers=headers), self.assertRaises(ValueError):
                 PACK["validate_headers"]("x", headers)
 
