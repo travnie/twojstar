@@ -274,7 +274,7 @@
     register({
       name: "list_archive_entries",
       title: "List archive entries in the Files workspace",
-      description: "List entries of a ZIP, TAR, TAR.GZ, 7z or RAR file already imported into the Files workspace, by file ID. Returns bounded metadata only (names, sizes, flags) — never entry content. Encrypted 7z/RAR headers may need a password.",
+      description: "List entries of a ZIP, TAR, TAR.GZ, ISO 9660, 7z or RAR file already imported into the Files workspace, by file ID. Returns bounded metadata only (names, sizes, flags) — never entry content. Encrypted 7z/RAR headers may need a password.",
       inputSchema: {
         type: "object",
         properties: {

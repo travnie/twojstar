@@ -146,7 +146,9 @@ extract / encode or pack / encrypted support / tested browsers.
   - First: ZIP/ZIP64 (AES and non-Deflate methods), 7z, RAR/RAR5, TAR,
     gzip, bzip2, xz and zstd.
   - Later: multi-volume, solid and password-protected archives; CAB,
-    ISO/UDF, AR/CPIO, WIM/DMG and read-only disk image exploration.
+    UDF, AR/CPIO, WIM/DMG and read-only exploration of other disk images
+    (ISO 9660 browsing shipped; Joliet names and multi-extent files are
+    not decoded).
 - **Images**
   - First: JPEG, PNG/APNG, GIF, WebP, AVIF, SVG, BMP, TIFF and ICO.
   - Later: **JPEG XL (JXL)**, HEIF/HEIC, QOI, animated/multipage images,
@@ -509,7 +511,7 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
 2. **Folders.** Tree navigation, breadcrumbs and total selection size.
    Independent selection and preview, plus the mobile File details sheet.
 3. **Archive explorer.** ZIP64 and WinZip AES reading, bounded nested previews,
-   TAR/TAR.GZ, 7z and RAR. ZIP creation and safe extraction.
+   TAR/TAR.GZ, ISO 9660, 7z and RAR. ZIP creation and safe extraction.
 4. **Browser WebMCP.** SHA-256 and duplicate tools share the visible Files
    jobs. Header inspection, focus and selection also available.
 5. **Embedded metadata inspector.** EXIF, orientation, ICC and GPS in JPEG,
@@ -560,7 +562,7 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     land in the workspace under `.repaired` names, originals untouched),
     `par2_create` (generated set imported into the workspace) and
     `list_file_capabilities` discovery, plus `list_archive_entries`
-    (ZIP/TAR/TAR.GZ/7z/RAR entries by file ID, same index engines as the preview)
+    (ZIP/TAR/TAR.GZ/ISO 9660/7z/RAR entries by file ID, same index engines as the preview)
     and `read_embedded_metadata` (bounded EXIF/media fields, GPS only with
     explicit opt-in, never cover bytes) via `workspace-inspect.mjs`. Results are
     typed and bounded; no raw file content crosses the boundary.

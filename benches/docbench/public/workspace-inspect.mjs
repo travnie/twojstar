@@ -5,6 +5,7 @@
 import { inspectLocalFile } from "./file-signatures.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
+import { readIsoIndex } from "./iso-index.mjs";
 import { runWasmArchiveJob } from "./archive-engine.mjs";
 
 export const ARCHIVE_LIST_LIMITS = Object.freeze({
@@ -89,6 +90,9 @@ export function createArchiveWorkspace({ getEntry }) {
       } else if (info.format === "tar") {
         format = "tar";
         index = await readTarIndex(entry.file, () => !signal?.aborted);
+      } else if (info.format === "iso") {
+        format = "iso";
+        index = await readIsoIndex(entry.file, () => !signal?.aborted);
       } else if (compressedTar) {
         format = "tar.gz";
         const tar = await decompressGzipTar(entry.file, signal);
@@ -102,7 +106,9 @@ export function createArchiveWorkspace({ getEntry }) {
       signal?.throwIfAborted();
       const all = index.entries;
       const rows = all.slice(0, maxEntries).map((entry) =>
-        format === "zip" ? zipEntryRow(entry) : format === "tar" || format === "tar.gz" ? tarEntryRow(entry) : wasmEntryRow(entry));
+        format === "zip" ? zipEntryRow(entry)
+          : format === "tar" || format === "tar.gz" || format === "iso" ? tarEntryRow(entry)
+          : wasmEntryRow(entry));
       signal?.throwIfAborted();
       return {
         ok: true,

@@ -3,6 +3,7 @@ import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";
 import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
+import { readIsoIndex } from "./iso-index.mjs";
 import { createZipTree } from "./zip-tree.mjs";
 import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,
   extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";
@@ -562,7 +563,7 @@ function iconFor(entry) {
   if (/\.(?:png|jpe?g|gif|webp|avif|jxl|heic|qoi)$/u.test(name)) return "▧";
   if (/\.(?:mp3|opus|ogg|flac|wav|m4a)$/u.test(name)) return "♫";
   if (/\.(?:mp4|webm|mov|mkv)$/u.test(name)) return "▶";
-  if (/\.(?:zip|rar|7z|tar|gz|xz)$/u.test(name)) return "▣";
+  if (/\.(?:zip|rar|7z|tar|gz|xz|iso)$/u.test(name)) return "▣";
   return "▤";
 }
 
@@ -771,19 +772,23 @@ function isCompressedTar(file, info) {
 
 async function showArchiveContents(file, format, revision, target, prepared = null, password = "") {
   const zip = format === "zip";
+  const iso = format === "iso";
   const wasm = Boolean(prepared);
   const result = prepared || (zip ? await readZipIndex(file)
+    : iso ? await readIsoIndex(file, () => isCurrentPreview(target, revision))
     : await readTarIndex(file, () => isCurrentPreview(target, revision)));
   if (!isCurrentPreview(target, revision)) return;
   const tree = createZipTree(result.entries);
   const label = wasm ? (format === "sevenz" ? "7z" : "RAR") : zip
-    ? (result.zip64 || result.entries.some(entry => entry.zip64) ? "ZIP64" : "ZIP") : "TAR";
+    ? (result.zip64 || result.entries.some(entry => entry.zip64) ? "ZIP64" : "ZIP")
+    : iso ? "ISO 9660" : "TAR";
   const depth = nestedPreviews.get(target)?.depth ?? 0;
   const hasAes = zip && result.entries.some(entry => entry.aes && !zipEntryEligibility(entry));
   const box = element("section", "files-zip");
   const title = element("h3", "", `${label} contents · ${tree.total} entries`);
   title.tabIndex = -1;
   let integrityNote = "TAR checks headers only; file data has no checksum.";
+  if (iso) integrityNote = "ISO 9660 checks volume descriptors only; file data has no checksum.";
   if (zip) integrityNote = hasAes
     ? "Preview and extraction verify ZIP AES authentication or CRC-32 locally."
     : "Preview and extraction check CRC-32 locally.";
@@ -1004,7 +1009,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
         await renderPdfEntryPreview(extracted, entryBody, isCurrent, controller.signal);
       } else if (action?.mode === "pdf") {
         emptyPreview("Converted to PDF locally when opened in the PDF tools.", entryBody);
-      } else if (["zip", "tar", "sevenz", "rar"].includes(info.format) || isCompressedTar(extracted, info)) {
+      } else if (["zip", "tar", "sevenz", "rar", "iso"].includes(info.format) || isCompressedTar(extracted, info)) {
         if (depth >= MAX_NESTED_ARCHIVES) {
           emptyPreview("Nested archive depth limit reached. Extract this archive to browse it separately.", entryBody);
         } else {
@@ -1016,7 +1021,7 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
       }
       if (isCurrent()) entryStatus.textContent = zip
         ? (entry.aes ? "ZIP AES authenticated" : "CRC-32 verified")
-        : wasm ? "Entry decoded locally" : "TAR header checked";
+        : wasm ? "Entry decoded locally" : iso ? "ISO 9660 descriptor checked" : "TAR header checked";
     } catch (error) {
       if (isCurrent()) entryStatus.textContent = `Preview unavailable. ${error?.message || error}`;
     } finally {
@@ -1454,7 +1459,7 @@ async function renderPreview(file, info, revision, target = preview) {
     return;
   }
   const compressedTar = isCompressedTar(file, info);
-  if (info.format === "zip" || info.format === "tar" || compressedTar) {
+  if (info.format === "zip" || info.format === "tar" || info.format === "iso" || compressedTar) {
     let controller;
     let pending;
     try {

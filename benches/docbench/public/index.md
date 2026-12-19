@@ -10,7 +10,7 @@ Doc Bench runs at https://docbench.bartek.lol/.
 
 - Import local files and folders, then search, sort, inspect detected signatures and preview without uploads. Disk images (ISO 9660, UDF, QCOW2, VDI, VHD, VHDX, raw IMG) are recognized by header signatures where present, plus a bounded volume-descriptor read at sector 16 for ISO 9660/UDF.
 - Open supported text and PDF files in their specialist tools; convert DOCX through the existing local converter.
-- Preview images, audio, video and archive contents, including ZIP64, WinZip AES and nested archives. Unsupported formats still show bounded properties and diagnostics.
+- Preview images, audio, video and archive contents, including ZIP64, WinZip AES, ISO 9660 disk images and nested archives. Unsupported formats still show bounded properties and diagnostics.
 - Hash files on demand with SHA-256 in the inspector; find exact duplicates (size + SHA-256) across the list with a report and bulk selection.
 - Removing items from the workspace does not delete source files on disk.
 
