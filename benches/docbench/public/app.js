@@ -135,6 +135,7 @@
   }
 
   function previewValue(value, ancestors = new WeakSet()) {
+    if (typeof value === "bigint") return value.toString();
     if (!value || typeof value !== "object") return value;
     if (value instanceof Date) return value.toISOString();
     if (ancestors.has(value)) return "[Circular]";
@@ -252,7 +253,7 @@
         const toml = globalThis.smolToml;
         if (!toml?.parse) return { ok: true, value: text };
         try {
-          return { ok: true, value: toml.parse(text) };
+          return { ok: true, value: toml.parse(text, { integersAsBigInt: "asNeeded" }) };
         } catch (error) {
           return {
             ok: false,
