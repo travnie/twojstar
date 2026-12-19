@@ -157,6 +157,30 @@ test("parse byte budget bounds library reads on raw images", async () => {
   await assert.rejects(readIsoIndex(new Blob([rawFixture(cooked)])), /parse byte budget exceeded/u);
 });
 
+test("cooked image with a record from another volume is rejected by the gate", async () => {
+  const image = isoFixture({
+    rootRecords: [isoDirectoryRecord({ extent: 22, size: 5, name: "README.TXT;1" })],
+    files: new Map([[22, isoText("hello")]]),
+    mutate: (bytes) => {
+      const view = new DataView(bytes.buffer, bytes.byteOffset + 20 * SECTOR + 68 + 28, 4);
+      view.setUint16(0, 2, true);
+      view.setUint16(2, 2, false);
+    },
+  });
+  await assert.rejects(readIsoIndex(new Blob([image])), /another volume/u);
+});
+
+test("raw image declaring a multi-volume set is rejected", async () => {
+  const cooked = isoFixture({
+    mutate: (bytes) => {
+      const view = new DataView(bytes.buffer, bytes.byteOffset + 16 * SECTOR + 120, 4);
+      view.setUint16(0, 2, true);
+      view.setUint16(2, 2, false);
+    },
+  });
+  await assert.rejects(readIsoIndex(new Blob([rawFixture(cooked)])), /multi-volume raw images/u);
+});
+
 test("extensionless names encoded with a trailing dot stay visible", async () => {
   // ISO writers emit "README.;1" for extensionless files; both parsers must
   // normalize the empty-extension separator to the same name.

@@ -29,6 +29,13 @@ function bothEndian32(bytes, offset) {
   return little;
 }
 
+function bothEndian16(bytes, offset) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset + offset, 4);
+  const little = view.getUint16(0, true);
+  if (little !== view.getUint16(2, false)) invalidIso("conflicting both-endian field");
+  return little;
+}
+
 function parseRecord(bytes, offset) {
   const length = bytes[offset];
   if (length < 34 || offset + length > bytes.length) invalidIso("invalid directory record length");
@@ -50,6 +57,7 @@ function parseRecord(bytes, offset) {
     flags: bytes[offset + 25],
     unitSize: bytes[offset + 26],
     gapSize: bytes[offset + 27],
+    volumeSequence: bothEndian16(bytes, offset + 28),
     nameBytes: bytes.subarray(offset + 33, offset + 33 + nameLength),
   };
 }
@@ -106,6 +114,8 @@ export async function readIsoIndex(blob, isCurrent = () => true) {
   if (volumeSpaceSize * blockSize > blob.size) invalidIso("volume space extends beyond the image");
   const root = parseRecord(pvd, 156);
   if (!(root.flags & 0x02)) invalidIso("root record is not a directory");
+  const volumeSequence = bothEndian16(pvd, 124);
+  if (root.volumeSequence !== volumeSequence) invalidIso("record belongs to another volume");
   const volumeId = isoTextDecoder.decode(pvd.subarray(40, 72)).replace(/[ \u0000]+$/u, "");
 
   const entries = [];
@@ -143,6 +153,7 @@ export async function readIsoIndex(blob, isCurrent = () => true) {
         continue;
       }
       const record = parseRecord(data, offset);
+      if (record.volumeSequence !== volumeSequence) invalidIso("record belongs to another volume");
       offset += record.length;
       const name = recordName(record.nameBytes);
       if (name === "." || name === "..") continue;

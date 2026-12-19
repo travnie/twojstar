@@ -157,6 +157,22 @@ test("ISO indexing honors cancellation", async () => {
   );
 });
 
+test("ISO index rejects records that belong to another volume", async () => {
+  // Multi-volume sets address extents by volume sequence number; a record
+  // targeting another disc must not slice bytes from this image.
+  const image = isoFixture({
+    rootRecords: [isoDirectoryRecord({ extent: 22, size: 5, name: "README.TXT;1" })],
+    files: new Map([[22, isoText("hello")]]),
+    mutate: (bytes) => {
+      // First root record follows the . and .. records (34 bytes each).
+      const view = new DataView(bytes.buffer, bytes.byteOffset + 20 * 2048 + 68 + 28, 4);
+      view.setUint16(0, 2, true);
+      view.setUint16(2, 2, false);
+    },
+  });
+  await assert.rejects(() => readIsoIndex(new Blob([image])), /another volume/u);
+});
+
 test("ISO index normalizes the empty-extension separator in filenames", async () => {
   // Extensionless files are encoded as "README.;1"; the trailing dot must not
   // hide them behind the path-safety trailing-period rule.

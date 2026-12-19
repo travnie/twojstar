@@ -4,7 +4,9 @@
 // Cooked images must yield identical structure in both parsers; any
 // disagreement fails closed. Raw images skip the cross-check (strict engine
 // reads cooked sectors only) — documented risk; entries whose payload is not
-// one contiguous slice are marked unsafe instead.
+// one contiguous slice are marked unsafe instead, and declared multi-volume
+// sets are rejected (per-record volume sequences are validated on cooked
+// images only).
 import { ISO_INDEX_LIMITS, isoSafePath, readIsoIndex as readStrictIsoIndex } from "./iso-index.mjs";
 import { blobSectorReader, detectIsoImage, hasSync, isRawEntry, parseIso9660, RAW_SECTOR_SIZE, USER_SECTOR_SIZE } from "./vendor/iso9660.mjs";
 
@@ -102,6 +104,26 @@ async function isoBrowserMapEntries(blob, parsed, sectorSize, isCurrent) {
   return entries;
 }
 
+// Raw path cannot validate per-record volume sequences (the library does not
+// expose record flags); reject declared multi-volume sets at the PVD instead.
+async function isoBrowserCheckRawVolume(blob, isCurrent) {
+  if (!isCurrent()) isoBrowserAbort();
+  const head = new Uint8Array(await blob.slice(
+    16 * RAW_SECTOR_SIZE, 16 * RAW_SECTOR_SIZE + 24 + USER_SECTOR_SIZE,
+  ).arrayBuffer());
+  if (head.length < 16 + USER_SECTOR_SIZE || !hasSync(head)) isoBrowserInvalid("invalid raw sector header");
+  const userStart = head[15] === 1 ? 16 : 24;
+  const pvd = head.subarray(userStart, userStart + USER_SECTOR_SIZE);
+  if (pvd.length < USER_SECTOR_SIZE) isoBrowserInvalid("invalid raw sector header");
+  const view = new DataView(pvd.buffer, pvd.byteOffset + 120, 8);
+  const setSize = view.getUint16(0, true);
+  const sequence = view.getUint16(4, true);
+  if (setSize !== view.getUint16(2, false) || sequence !== view.getUint16(6, false)) {
+    isoBrowserInvalid("conflicting both-endian field");
+  }
+  if (setSize !== 1 || sequence !== 1) isoBrowserInvalid("multi-volume raw images are not supported");
+}
+
 export async function readIsoIndex(blob, isCurrent = () => true) {
   if (!(blob instanceof Blob) || !Number.isSafeInteger(blob.size)) throw new TypeError("Expected a local Blob.");
   const sectorSize = await detectIsoImage(blob);
@@ -132,6 +154,7 @@ export async function readIsoIndex(blob, isCurrent = () => true) {
 
   // Raw 2352: strict engine cannot read this layout; library result stands
   // without cross-check (documented risk above).
+  await isoBrowserCheckRawVolume(blob, isCurrent);
   const parsed = await parseIso9660(isoBrowserBudgetReader(blobSectorReader(blob, sectorSize), isCurrent));
   if (parsed.entries.length > ISO_INDEX_LIMITS.maxEntries) isoBrowserInvalid("entry limit exceeded");
   const entries = await isoBrowserMapEntries(blob, parsed, sectorSize, isCurrent);
