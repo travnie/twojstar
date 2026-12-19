@@ -157,6 +157,20 @@
   font: 400 0.78rem/1.55 "Space Mono", ui-monospace, monospace;
 }
 
+.svg-preview-figure {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(143 153 168 / 8%);
+  text-align: center;
+}
+
+.svg-preview-image {
+  max-width: 100%;
+  max-height: 320px;
+}
+
 .tree-node {
   margin: 1px 0;
 }

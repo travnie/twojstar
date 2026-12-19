@@ -34,6 +34,18 @@ await cp(dep("mediabunny/LICENSE"), "public/vendor/metadata-mediabunny-LICENSE.t
 await cp(dep("spark-md5/spark-md5.min.js"), "public/vendor/spark-md5.min.js");
 await cp(dep("spark-md5/LICENSE"), "public/vendor/spark-md5-LICENSE.txt");
 
+// smol-toml ships ESM and CJS only; wrap the dependency-free CJS build in an
+// IIFE so the classic-script runtime loader can expose it as a global.
+const smolToml = await readFile(dep("smol-toml/dist/index.cjs"), "utf8");
+if (smolToml.includes("require(")) {
+  throw new Error("smol-toml CJS build gained a require() call; wrap differently.");
+}
+await writeFile(
+  "public/vendor/smol-toml.js",
+  `(function(){var module={exports:{}};var exports=module.exports;\n${smolToml}\nglobalThis.smolToml=module.exports;})();\n`,
+);
+await cp(dep("smol-toml/LICENSE"), "public/vendor/smol-toml-LICENSE.txt");
+
 await mkdir("public/vendor/docx-to-pdf", { recursive: true });
 for (const file of ["index.js", "convert.js"]) {
   await cp(

@@ -135,6 +135,7 @@
   }
 
   function previewValue(value, ancestors = new WeakSet()) {
+    if (typeof value === "bigint") return value.toString();
     if (!value || typeof value !== "object") return value;
     if (value instanceof Date) return value.toISOString();
     if (ancestors.has(value)) return "[Circular]";
@@ -173,14 +174,7 @@
     } catch (error) {
       return { message: error.message, position: null };
     }
-    const root = doc.documentElement;
-    const parserNamespaces = new Set([
-      "http://www.mozilla.org/newlayout/xml/parsererror.xml",
-      "http://www.w3.org/1999/xhtml",
-    ]);
-    const error = root?.localName === "parsererror" && parserNamespaces.has(root.namespaceURI)
-      ? root
-      : null;
+    const error = textFormats.findXmlParserError(doc);
     if (!error) {
       return textFormats.xmlDoctypeMatchesRoot(doc)
         ? null : { message: "XML DOCTYPE does not match the root element.", position: null };
@@ -240,6 +234,33 @@
         const error = xmlError(text);
         return error ? { ok: false, error } : { ok: true, value: text };
       }
+      case "svg": {
+        const error = xmlError(text);
+        if (error) return { ok: false, error };
+        const doc = new DOMParser().parseFromString(textFormats.xmlPreviewSource(text), "application/xml");
+        return doc.documentElement?.localName === "svg"
+          ? { ok: true, value: text }
+          : { ok: false, error: { message: "Root element is not <svg>.", position: null } };
+      }
+      case "toml": {
+        const toml = globalThis.smolToml;
+        if (!toml?.parse) return { ok: true, value: text };
+        const calendarError = textFormats.validateTomlCalendarDates(text);
+        if (calendarError) return { ok: false, error: calendarError };
+        try {
+          return { ok: true, value: toml.parse(text, { integersAsBigInt: "asNeeded" }) };
+        } catch (error) {
+          return {
+            ok: false,
+            error: {
+              message: error?.message || "Invalid TOML.",
+              position: Number.isFinite(error?.line)
+                ? { line: error.line, column: error.column || 1 }
+                : null,
+            },
+          };
+        }
+      }
       default:
         return { ok: true, value: text };
     }
@@ -255,9 +276,9 @@
 
   function renderValidation({ revealError = false } = {}) {
     const format = formatSelect.value;
-    if (format === "yaml" && globalThis.DocBenchRuntimes.needs(format)) {
+    if ((format === "yaml" || format === "toml") && globalThis.DocBenchRuntimes.needs(format)) {
       statusBadge.className = "status neutral";
-      statusBadge.textContent = "YAML";
+      statusBadge.textContent = textFormats.labelFor(format);
       preview.textContent = editor.value;
       updateMeta();
       return;
@@ -274,9 +295,9 @@
     if (result.ok) {
       statusBadge.className = "status good";
       statusBadge.textContent = "Valid";
-      if (format === "xml") preview.textContent = editor.value;
+      if (format === "xml" || format === "svg") preview.textContent = editor.value;
       else if (format === "json") preview.textContent = formatJsonLossless(editor.value);
-      else if (containsYamlNumber(result.value)) {
+      else if (format === "yaml" && containsYamlNumber(result.value)) {
         statusBadge.className = "status neutral";
         statusBadge.textContent = "Valid · numeric YAML";
         preview.textContent = editor.value;
@@ -368,7 +389,7 @@
         }
         editor.value = docs.map((doc) => globalThis.jsyaml.dump(doc)).join("---\n");
       }
-      if (formatSelect.value === "xml") editor.value = `${formatXml(editor.value)}\n`;
+      if (formatSelect.value === "xml" || formatSelect.value === "svg") editor.value = `${formatXml(editor.value)}\n`;
       state.mixedEol = false;
       globalThis.DocBenchDocumentHistory?.setMixedEol(false);
       document.dispatchEvent(new Event("docbench:document-change"));

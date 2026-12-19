@@ -15,6 +15,7 @@ const [
   json5,
   jsonrepair,
   pdfLib,
+  smolToml,
   documentRuntimes,
   fflate,
   sparkMd5,
@@ -67,6 +68,7 @@ const [
   readFile("public/vendor/json5.min.js", "utf8"),
   readFile("public/vendor/jsonrepair.min.js", "utf8"),
   readFile("public/vendor/pdf-lib.min.js", "utf8"),
+  readFile("public/vendor/smol-toml.js", "utf8"),
   readFile("public/document-runtimes.js", "utf8"),
   readFile("public/vendor/fflate.min.js", "utf8"),
   readFile("public/vendor/spark-md5.min.js", "utf8"),
@@ -396,7 +398,7 @@ const portable = html
   .replace('<script src="/i18n-runtime.js"></script>', `<script>${safeScript(i18nRuntime)}</script>`)
   .replace('<script src="/i18n.js"></script>', `<script>${safeScript(i18n)}</script>`)
   .replace('<script src="/document-runtimes.js"></script>', [
-    ...Object.entries({ yaml, md: marked, json5, repair: jsonrepair, pdf: pdfLib }).map(([kind, source]) =>
+    ...Object.entries({ yaml, md: marked, json5, repair: jsonrepair, pdf: pdfLib, toml: smolToml }).map(([kind, source]) =>
       `<script type="text/plain" data-docbench-runtime="${kind}">${safeScript(source)}</script>`),
     `<script>${safeScript(documentRuntimes)}</script>`,
   ].join("\n"))

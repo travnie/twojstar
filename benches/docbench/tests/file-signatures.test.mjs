@@ -183,23 +183,95 @@ test("UTF-16 SVG BOMs are inspected without depending on an extension", () => {
   }
 });
 
-test("file inspection reads only a capped prefix", async () => {
-  let requestedEnd = -1;
+test("file inspection reads only capped prefixes", async () => {
+  const requests = [];
   const file = {
     name: "recording.opus",
     type: "audio/ogg",
     size: 2 ** 33,
     lastModified: 1234,
     slice(start, end) {
-      assert.equal(start, 0);
-      requestedEnd = end;
-      return new Blob([oggPacket(fromText("OpusHead"))]);
+      requests.push([start, end]);
+      return new Blob([start === 0 ? oggPacket(fromText("OpusHead")) : new Uint8Array(end - start)]);
     },
   };
   const result = await inspectLocalFile(file);
-  assert.equal(FILE_SIGNATURE_READ_LIMIT, 4096);
-  assert.equal(requestedEnd, 4096);
+  assert.equal(FILE_SIGNATURE_READ_LIMIT, 4096 + 8 * 2048);
+  assert.deepEqual(requests, [[0, 4096], [0x8000, 0x8000 + 8 * 2048]]);
   assert.equal(result.format, "opus");
   assert.equal(result.size, 2 ** 33);
   assert.equal(result.lastModified, 1234);
+});
+
+test("small files skip the volume-descriptor read", async () => {
+  const requests = [];
+  const file = {
+    name: "note.txt",
+    type: "text/plain",
+    size: 100,
+    slice(start, end) {
+      requests.push([start, end]);
+      return new Blob([fromText("hello")]);
+    },
+  };
+  const result = await inspectLocalFile(file);
+  assert.deepEqual(requests, [[0, 4096]]);
+  assert.equal(result.bytesInspected, 5);
+});
+
+const descriptorWindow = (entries) => {
+  // Entries are [absoluteSector, id]; the window starts at sector 16.
+  const window = new Uint8Array(8 * 2048);
+  for (const [sector, id] of entries) {
+    window.set(fromText(id), (sector - 16) * 2048 + 1);
+  }
+  return window;
+};
+
+test("ISO 9660 and UDF are detected from volume descriptors past the head", () => {
+  const head = new Uint8Array(4096);
+  assert.equal(signatureFormat(head, descriptorWindow([[16, "CD001"]])), "iso");
+  assert.equal(signatureFormat(head, descriptorWindow([[16, "BEA01"], [17, "NSR03"], [18, "TEA01"]])), "udf");
+  // Bridge discs carry both; UDF wins.
+  assert.equal(signatureFormat(head, descriptorWindow([[16, "CD001"], [17, "BEA01"]])), "udf");
+  assert.equal(signatureFormat(head, descriptorWindow([[16, "NOPE"]])), null);
+  assert.equal(signatureFormat(head), null);
+});
+
+test("disk image head signatures", () => {
+  assert.equal(signatureFormat(bytes(0x51, 0x46, 0x49, 0xfb)), "qcow2");
+  assert.equal(signatureFormat(fromText("vhdxfile")), "vhdx");
+  assert.equal(signatureFormat(withAt(0x44, 0x40, bytes(0x7f, 0x10, 0xda, 0xbe))), "vdi");
+  assert.equal(signatureFormat(fromText("<<< Oracle VM VirtualBox Disk Image >>>")), "vdi");
+  // Plain text that merely starts with a similar marker is not a VDI.
+  assert.equal(signatureFormat(fromText("<<< Output >>>\nplain text")), null);
+  assert.equal(inspectHeader(fromText("<<< Output >>>"), { name: "output.txt" }).format, "txt");
+});
+
+test("disk image extension hints and bridge compatibility", () => {
+  for (const [name, format] of [
+    ["disc.iso", "iso"], ["disk.img", "img"], ["volume.udf", "udf"],
+    ["vm.qcow2", "qcow2"], ["vm.qcow", "qcow2"], ["vm.vdi", "vdi"],
+    ["vm.vhd", "vhd"], ["vm.vhdx", "vhdx"],
+  ]) {
+    const item = inspectHeader(new Uint8Array(16), { name });
+    assert.equal(item.format, format, name);
+    assert.equal(item.evidence, "extension", name);
+    assert.equal(item.family, "disk", name);
+  }
+  const bridge = inspectHeader(new Uint8Array(16), { name: "video.iso" }, descriptorWindow([[16, "BEA01"]]));
+  assert.equal(bridge.format, "udf");
+  assert.equal(bridge.mismatch, false);
+  const isoNamed = inspectHeader(new Uint8Array(16), { name: "disc.iso" }, descriptorWindow([[16, "CD001"]]));
+  assert.equal(isoNamed.format, "iso");
+  assert.equal(isoNamed.mismatch, false);
+  // A generic .img hint is compatible with the concrete filesystem inside.
+  const rawImg = inspectHeader(new Uint8Array(16), { name: "disc.img" }, descriptorWindow([[16, "CD001"]]));
+  assert.equal(rawImg.format, "iso");
+  assert.equal(rawImg.mismatch, false);
+  const rawUdf = inspectHeader(new Uint8Array(16), { name: "disc.img" }, descriptorWindow([[16, "BEA01"]]));
+  assert.equal(rawUdf.format, "udf");
+  assert.equal(rawUdf.mismatch, false);
+  const mimeIso = inspectHeader(new Uint8Array(16), { name: "disc.bin", type: "application/x-iso9660-image" });
+  assert.equal(mimeIso.mimeHint, "iso");
 });

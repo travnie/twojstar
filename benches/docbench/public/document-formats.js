@@ -11,7 +11,9 @@
     json5: Object.freeze({ label: "JSON5", preferredExtension: "json5", mime: "application/json5;charset=utf-8", raw: false }),
     jsonl: Object.freeze({ label: "JSONL", preferredExtension: "jsonl", mime: "application/x-ndjson;charset=utf-8", raw: false }),
     yaml: Object.freeze({ label: "YAML", preferredExtension: "yaml", mime: "application/yaml;charset=utf-8", raw: false }),
+    toml: Object.freeze({ label: "TOML", preferredExtension: "toml", mime: "application/toml;charset=utf-8", raw: false }),
     xml: Object.freeze({ label: "XML", preferredExtension: "xml", mime: "application/xml;charset=utf-8", raw: false }),
+    svg: Object.freeze({ label: "SVG", preferredExtension: "svg", mime: "image/svg+xml;charset=utf-8", raw: false }),
     ini: Object.freeze({ label: "INI / config", preferredExtension: "ini", mime: "text/plain;charset=utf-8", raw: true }),
     shell: Object.freeze({ label: "Shell script", preferredExtension: "sh", mime: "text/x-shellscript;charset=utf-8", raw: true }),
     powershell: Object.freeze({ label: "PowerShell", preferredExtension: "ps1", mime: "text/plain;charset=utf-8", raw: true }),
@@ -28,14 +30,15 @@
     md: "md", markdown: "md",
     json: "json", jsonc: "jsonc", json5: "json5", jsonl: "jsonl", ndjson: "jsonl",
     yml: "yaml", yaml: "yaml",
-    xml: "xml", xspf: "xml", xmltv: "xml",
+    toml: "toml",
+    xml: "xml", xspf: "xml", xmltv: "xml", svg: "svg",
     ini: "ini", desktop: "ini",
     sh: "shell", bash: "shell", zsh: "shell", fish: "shell",
     ps1: "powershell", psm1: "powershell", psd1: "powershell",
     bat: "batch", cmd: "batch",
     env: "env",
     m3u: "playlist", m3u8: "playlist", pls: "playlist", cue: "playlist",
-    conf: "config", cfg: "config", config: "config", toml: "config",
+    conf: "config", cfg: "config", config: "config",
     properties: "config", prop: "config", repo: "config", list: "config", sources: "config",
     service: "config", socket: "config", target: "config", timer: "config",
     mount: "config", automount: "config", path: "config", slice: "config", scope: "config",
@@ -153,6 +156,33 @@
     return !doc.doctype || doc.doctype.name === doc.documentElement?.nodeName;
   }
 
+  function detectSvgContent(trimmed) {
+    return /^(?:<\?xml[^>]*>\s*)?(?:<!DOCTYPE[^>]*>\s*)?<svg(?:\s|>)/iu.test(trimmed)
+      ? "svg"
+      : null;
+  }
+
+  function detectTomlContent(source) {
+    // Conservative TOML-only signals; generic key=value text stays INI.
+    // Signals avoid JSON shapes: named [[tables]], dotted keys with =,
+    // unquoted datetimes and multiline basic/literal strings.
+    if (/^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/mu.test(source)) {
+      // Valid JSON arrays-of-arrays ([[1]], [[true]]) must stay JSON.
+      try {
+        JSON.parse(source);
+        return null;
+      } catch {
+        return "toml";
+      }
+    }
+    // Dotted keys only count with a TOML-shaped value, so INI content such as
+    // "log.level=debug" keeps its INI detection.
+    if (/^\s*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\s*=\s*(?:["'\d\[{+-]|true\b|false\b|inf\b|nan\b)/mu.test(source)) return "toml";
+    if (/^\s*[A-Za-z0-9_-]+\s*=\s*\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/mu.test(source)) return "toml";
+    if (/^\s*[A-Za-z0-9_-]+\s*=\s*(?:'''|""")/mu.test(source)) return "toml";
+    return null;
+  }
+
   function detectXmlContent(trimmed) {
     return /^<\?xml\b/iu.test(trimmed) || /^<(?:rss|feed|tv|playlist)\b/iu.test(trimmed)
       ? "xml"
@@ -239,7 +269,9 @@
     for (const detector of [
       () => detectPlaylistContent(source, trimmed),
       () => detectScriptContent(source, trimmed),
+      () => detectSvgContent(trimmed),
       () => detectXmlContent(trimmed),
+      () => detectTomlContent(source),
       () => detectJsonLines(nonEmptyLines),
       () => detectJsonFamily(source, trimmed),
       () => detectYamlContent(source, trimmed),
@@ -249,6 +281,104 @@
     ]) {
       const detected = detector();
       if (detected) return detected;
+    }
+    return null;
+  }
+
+  // smol-toml range-checks date fields but lets impossible calendar days
+  // (2020-02-30) roll over silently. Scan date tokens in value position,
+  // outside strings and comments, and reject impossible days.
+  function validateTomlCalendarDates(source) {
+    const text = String(source || "");
+    const daysInMonth = (year, month) => {
+      if (month === 2) {
+        const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+        return leap ? 29 : 28;
+      }
+      return [4, 6, 9, 11].includes(month) ? 30 : 31;
+    };
+    let state = "code";
+    let line = 1;
+    let lineStart = 0;
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text[i];
+      if (char === "\n") {
+        line += 1;
+        lineStart = i + 1;
+        if (state !== "mlBasic" && state !== "mlLiteral") state = "code";
+        continue;
+      }
+      if (state === "comment") continue;
+      if (state === "basic") {
+        if (char === "\\") i += 1;
+        else if (char === '"') state = "code";
+        continue;
+      }
+      if (state === "literal") {
+        if (char === "'") state = "code";
+        continue;
+      }
+      if (state === "mlBasic") {
+        if (char === "\\") i += 1;
+        else if (text.startsWith('"""', i)) { state = "code"; i += 2; }
+        continue;
+      }
+      if (state === "mlLiteral") {
+        if (text.startsWith("'''", i)) { state = "code"; i += 2; }
+        continue;
+      }
+      if (char === "#") { state = "comment"; continue; }
+      if (char === '"') {
+        if (text.startsWith('"""', i)) { state = "mlBasic"; i += 2; } else state = "basic";
+        continue;
+      }
+      if (char === "'") {
+        if (text.startsWith("'''", i)) { state = "mlLiteral"; i += 2; } else state = "literal";
+        continue;
+      }
+      const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.slice(i, i + 10));
+      if (!dateMatch) continue;
+      // Value position only: after =, [ or , (bare keys may look like dates).
+      let before = i - 1;
+      while (before >= 0 && (text[before] === " " || text[before] === "\t")) before -= 1;
+      if (before < 0 || !"=[,".includes(text[before])) continue;
+      const year = Number(dateMatch[1]);
+      const month = Number(dateMatch[2]);
+      const day = Number(dateMatch[3]);
+      if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+        return {
+          message: `Invalid calendar date ${dateMatch[0]}.`,
+          position: { line, column: i - lineStart + 1 },
+        };
+      }
+      i += 9;
+    }
+    return null;
+  }
+
+  const PARSER_ERROR_NAMESPACES = new Set([
+    "http://www.mozilla.org/newlayout/xml/parsererror.xml",
+    "http://www.w3.org/1999/xhtml",
+  ]);
+
+  // Blink embeds <parsererror> inside the partially parsed document (with an
+  // inline style attribute) instead of returning an error-rooted document, so
+  // root-only checks miss it. Search the whole tree, any namespace.
+  function findXmlParserError(doc) {
+    const isParserError = (node) => node?.localName === "parsererror"
+      && PARSER_ERROR_NAMESPACES.has(node.namespaceURI);
+    if (isParserError(doc?.documentElement)) return doc.documentElement;
+    const byNamespace = doc?.getElementsByTagNameNS?.("*", "parsererror");
+    if (byNamespace) {
+      for (const node of byNamespace) {
+        if (isParserError(node)) return node;
+      }
+    }
+    const byName = doc?.getElementsByTagName?.("parsererror");
+    if (byName) {
+      for (const node of byName) {
+        if (isParserError(node)) return node;
+      }
     }
     return null;
   }
@@ -288,7 +418,9 @@
     formatFromContent,
     xmlPreviewSource,
     xmlDoctypeMatchesRoot,
+    findXmlParserError,
     detectFormat,
+    validateTomlCalendarDates,
     preferredExtension,
     labelFor,
     isRaw,
