@@ -825,20 +825,8 @@ function transformJsonFamily(mode) {
 }
 
 function xmlParserError(doc) {
-  const root = doc.documentElement;
-  const namespaces = new Set([
-    "http://www.mozilla.org/newlayout/xml/parsererror.xml",
-    "http://www.w3.org/1999/xhtml",
-  ]);
-  const isParserError = (node) => node?.localName === "parsererror"
-    && namespaces.has(node.namespaceURI);
-  if (isParserError(root)) return root;
-  if (root?.localName !== "html" || root.namespaceURI !== "http://www.w3.org/1999/xhtml") {
-    return null;
-  }
-  const body = root.getElementsByTagName("body")[0];
-  const candidate = body?.firstElementChild;
-  return isParserError(candidate) ? candidate : null;
+  // Shared any-depth search: Blink embeds <parsererror> in the partial tree.
+  return textFormats.findXmlParserError(doc);
 }
 
 function preservesXmlSpace(node) {

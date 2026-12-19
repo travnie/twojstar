@@ -356,6 +356,33 @@
     return null;
   }
 
+  const PARSER_ERROR_NAMESPACES = new Set([
+    "http://www.mozilla.org/newlayout/xml/parsererror.xml",
+    "http://www.w3.org/1999/xhtml",
+  ]);
+
+  // Blink embeds <parsererror> inside the partially parsed document (with an
+  // inline style attribute) instead of returning an error-rooted document, so
+  // root-only checks miss it. Search the whole tree, any namespace.
+  function findXmlParserError(doc) {
+    const isParserError = (node) => node?.localName === "parsererror"
+      && PARSER_ERROR_NAMESPACES.has(node.namespaceURI);
+    if (isParserError(doc?.documentElement)) return doc.documentElement;
+    const byNamespace = doc?.getElementsByTagNameNS?.("*", "parsererror");
+    if (byNamespace) {
+      for (const node of byNamespace) {
+        if (isParserError(node)) return node;
+      }
+    }
+    const byName = doc?.getElementsByTagName?.("parsererror");
+    if (byName) {
+      for (const node of byName) {
+        if (isParserError(node)) return node;
+      }
+    }
+    return null;
+  }
+
   function detectFormat(name, text) {
     const filenameFormat = formatHintFromFilename(name);
     if (filenameFormat && filenameFormat !== "txt") return filenameFormat;
@@ -391,6 +418,7 @@
     formatFromContent,
     xmlPreviewSource,
     xmlDoctypeMatchesRoot,
+    findXmlParserError,
     detectFormat,
     validateTomlCalendarDates,
     preferredExtension,

@@ -98,6 +98,10 @@ assert.equal(formats.formatFromContent("[[1]]"), "json");
 assert.equal(formats.formatFromContent("[[true]]"), "json");
 assert.equal(formats.formatFromContent("[[null]]"), "json");
 
+assert.equal(typeof formats.findXmlParserError, "function");
+assert.equal(formats.findXmlParserError(null), null);
+assert.equal(formats.findXmlParserError({}), null);
+
 // smol-toml rolls impossible calendar days over silently; the editor
 // validates them from the source before parsing.
 assert.equal(formats.validateTomlCalendarDates("d = 2020-02-30")?.message, "Invalid calendar date 2020-02-30.");
