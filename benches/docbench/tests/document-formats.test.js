@@ -97,6 +97,9 @@ assert.equal(formats.formatFromContent("[[1,2]]"), "json");
 assert.equal(formats.formatFromContent("[[1]]"), "json");
 assert.equal(formats.formatFromContent("[[true]]"), "json");
 assert.equal(formats.formatFromContent("[[null]]"), "json");
+// Multi-line JSONL whose first line looks like a TOML array table stays JSON.
+assert.equal(formats.formatFromContent("[[1]]\n[[2]]"), "jsonl");
+assert.equal(formats.formatFromContent("[[1]]\n{\"x\":1}"), "jsonl");
 
 assert.equal(typeof formats.findXmlParserError, "function");
 assert.equal(formats.findXmlParserError(null), null);
@@ -120,6 +123,16 @@ assert.equal(formats.validateTomlCalendarDates('s = """\n2020-02-30\n"""'), null
 assert.equal(formats.validateTomlCalendarDates("d = [2020-02-30]") !== null, true);
 assert.equal(formats.validateTomlCalendarDates("d = 1979-05-27T07:32:00Z"), null);
 assert.equal(formats.validateTomlCalendarDates("2020-02-30 = 1"), null);
+// Date-shaped table headers are bare keys, not value positions.
+assert.equal(formats.validateTomlCalendarDates("[2020-02-30]\nx = 1"), null);
+assert.equal(formats.validateTomlCalendarDates("[[2020-02-30]]\nx = 1"), null);
+// Dates inside multiline arrays are value positions and get validated.
+assert.equal(formats.validateTomlCalendarDates("d = [\n2020-02-30\n]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = [\n2020-02-29\n]"), null);
+assert.equal(formats.validateTomlCalendarDates("d = [1,\n2020-02-30]") !== null, true);
+// A line-ending backslash in a multiline string keeps later positions exact.
+const continuedPosition = formats.validateTomlCalendarDates("d = \"\"\"abc\\\ndef\"\"\"\nx = 2020-02-30")?.position;
+assert.equal(continuedPosition?.line, 3);
 
 assert.equal(formats.preferredExtension("toml"), "toml");
 assert.equal(formats.preferredExtension("svg"), "svg");

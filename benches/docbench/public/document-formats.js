@@ -172,6 +172,20 @@
         JSON.parse(source);
         return null;
       } catch {
+        // Multi-line JSONL ([[1]]\n[[2]]) is not one JSON value; when every
+        // line is a JSON value starting with { or [, stay JSON-family and let
+        // the JSONL/JSON detectors take over instead of claiming TOML.
+        const lines = source.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
+        const allJsonLines = lines.length > 1 && lines.every((line) => {
+          if (!/^[{[]/u.test(line)) return false;
+          try {
+            JSON.parse(line);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+        if (allJsonLines) return null;
         return "toml";
       }
     }
@@ -310,7 +324,12 @@
       }
       if (state === "comment") continue;
       if (state === "basic") {
-        if (char === "\\") i += 1;
+        if (char === "\\") {
+          // An escaped newline still advances the line counter, otherwise
+          // later error positions drift.
+          if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
+          i += 1;
+        }
         else if (char === '"') state = "code";
         continue;
       }
@@ -319,7 +338,11 @@
         continue;
       }
       if (state === "mlBasic") {
-        if (char === "\\") i += 1;
+        if (char === "\\") {
+          // Line-ending backslash is legal here; keep line numbers exact.
+          if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
+          i += 1;
+        }
         else if (text.startsWith('"""', i)) { state = "code"; i += 2; }
         continue;
       }
@@ -338,10 +361,20 @@
       }
       const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.slice(i, i + 10));
       if (!dateMatch) continue;
-      // Value position only: after =, [ or , (bare keys may look like dates).
+      // Value position only: terminal evidence is = or , — [ is transparent
+      // (array values and table headers both use it) and whitespace including
+      // newlines is skipped, so dates inside multiline arrays are validated
+      // while date-shaped table headers ([2020-02-30]) and bare keys are not.
       let before = i - 1;
-      while (before >= 0 && (text[before] === " " || text[before] === "\t")) before -= 1;
-      if (before < 0 || !"=[,".includes(text[before])) continue;
+      while (before >= 0) {
+        const prior = text[before];
+        if (prior === " " || prior === "\t" || prior === "\n" || prior === "\r" || prior === "[") {
+          before -= 1;
+          continue;
+        }
+        break;
+      }
+      if (before < 0 || !"=,".includes(text[before])) continue;
       const year = Number(dateMatch[1]);
       const month = Number(dateMatch[2]);
       const day = Number(dateMatch[3]);
