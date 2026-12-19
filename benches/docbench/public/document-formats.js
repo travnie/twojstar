@@ -312,6 +312,7 @@
       return [4, 6, 9, 11].includes(month) ? 30 : 31;
     };
     let state = "code";
+    let prior = "";
     let line = 1;
     let lineStart = 0;
     for (let i = 0; i < text.length; i += 1) {
@@ -323,6 +324,11 @@
         continue;
       }
       if (state === "comment") continue;
+      // `prior` tracks the last significant code character seen so far, one
+      // forward pass: a finished string counts as a value token (`"`), comments
+      // and whitespace are invisible, `[` is transparent. Strings and comments
+      // are therefore never re-scanned, so `#` inside a string cannot be mistaken
+      // for a comment start.
       if (state === "basic") {
         if (char === "\\") {
           // An escaped newline still advances the line counter, otherwise
@@ -330,11 +336,11 @@
           if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
           i += 1;
         }
-        else if (char === '"') state = "code";
+        else if (char === '"') { state = "code"; prior = '"'; }
         continue;
       }
       if (state === "literal") {
-        if (char === "'") state = "code";
+        if (char === "'") { state = "code"; prior = "'"; }
         continue;
       }
       if (state === "mlBasic") {
@@ -343,11 +349,11 @@
           if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
           i += 1;
         }
-        else if (text.startsWith('"""', i)) { state = "code"; i += 2; }
+        else if (text.startsWith('"""', i)) { state = "code"; prior = '"'; i += 2; }
         continue;
       }
       if (state === "mlLiteral") {
-        if (text.startsWith("'''", i)) { state = "code"; i += 2; }
+        if (text.startsWith("'''", i)) { state = "code"; prior = "'"; i += 2; }
         continue;
       }
       if (char === "#") { state = "comment"; continue; }
@@ -359,37 +365,22 @@
         if (text.startsWith("'''", i)) { state = "mlLiteral"; i += 2; } else state = "literal";
         continue;
       }
+      if (char === " " || char === "\t" || char === "\r" || char === "[") continue;
       const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(text.slice(i, i + 10));
-      if (!dateMatch) continue;
-      // Value position only: terminal evidence is = or , — [ is transparent
-      // (array values and table headers both use it) and whitespace including
-      // newlines is skipped, so dates inside multiline arrays are validated
-      // while date-shaped table headers ([2020-02-30]) and bare keys are not.
-      let before = i - 1;
-      while (before >= 0) {
-        const prior = text[before];
-        if (prior === " " || prior === "\t" || prior === "\n" || prior === "\r" || prior === "[") {
-          before -= 1;
-          continue;
-        }
-        // Landed on a code character; when this line carries a comment the
-        // scan is inside comment text — jump before the # and keep scanning
-        // the code that precedes it (comments end at the newline).
-        let lineStart = before;
-        while (lineStart > 0 && text[lineStart - 1] !== "\n") lineStart -= 1;
-        const hash = text.indexOf("#", lineStart);
-        if (hash !== -1 && hash <= before) {
-          before = hash - 1;
-          continue;
-        }
-        break;
-      }
-      if (before < 0 || !"=,".includes(text[before])) continue;
+      if (!dateMatch) { prior = char; continue; }
+      // Value position only: the last significant character must be = or , —
+      // [ is transparent (array values and table headers both use it) and
+      // whitespace including newlines is skipped, so dates inside multiline
+      // arrays are validated while date-shaped table headers ([2020-02-30])
+      // and bare keys are not.
+      const valuePosition = prior === "=" || prior === ",";
+      prior = "0";
+      if (!valuePosition) { i += 9; continue; }
       // A date followed by = is a bare key (inline tables separate keys with
       // commas), not a value.
       let after = i + 10;
       while (after < text.length && (text[after] === " " || text[after] === "\t")) after += 1;
-      if (text[after] === "=") continue;
+      if (text[after] === "=") { i += 9; continue; }
       const year = Number(dateMatch[1]);
       const month = Number(dateMatch[2]);
       const day = Number(dateMatch[3]);

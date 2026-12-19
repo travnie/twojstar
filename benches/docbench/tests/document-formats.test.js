@@ -136,6 +136,12 @@ assert.equal(formats.validateTomlCalendarDates("d = [1,\n2020-02-30]") !== null,
 assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-30\n]")?.message, "Invalid calendar date 2020-02-30.");
 assert.equal(formats.validateTomlCalendarDates("d = [1, # note\n2020-02-30]") !== null, true);
 assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-29\n]"), null);
+// A # inside a string is not a comment start; the date after it is still a value.
+assert.equal(formats.validateTomlCalendarDates('d = ["#", 2020-02-30]')?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = ['#', 2020-02-30]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates('d = ["a # b", "c"]\ne = 2020-02-30')?.position?.line, 2);
+// An escaped quote does not end the string, so date-like text inside stays text.
+assert.equal(formats.validateTomlCalendarDates('s = "a\\" b = 2020-02-30 "'), null);
 // A line-ending backslash in a multiline string keeps later positions exact.
 const continuedPosition = formats.validateTomlCalendarDates("d = \"\"\"abc\\\ndef\"\"\"\nx = 2020-02-30")?.position;
 assert.equal(continuedPosition?.line, 3);
