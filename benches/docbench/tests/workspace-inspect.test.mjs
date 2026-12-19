@@ -4,6 +4,7 @@ import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { packZip, createMemoryZipSink } from "../public/zip-pack.mjs";
 import { createArchiveWorkspace, sanitizeEmbeddedMetadata } from "../public/workspace-inspect.mjs";
 import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
+import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fixture.mjs";
 
 const zipApi = { Zip, ZipDeflate, ZipPassThrough };
 
@@ -66,6 +67,34 @@ test("archive workspace lists TAR entries and truncates at maxEntries", async ()
   assert.equal(limited.truncated, true);
   assert.equal(limited.entries.length, 1);
   assert.equal((await workspace.listArchive(id, { maxEntries: 0 })).ok, false);
+});
+
+test("archive workspace lists ISO 9660 entries", async () => {
+  const store = fakeStore();
+  const workspace = createArchiveWorkspace({ getEntry: (id) => store.entries.get(id) || null });
+  const image = isoFixture({
+    rootRecords: [
+      isoDirectoryRecord({ extent: 21, size: 2048, flags: 0x02, name: "DOCS" }),
+      isoDirectoryRecord({ extent: 22, size: 5, name: "README.TXT;1" }),
+    ],
+    files: new Map([
+      [21, isoDirectory(
+        isoDirectoryRecord({ extent: 21, size: 2048, flags: 0x02, name: [0] }),
+        isoDirectoryRecord({ extent: 20, size: 2048, flags: 0x02, name: [1] }),
+        isoDirectoryRecord({ extent: 23, size: 3, name: "INNER.TXT;1" }),
+      )],
+      [22, isoText("hello")],
+      [23, isoText("abc")],
+    ]),
+  });
+  const id = store.add("disc.iso", new Blob([image]));
+  const result = await workspace.listArchive(id);
+  assert.equal(result.ok, true);
+  assert.equal(result.format, "iso");
+  assert.deepEqual(result.entries.map((entry) => entry.name).sort(), ["DOCS", "DOCS/INNER.TXT", "README.TXT"]);
+  const readme = result.entries.find((entry) => entry.name === "README.TXT");
+  assert.equal(readme.originalSize, 5);
+  assert.equal(readme.safe, true);
 });
 
 test("archive workspace caps entry names and honors aborts", async () => {

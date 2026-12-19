@@ -110,7 +110,7 @@ const [
   readFile("public/vendor/qpdf/lib/qpdf.wasm"),
 ]);
 
-const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, zipTree, zipExtract,
+const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, isoIndex, isoBrowser, iso9660Lib, zipTree, zipExtract,
   fileStore, fileRouting, zipPack, fileHash, filesWorkspace, gf16, par2Index, par2Verify, par2Repair, par2Create,
   par2Workspace, workspaceInspect, toolDispatch,
 ] = await Promise.all([
@@ -120,6 +120,9 @@ const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex,
   readFile("public/archive-engine.mjs", "utf8"),
   readFile("public/zip-index.mjs", "utf8"),
   readFile("public/tar-index.mjs", "utf8"),
+  readFile("public/iso-index.mjs", "utf8"),
+  readFile("public/iso-browser.mjs", "utf8"),
+  readFile("public/vendor/iso9660.mjs", "utf8"),
   readFile("public/zip-tree.mjs", "utf8"),
   readFile("public/zip-extract.mjs", "utf8"),
   readFile("public/file-store.mjs", "utf8"),
@@ -145,12 +148,26 @@ const dataUrl = (mime, value) => {
 
 // One inline classic script for portable Files. No data: module imports under CSP.
 const withoutExports = (source) => source.replace(/^export (?=(?:async )?(?:function|const) )/gmu, "");
+// Function declarations silently override each other in a shared bundle scope
+// (const/let duplicates fail the Script parse instead). Fail the build on any
+// duplicate top-level declaration; prefix per-module helpers instead.
+const assertUniqueDeclarations = (source, label) => {
+  const seen = new Set();
+  for (const match of source.matchAll(/^(?:async )?function ([A-Za-z0-9_$]+)|^const ([A-Za-z0-9_$]+)|^let ([A-Za-z0-9_$]+)/gm)) {
+    const name = match[1] || match[2] || match[3];
+    if (seen.has(name)) {
+      throw new Error(`Duplicate top-level declaration "${name}" in ${label}; prefix per-module helpers like the par2 modules do.`);
+    }
+    seen.add(name);
+  }
+};
 const filesController = filesWorkspace
   .replace('import { inspectLocalFile } from "./file-signatures.mjs";', "")
   .replace('import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";', "")
   .replace('import { readZipIndex } from "./zip-index.mjs";', "")
   .replace('import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";', "")
   .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
+  .replace('import { readIsoIndex } from "./iso-browser.mjs";', "")
   .replace('import { createZipTree } from "./zip-tree.mjs";', "")
   .replace('import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,\n  extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";', "")
   .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders, importLocalFile } from "./file-store.mjs";', "")
@@ -177,6 +194,7 @@ const inlineArchiveWorker = [
     .replace('import { WASM_ARCHIVE_LIMITS } from "./archive-engine.mjs";', "")
     .replace('import { runSevenZipOperation } from "./archive-7zip-core.mjs";', ""),
 ].join("\n");
+assertUniqueDeclarations(inlineArchiveWorker, "docbench-archive-worker");
 
 const [fileMetadata, metadataWorker, exifrBundle, mediaBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
@@ -196,6 +214,7 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
     "return module.exports; })();",
     metadataWorkerBody,
   ].join("\n");
+  assertUniqueDeclarations(workerSource, "docbench-metadata-" + kind);
   new Script(workerSource, { filename: "docbench-metadata-" + kind + ".js" });
   metadataWorkers[kind] = workerSource;
 }
@@ -204,6 +223,7 @@ const inlineZipAesWorker = [
   await readFile("public/vendor/zip-aes.js", "utf8"),
   await readFile("public/zip-aes-worker.js", "utf8"),
 ].join("\n");
+assertUniqueDeclarations(inlineZipAesWorker, "docbench-zip-aes-worker");
 const portableZipExtract = zipExtract
   .replace('import { readZipAes, readZipLocalSizes } from "./zip-index.mjs";', "")
   .replace('return { worker: new Worker("/zip-aes-worker.js"), release() {} };', () => `
@@ -228,13 +248,20 @@ const filesWorkspacePortable = [
   withoutExports(archiveEngine),
   withoutExports(zipIndex),
   withoutExports(tarIndex),
+  // Strict engine renamed in bundle scope: the browser wrapper keeps its own
+  // readIsoIndex export and reaches the strict engine as readStrictIsoIndex.
+  withoutExports(isoIndex.replaceAll("readIsoIndex", "readStrictIsoIndex")),
+  withoutExports(iso9660Lib),
+  withoutExports(isoBrowser
+    .replace('import { ISO_INDEX_LIMITS, isoSafePath, readIsoIndex as readStrictIsoIndex } from "./iso-index.mjs";', "")
+    .replace('import { blobSectorReader, detectIsoImage, hasSync, isRawEntry, parseIso9660, RAW_SECTOR_SIZE, USER_SECTOR_SIZE } from "./vendor/iso9660.mjs";', "")),
   withoutExports(zipTree),
   withoutExports(portableZipExtract),
   withoutExports(fileStore),
   withoutExports(fileRouting),
   withoutExports(toolDispatch),
   withoutExports(tokenCounterCore),
-  withoutExports(zipPack),
+  withoutExports(zipPack.replaceAll("abortIfRequested", "zipPackAbortIfRequested")),
   withoutExports(fileHash),
   withoutExports(gf16),
   // Top-level helper names are prefixed per module: the bundle shares one scope.
@@ -260,10 +287,12 @@ const filesWorkspacePortable = [
     .replace('import { inspectLocalFile } from "./file-signatures.mjs";', "")
     .replace('import { readZipIndex } from "./zip-index.mjs";', "")
     .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
+    .replace('import { readIsoIndex } from "./iso-browser.mjs";', "")
     .replace('import { runWasmArchiveJob } from "./archive-engine.mjs";', "")),
   filesController,
   "})();",
 ].join("\n");
+assertUniqueDeclarations(filesWorkspacePortable, "docbench-files-portable");
 new Script(filesWorkspacePortable, { filename: "docbench-files-portable.js" });
 
 let portableFonts = fonts;

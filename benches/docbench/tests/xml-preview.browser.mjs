@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
+import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fixture.mjs";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
@@ -28,6 +29,21 @@ const browserPax = tarFixture(
 const browserGzip = gzipSync(browserPax);
 const badBrowserGzip = Buffer.from(browserGzip);
 badBrowserGzip[badBrowserGzip.length - 8] ^= 1;
+const browserIso = isoFixture({
+  rootRecords: [
+    isoDirectoryRecord({ extent: 21, size: 2048, flags: 0x02, name: "DOCS" }),
+    isoDirectoryRecord({ extent: 22, size: 5, name: "README.TXT;1" }),
+  ],
+  files: new Map([
+    [21, isoDirectory(
+      isoDirectoryRecord({ extent: 21, size: 2048, flags: 0x02, name: [0] }),
+      isoDirectoryRecord({ extent: 20, size: 2048, flags: 0x02, name: [1] }),
+      isoDirectoryRecord({ extent: 23, size: 11, name: "INNER.TXT;1" }),
+    )],
+    [22, isoText("hello")],
+    [23, isoText("<img src=x>")],
+  ]),
+});
 const harness = `<!doctype html><html data-result="pending"><body>
 <iframe id="app" src="/app" width="320" height="460"></iframe>
 <img src="/test-pending" alt="" hidden>
@@ -358,6 +374,27 @@ frame.addEventListener("load", async () => {
     }
     tarEntry.querySelector("button").click();
     if (!tarEntry.hidden || doc.activeElement !== openTarEntry) throw Error("Back to TAR lost focus");
+
+    document.documentElement.dataset.stage = "iso-index";
+    const iso = decodeFixture("${Buffer.from(browserIso).toString("base64")}");
+    win.DocBenchFiles.importFile(new win.File([iso], "sample.iso", { type: "application/x-iso9660-image" }));
+    const isoFolder = 'button[aria-label="Open ISO 9660 folder DOCS"]';
+    await until(() => filesPreview.querySelector(isoFolder));
+    if (!filesPreview.textContent.includes("ISO 9660 checks volume descriptors only")) {
+      throw Error("ISO integrity note missing");
+    }
+    if (!filesPreview.querySelector('button[aria-label="Preview entry: README.TXT"]')) {
+      throw Error("ISO root file missing");
+    }
+    filesPreview.querySelector(isoFolder).click();
+    const openIsoEntry = filesPreview.querySelector('button[aria-label="Preview entry: INNER.TXT"]');
+    if (!openIsoEntry) throw Error("ISO nested entry missing");
+    openIsoEntry.click();
+    const isoEntry = filesPreview.querySelector(".files-zip-entry-preview");
+    await until(() => isoEntry.querySelector('[role="status"]')?.textContent === "ISO 9660 descriptor checked");
+    if (isoEntry.querySelector(".files-text")?.textContent !== "<img src=x>" || isoEntry.querySelector("img")) {
+      throw Error("ISO entry was not previewed as inert source");
+    }
 
     document.documentElement.dataset.stage = "pax-tar";
     const pax = decodeFixture("${browserPax.toString("base64")}");

@@ -46,6 +46,13 @@ await writeFile(
 );
 await cp(dep("smol-toml/LICENSE"), "public/vendor/smol-toml-LICENSE.txt");
 
+// Single-file ESM bundle, zero dependencies. The package ships no LICENSE
+// file; MIT is declared in its package.json (TooTallNate/switch-tools).
+await cp(
+  dep("@tootallnate/iso9660/dist/index.js"),
+  "public/vendor/iso9660.mjs",
+);
+
 await mkdir("public/vendor/docx-to-pdf", { recursive: true });
 for (const file of ["index.js", "convert.js"]) {
   await cp(
