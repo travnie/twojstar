@@ -376,7 +376,7 @@ frame.addEventListener("load", async () => {
     if (!tarEntry.hidden || doc.activeElement !== openTarEntry) throw Error("Back to TAR lost focus");
 
     document.documentElement.dataset.stage = "iso-index";
-    const iso = decodeFixture("${browserIso.toString("base64")}");
+    const iso = decodeFixture("${Buffer.from(browserIso).toString("base64")}");
     win.DocBenchFiles.importFile(new win.File([iso], "sample.iso", { type: "application/x-iso9660-image" }));
     const isoFolder = 'button[aria-label="Open ISO 9660 folder DOCS"]';
     await until(() => filesPreview.querySelector(isoFolder));
