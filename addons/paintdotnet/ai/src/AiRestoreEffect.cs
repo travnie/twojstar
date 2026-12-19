@@ -33,7 +33,7 @@ public sealed class AiRestoreEffect : PropertyBasedBitmapEffect
     public AiRestoreEffect()
         : base(
             "AI Restore",
-            "Paint.NET AI",
+            "Travny Paint.NET AI",
             BitmapEffectOptions.Create() with { IsConfigurable = true })
     {
     }

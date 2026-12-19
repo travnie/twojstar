@@ -7,7 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 internal static class IcoEncoder
 {
