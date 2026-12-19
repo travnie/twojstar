@@ -372,6 +372,16 @@
           before -= 1;
           continue;
         }
+        // Landed on a code character; when this line carries a comment the
+        // scan is inside comment text — jump before the # and keep scanning
+        // the code that precedes it (comments end at the newline).
+        let lineStart = before;
+        while (lineStart > 0 && text[lineStart - 1] !== "\n") lineStart -= 1;
+        const hash = text.indexOf("#", lineStart);
+        if (hash !== -1 && hash <= before) {
+          before = hash - 1;
+          continue;
+        }
         break;
       }
       if (before < 0 || !"=,".includes(text[before])) continue;

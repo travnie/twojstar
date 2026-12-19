@@ -132,6 +132,10 @@ assert.equal(formats.validateTomlCalendarDates("[[2020-02-30]]\nx = 1"), null);
 assert.equal(formats.validateTomlCalendarDates("d = [\n2020-02-30\n]")?.message, "Invalid calendar date 2020-02-30.");
 assert.equal(formats.validateTomlCalendarDates("d = [\n2020-02-29\n]"), null);
 assert.equal(formats.validateTomlCalendarDates("d = [1,\n2020-02-30]") !== null, true);
+// Comments inside multiline arrays do not hide value position from the scan.
+assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-30\n]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = [1, # note\n2020-02-30]") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-29\n]"), null);
 // A line-ending backslash in a multiline string keeps later positions exact.
 const continuedPosition = formats.validateTomlCalendarDates("d = \"\"\"abc\\\ndef\"\"\"\nx = 2020-02-30")?.position;
 assert.equal(continuedPosition?.line, 3);
