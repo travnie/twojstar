@@ -1,6 +1,10 @@
 # GitHub
 
-Portable Agent Plugins 1.0 package combining the supplied `github-ops` skill with GitHub's hosted full-toolset MCP endpoint, `https://api.githubcopilot.com/mcp/x/all`.
+Portable Agent Plugins 1.0 package combining the supplied `github-ops` skill with GitHub's hosted MCP server, `https://api.githubcopilot.com/mcp/`.
+
+## Toolsets
+
+One connector; `mcp.json` picks toolsets with the static header `X-MCP-Toolsets: default,actions,git,pull_requests,github_support_docs_search`. The server reads toolsets only from that header: a URL path takes one toolset, and there is no query parameter. Packaging carries the header into the Claude, Antigravity and Gemini configs. Verified on claude.ai 2026-12-19: the plugin connector sends it (53 tools instead of ~156 with `/x/all`). A host that drops it falls back to the default set (context, repos, issues, pull_requests, users).
 
 ## Install
 
@@ -10,7 +14,7 @@ Portable Agent Plugins 1.0 package combining the supplied `github-ops` skill wit
 ## Components
 
 - `skills/github-ops/` — the supplied environment-first GitHub workflow and merge-gate reference, with narrow review-driven portability and safety fixes.
-- `mcp.json` — the hosted Streamable HTTP MCP endpoint.
+- `mcp.json` — the hosted Streamable HTTP MCP endpoint plus its toolset header.
 - `mcp-auth.json` and `AUTHENTICATION.md` — public auth policy and onboarding notes.
 - `agents/openai.yaml` — the host adapter normalized to `[CHAT, CODEX]`.
 

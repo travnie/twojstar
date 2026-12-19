@@ -16,6 +16,13 @@ ANTIGRAVITY_SCHEMA = "https://antigravity.google/schemas/v1/plugin.json"
 ANTIGRAVITY_KEYS = ("name", "description", "version", "author", "homepage", "repository", "license", "keywords")
 
 
+def _with_headers(entry: dict, server: dict) -> dict:
+    # Both hosts take a static `headers` map on remote servers.
+    if server.get("headers"):
+        entry["headers"] = dict(server["headers"])
+    return entry
+
+
 def overlays(manifest: dict, servers: dict | None) -> dict[str, dict]:
     """Relative path -> JSON document for each generated host adapter."""
     interface = manifest["extensions"]["com.openai"]["interface"]
@@ -31,8 +38,8 @@ def overlays(manifest: dict, servers: dict | None) -> dict[str, dict]:
     out = {".antigravity-plugin/plugin.json": agy}
     gemini = {key: manifest[key] for key in ("name", "version", "description")}
     if servers:
-        out["mcp_config.json"] = {"mcpServers": {n: {"serverUrl": s["url"]} for n, s in servers.items()}}
-        gemini["mcpServers"] = {n: {"httpUrl": s["url"]} for n, s in servers.items()}
+        out["mcp_config.json"] = {"mcpServers": {n: _with_headers({"serverUrl": s["url"]}, s) for n, s in servers.items()}}
+        gemini["mcpServers"] = {n: _with_headers({"httpUrl": s["url"]}, s) for n, s in servers.items()}
     out["gemini-extension.json"] = gemini
     return out
 

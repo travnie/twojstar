@@ -1,6 +1,6 @@
 # Authentication
 
-The plugin connects to GitHub's official remote MCP toolset at `https://api.githubcopilot.com/mcp/x/all`. The endpoint requires authentication.
+The plugin connects to GitHub's official remote MCP server at `https://api.githubcopilot.com/mcp/`. The endpoint requires authentication.
 
 ## ChatGPT and OAuth-capable hosts
 

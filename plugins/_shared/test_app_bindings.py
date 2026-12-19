@@ -81,6 +81,20 @@ class AppBindingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     PACK["stage"](source, dest, ident)
 
+    def test_static_headers_reach_every_host_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "github"
+            dest.mkdir()
+            PACK["stage"](ROOT / "plugins/github", dest)
+            want = json.loads((ROOT / "plugins/github/mcp.json").read_text())["mcpServers"]["github"]["headers"]
+            for rel in (".mcp.json", ".claude-plugin/plugin.json", "mcp.json", "mcp_config.json", "gemini-extension.json"):
+                self.assertEqual(json.loads((dest / rel).read_text())["mcpServers"]["github"]["headers"], want, rel)
+
+    def test_credential_headers_rejected(self):
+        for headers in ({"Authorization": "Bearer x"}, {"X-Api-Token": "x"}, {"X-Mcp": "${user_config.k}"}, {}):
+            with self.subTest(headers=headers), self.assertRaises(ValueError):
+                PACK["validate_headers"]("x", headers)
+
     def test_extra_mcp_only_in_private_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "github"
