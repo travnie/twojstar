@@ -45,7 +45,7 @@ The models are not tiny: FBCNN is about 144 MB and SCUNet about 38 MB. They are 
 True new-resolution PNG export, without pretending a Paint.NET effect can resize the document.
 
 - Drag an image onto Upscale-2x.cmd or Upscale-4x.cmd in the installed AIEffects folder. Open the output PNG in Paint.NET.
-- CLI alternative: TravnyAIUpscale.exe input.png 2 [output.png] (or 4).
+- CLI alternative: PaintDotNetAIUpscale.exe input.png 2 [output.png] (or 4).
 - Reuses the bundled Real-ESRGAN x4 model with 34 px receptive-field overlap and 128 px tiles. x2 is an area reduction of the native x4 result.
 - Alpha resampled separately. RGB computed from alpha-weighted source, then unpremultiplied before PNG export.
 - Output saved beside source by default; no overwrites. Cap 64 MP. Ctrl+C cancels; incomplete output never published.
@@ -84,7 +84,7 @@ Common/
         ├── fbcnn_color_fp16.onnx
         ├── scunet_color_real_psnr_fp16.onnx
         └── u2netp.onnx
-    ├── TravnyAIUpscale.exe
+    ├── PaintDotNetAIUpscale.exe
     ├── Upscale-2x.cmd
     └── Upscale-4x.cmd
 Paint.NET-5.2+/

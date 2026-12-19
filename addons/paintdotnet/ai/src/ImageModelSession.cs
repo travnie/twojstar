@@ -7,11 +7,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 internal sealed class ImageModelSession : IDisposable
 {
-    private readonly InferenceSession session;
+    private readonly string modelPath;
+    private readonly string[] disabledOptimizers;
+    private InferenceSession session;
+    private bool usesGpu;
     private readonly string inputName;
     private readonly string outputName;
     private readonly string? scalarName;
@@ -20,8 +23,9 @@ internal sealed class ImageModelSession : IDisposable
 
     public ImageModelSession(string modelPath, params string[] disabledOptimizers)
     {
-        using SessionOptions options = InferenceSessionOptions.Create(disabledOptimizers);
-        session = new InferenceSession(modelPath, options);
+        this.modelPath = modelPath;
+        this.disabledOptimizers = disabledOptimizers;
+        session = CreateSession(allowGpu: true);
         KeyValuePair<string, NodeMetadata> imageInput = session.InputMetadata
             .Single(pair => IsImageTensor(pair.Value));
         KeyValuePair<string, NodeMetadata> imageOutput = session.OutputMetadata
@@ -55,6 +59,14 @@ internal sealed class ImageModelSession : IDisposable
         }
     }
 
+    private InferenceSession CreateSession(bool allowGpu)
+    {
+        using SessionOptions options = InferenceSessionOptions.Create(allowGpu, out bool gpu, disabledOptimizers);
+        var created = new InferenceSession(modelPath, options);
+        usesGpu = gpu;
+        return created;
+    }
+
     public bool RequiresScalarControl => scalarName is not null;
     public TensorElementType InputElementType { get; }
     public TensorElementType OutputElementType { get; }
@@ -82,27 +94,54 @@ internal sealed class ImageModelSession : IDisposable
                 throw new OperationCanceledException();
             }
 
-            using var runOptions = new RunOptions();
-            using var completed = new ManualResetEventSlim(false);
-            Task cancelWatcher = Task.Run(() => WatchCancellation(runOptions, completed, cancelRequested));
-
             try
             {
-                List<NamedOnnxValue> inputs = CreateInputs(input, width, height, scalarControl);
-                using IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results =
-                    session.Run(inputs, new[] { outputName }, runOptions);
-                DisposableNamedOnnxValue result = results.Single(value => value.Name == outputName);
-                return ReadImageOutput(result, width, height);
+                return RunOnce(input, width, height, scalarControl, cancelRequested);
             }
-            catch (OnnxRuntimeException) when (cancelRequested())
+            catch (OnnxRuntimeException) when (usesGpu && !cancelRequested())
             {
-                throw new OperationCanceledException();
+                // Some GPU/driver combinations fail inside DirectML kernels (e.g. fp16 MatMul on GTX 1650).
+                // Switch this session to CPU for good and retry the same tile.
+                if (cancelRequested())
+                {
+                    throw new OperationCanceledException();
+                }
+
+                InferenceSession gpuSession = session;
+                session = CreateSession(allowGpu: false);
+                gpuSession.Dispose();
+                return RunOnce(input, width, height, scalarControl, cancelRequested);
             }
-            finally
-            {
-                completed.Set();
-                cancelWatcher.GetAwaiter().GetResult();
-            }
+        }
+    }
+
+    private float[] RunOnce(
+        float[] input,
+        int width,
+        int height,
+        float? scalarControl,
+        Func<bool> cancelRequested)
+    {
+        using var runOptions = new RunOptions();
+        using var completed = new ManualResetEventSlim(false);
+        Task cancelWatcher = Task.Run(() => WatchCancellation(runOptions, completed, cancelRequested));
+
+        try
+        {
+            List<NamedOnnxValue> inputs = CreateInputs(input, width, height, scalarControl);
+            using IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results =
+                session.Run(inputs, new[] { outputName }, runOptions);
+            DisposableNamedOnnxValue result = results.Single(value => value.Name == outputName);
+            return ReadImageOutput(result, width, height);
+        }
+        catch (OnnxRuntimeException) when (cancelRequested())
+        {
+            throw new OperationCanceledException();
+        }
+        finally
+        {
+            completed.Set();
+            cancelWatcher.GetAwaiter().GetResult();
         }
     }
     private List<NamedOnnxValue> CreateInputs(

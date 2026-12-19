@@ -10,7 +10,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 public sealed class IcoFileTypeModern : PropertyBasedFileType, IPluginSupportInfoProvider
 {

@@ -1,5 +1,5 @@
 using Microsoft.ML.OnnxRuntime;
-using Travny.PaintDotNet.AI;
+using PaintDotNet.AI;
 
 IReadOnlyList<OrtEpDevice> devices = OrtEnv.Instance().GetEpDevices();
 OrtEpDevice? selected = InferenceSessionOptions.FindDirectMlDiscreteGpu(devices);

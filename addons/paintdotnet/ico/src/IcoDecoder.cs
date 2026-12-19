@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 internal sealed record IcoFrame(
     int Index,

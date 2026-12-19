@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 internal static class ModelPath
 {

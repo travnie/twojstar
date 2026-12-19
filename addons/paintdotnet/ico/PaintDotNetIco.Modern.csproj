@@ -11,7 +11,7 @@
     <AssemblyTitle>C:\Program Files\paint.net\FileTypes</AssemblyTitle>
     <Description>C:\Program Files\paint.net\FileTypes</Description>
     <Company>trvny</Company>
-    <RootNamespace>Travny.PaintDotNetIco</RootNamespace>
+    <RootNamespace>PaintDotNet.Ico</RootNamespace>
     <Version>0.3.0</Version>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <NoWarn>MSB3277</NoWarn>

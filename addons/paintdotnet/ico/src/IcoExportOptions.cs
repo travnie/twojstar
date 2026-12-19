@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Travny.PaintDotNetIco;
+namespace PaintDotNet.Ico;
 
 internal static class IcoExportOptions
 {

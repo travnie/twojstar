@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Travny.PaintDotNet.AI;
+namespace PaintDotNet.AI;
 
 internal sealed class TransparencyModelSession : IDisposable
 {
