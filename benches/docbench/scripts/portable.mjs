@@ -144,11 +144,13 @@ const dataUrl = (mime, value) => {
 // One inline classic script for portable Files. No data: module imports under CSP.
 const withoutExports = (source) => source.replace(/^export (?=(?:async )?(?:function|const) )/gmu, "");
 // Function declarations silently override each other in a shared bundle scope
-// (const/let duplicates fail the Script parse instead). Fail the build on any
-// duplicate top-level declaration; prefix per-module helpers instead.
+// (const/let/class duplicates fail the Script parse instead). Fail the build
+// on any duplicate top-level declaration; prefix per-module helpers instead.
+// Covers generators and classes too — a duplicate generator would otherwise
+// sail through, and the worker assemblies never see a Script parse.
 const assertUniqueDeclarations = (source, label) => {
   const seen = new Set();
-  for (const match of source.matchAll(/^(?:async )?function ([A-Za-z0-9_$]+)|^const ([A-Za-z0-9_$]+)|^let ([A-Za-z0-9_$]+)/gm)) {
+  for (const match of source.matchAll(/^(?:async\s+)?function\b\s*\*?\s*([A-Za-z0-9_$]+)|^class\s+([A-Za-z0-9_$]+)|^(?:const|let|var)\s+([A-Za-z0-9_$]+)/gm)) {
     const name = match[1] || match[2] || match[3];
     if (seen.has(name)) {
       throw new Error(`Duplicate top-level declaration "${name}" in ${label}; prefix per-module helpers like the par2 modules do.`);
@@ -218,6 +220,9 @@ const inlineZipAesWorker = [
   await readFile("public/zip-aes-worker.js", "utf8"),
 ].join("\n");
 assertUniqueDeclarations(inlineZipAesWorker, "docbench-zip-aes-worker");
+// Classic worker (no import/export in its sources): compile at build time so
+// syntax errors and duplicate lexical declarations fail here, not in the browser.
+new Script(inlineZipAesWorker, { filename: "docbench-zip-aes-worker.js" });
 const portableZipExtract = zipExtract
   .replace('import { readZipAes, readZipLocalSizes } from "./zip-index.mjs";', "")
   .replace('return { worker: new Worker("/zip-aes-worker.js"), release() {} };', () => `
