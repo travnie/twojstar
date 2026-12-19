@@ -39,6 +39,8 @@ for (const [filename, expected] of [
   ["radio.pls", "playlist"],
   ["guide.xspf", "xml"],
   ["guide.xmltv", "xml"],
+  ["image.svg", "svg"],
+  ["config.toml", "toml"],
   ["something.weird", "txt"],
 ]) {
   assert.equal(formats.formatFromFilename(filename), expected, filename);
@@ -71,9 +73,16 @@ for (const [filename, content, expected] of [
   ["secrets.txt", "API_KEY=abc\nDEBUG=true", "env"],
   ["config.txt", "---\nname: demo\nenabled: true", "yaml"],
   ["feed.txt", "<?xml version=\"1.0\"?><rss></rss>", "xml"],
+  ["vector.txt", "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"1\"/></svg>", "svg"],
+  ["vector.txt", "<?xml version=\"1.0\"?>\n<svg viewBox=\"0 0 1 1\"></svg>", "svg"],
   ["notes.txt", "# Title\n\n- one\n- two", "md"],
   ["plain.txt", "just some plain prose", "txt"],
   ["forced.json", "#EXTM3U\nhttps://example.test/live", "json"],
+  ["settings.txt", "title = \"demo\"\n[owner]\nname = \"Bartek\"", "ini"],
+  ["settings.txt", "[[products]]\nname = \"Hammer\"", "toml"],
+  ["settings.txt", "phys.color = \"orange\"", "toml"],
+  ["settings.txt", "[core]\nlog.level=debug", "ini"],
+  ["settings.txt", "released = 1979-05-27T07:32:00Z", "toml"],
 ]) {
   assert.equal(formats.detectFormat(filename, content), expected, filename);
 }
@@ -81,6 +90,81 @@ for (const [filename, content, expected] of [
 assert.equal(formats.formatFromContent("plain prose only"), null);
 assert.equal(formats.formatFromContent("{foo: 'bar'}"), "json5");
 assert.equal(formats.formatFromContent("{\n  // comment\n  \"ok\": true,\n}"), "jsonc");
+assert.equal(formats.formatFromContent("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"), "svg");
+assert.equal(formats.formatFromContent("key = \"value\"\n[section]\nother = 1"), "ini");
+assert.equal(formats.formatFromContent("[[tables]]\nkey = 1"), "toml");
+assert.equal(formats.formatFromContent("[[1,2]]"), "json");
+assert.equal(formats.formatFromContent("[[1]]"), "json");
+assert.equal(formats.formatFromContent("[[true]]"), "json");
+assert.equal(formats.formatFromContent("[[null]]"), "json");
+// Multi-line JSONL whose first line looks like a TOML array table stays JSON.
+assert.equal(formats.formatFromContent("[[1]]\n[[2]]"), "jsonl");
+assert.equal(formats.formatFromContent("[[1]]\n{\"x\":1}"), "jsonl");
+
+assert.equal(typeof formats.findXmlParserError, "function");
+assert.equal(formats.findXmlParserError(null), null);
+assert.equal(formats.findXmlParserError({}), null);
+
+// smol-toml rolls impossible calendar days over silently; the editor
+// validates them from the source before parsing.
+assert.equal(formats.validateTomlCalendarDates("d = 2020-02-30")?.message, "Invalid calendar date 2020-02-30.");
+const calendarPosition = formats.validateTomlCalendarDates("d = 2020-02-30")?.position;
+assert.equal(calendarPosition?.line, 1);
+assert.equal(calendarPosition?.column, 5);
+assert.equal(formats.validateTomlCalendarDates("d = 2019-02-29") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-02-29"), null);
+assert.equal(formats.validateTomlCalendarDates("d = 2000-02-29"), null);
+assert.equal(formats.validateTomlCalendarDates("d = 1900-02-29") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-04-31") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-13-01") !== null, true);
+assert.equal(formats.validateTomlCalendarDates('s = "2020-02-30"'), null);
+assert.equal(formats.validateTomlCalendarDates("# d = 2020-02-30"), null);
+assert.equal(formats.validateTomlCalendarDates('s = """\n2020-02-30\n"""'), null);
+assert.equal(formats.validateTomlCalendarDates("d = [2020-02-30]") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = 1979-05-27T07:32:00Z"), null);
+assert.equal(formats.validateTomlCalendarDates("2020-02-30 = 1"), null);
+// A date followed by = is a bare key, even after a comma inside an inline table.
+assert.equal(formats.validateTomlCalendarDates("a = { first = 1, 2020-02-30 = 2 }"), null);
+// Date-shaped table headers are bare keys, not value positions.
+assert.equal(formats.validateTomlCalendarDates("[2020-02-30]\nx = 1"), null);
+assert.equal(formats.validateTomlCalendarDates("[[2020-02-30]]\nx = 1"), null);
+// Dates inside multiline arrays are value positions and get validated.
+assert.equal(formats.validateTomlCalendarDates("d = [\n2020-02-30\n]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = [\n2020-02-29\n]"), null);
+assert.equal(formats.validateTomlCalendarDates("d = [1,\n2020-02-30]") !== null, true);
+// Comments inside multiline arrays do not hide value position from the scan.
+assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-30\n]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = [1, # note\n2020-02-30]") !== null, true);
+assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-29\n]"), null);
+// A # inside a string is not a comment start; the date after it is still a value.
+assert.equal(formats.validateTomlCalendarDates('d = ["#", 2020-02-30]')?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = ['#', 2020-02-30]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates('d = ["a # b", "c"]\ne = 2020-02-30')?.position?.line, 2);
+// Date-shaped prefixes of longer keys are keys, not values.
+assert.equal(formats.validateTomlCalendarDates("a = { first = 1, 2020-02-30.foo = 2 }"), null);
+assert.equal(formats.validateTomlCalendarDates("a = { first = 1, 2020-02-300 = 2 }"), null);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-02-30T10:00:00Z")?.message, "Invalid calendar date 2020-02-30.");
+// Four or five closing quotes: the extra ones are string content, the scan resumes in code state.
+assert.equal(formats.validateTomlCalendarDates('d = ["""abc"""", 2020-02-30]')?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = ['''abc'''', 2020-02-30]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates('d = ["""abc""""", 2020-02-29]'), null);
+assert.equal(formats.validateTomlCalendarDates('s = """a""" \n d = 2020-02-30')?.position?.line, 2);
+// An escaped quote does not end the string, so date-like text inside stays text.
+assert.equal(formats.validateTomlCalendarDates('s = "a\\" b = 2020-02-30 "'), null);
+// A line-ending backslash in a multiline string keeps later positions exact.
+const continuedPosition = formats.validateTomlCalendarDates("d = \"\"\"abc\\\ndef\"\"\"\nx = 2020-02-30")?.position;
+assert.equal(continuedPosition?.line, 3);
+
+assert.equal(formats.preferredExtension("toml"), "toml");
+assert.equal(formats.preferredExtension("svg"), "svg");
+assert.equal(formats.labelFor("toml"), "TOML");
+assert.equal(formats.labelFor("svg"), "SVG");
+assert.equal(formats.isRaw("toml"), false);
+assert.equal(formats.isRaw("svg"), false);
+assert.equal(formats.mimeFor("image.svg"), "image/svg+xml;charset=utf-8");
+assert.equal(formats.mimeFor("config.toml"), "application/toml;charset=utf-8");
+assert.ok(formats.formatIds.includes("toml"));
+assert.ok(formats.formatIds.includes("svg"));
 
 assert.equal(formats.detectFormat("sheet.csv", "a,b\n1,2"), "csv");
 assert.equal(formats.detectFormat("page.htm", "<script>alert(1)</script>"), "html");
