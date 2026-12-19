@@ -21,6 +21,7 @@ Look facts up with `docs-lookup` (which server answers what, how to read pages).
 | `agents/*.md` | ignored | ✓ | ✓ | convert to skills | ✓ |
 | `hooks/hooks.json` | ignored | ✓ | ✓ | Codex desktop manual installs only; not directory-eligible | ✓, only PreToolUse blocks, fail-open |
 | remote MCP (`http`/`sse`, fixed URL) | Connectors tab, user connects | ✓ | ✓ | `mcp.json` `streamable-http` | ✓ reads `.mcp.json` |
+| static `headers` on remote MCP | ✓ sent (verified 2026-12-19; docs silent) | ? untested | ✓ | portable schema allows; untested | ✓ |
 | local MCP / `.mcpb` | ignored | local sessions | ✓ | desktop-only | stdio ✓ |
 | `${user_config.*}` in MCP URL | ignored | ignored without default | prompts | not expanded — use MCP auth | use `${ENV}` instead |
 | top-level `bin/` | **refuses whole plugin** | refuses | ✓ | keep helpers in skill `scripts/` | ? untested |
@@ -30,7 +31,7 @@ Other hosts (Grok Build, Copilot CLI, Antigravity, Gemini CLI, M365 Copilot Cowo
 
 Skills over MCP (server-served skills): chat ✓, Claude Code local ✓ (v2.1.331+), Claude Code cloud/`-p`/CI ✗, ChatGPT partial → keep a bundled skill as the fallback; details `mcp-dev` `references/skills.md`.
 
-Design rule: put the value in **skills + remote MCP**; everything else is an add-on for Claude Code. Never put tokens in `.mcp.json` URLs (user connects/auths per surface).
+Design rule: put the value in **skills + remote MCP**; everything else is an add-on for Claude Code. Never put tokens in `.mcp.json` URLs (user connects/auths per surface). Static non-secret `headers` are how a plugin tunes a remote server in chat, e.g. GitHub's `X-MCP-Toolsets` (one connector, several toolsets; a URL path takes only one). Never a credential there: auth stays with the host's OAuth.
 
 ## Portable layout (house convention)
 
