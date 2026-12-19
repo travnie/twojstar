@@ -167,17 +167,22 @@
     return Object.values(value).some((item) => containsYamlNumber(item, seen));
   }
 
-  function xmlError(text) {
+  // Parse once and hand back both the document and the error so callers that
+  // need the tree (SVG root check) do not parse a second time.
+  function parseXmlDoc(text) {
     let doc;
     try {
       doc = new DOMParser().parseFromString(textFormats.xmlPreviewSource(text), "application/xml");
     } catch (error) {
-      return { message: error.message, position: null };
+      return { doc: null, error: { message: error.message, position: null } };
     }
     const error = textFormats.findXmlParserError(doc);
     if (!error) {
-      return textFormats.xmlDoctypeMatchesRoot(doc)
-        ? null : { message: "XML DOCTYPE does not match the root element.", position: null };
+      return {
+        doc,
+        error: textFormats.xmlDoctypeMatchesRoot(doc)
+          ? null : { message: "XML DOCTYPE does not match the root element.", position: null },
+      };
     }
     const rawMessage = error.textContent.trim().replace(/\s+/g, " ");
     const lineMatch = rawMessage.match(/line(?: number)?\s*[: ]\s*(\d+).*?column(?: number)?\s*[: ]\s*(\d+)/i);
@@ -187,9 +192,16 @@
       .replace(/\s*Below is a rendering of the page up to the first error.*$/i, "")
       .trim() || "Malformed XML.";
     return {
-      message,
-      position: lineMatch ? { line: Number(lineMatch[1]), column: Number(lineMatch[2]) } : null,
+      doc,
+      error: {
+        message,
+        position: lineMatch ? { line: Number(lineMatch[1]), column: Number(lineMatch[2]) } : null,
+      },
     };
+  }
+
+  function xmlError(text) {
+    return parseXmlDoc(text).error;
   }
 
   function revealErrorLine(position) {
@@ -235,10 +247,9 @@
         return error ? { ok: false, error } : { ok: true, value: text };
       }
       case "svg": {
-        const error = xmlError(text);
+        const { doc, error } = parseXmlDoc(text);
         if (error) return { ok: false, error };
-        const doc = new DOMParser().parseFromString(textFormats.xmlPreviewSource(text), "application/xml");
-        return doc.documentElement?.localName === "svg"
+        return doc?.documentElement?.localName === "svg"
           ? { ok: true, value: text }
           : { ok: false, error: { message: "Root element is not <svg>.", position: null } };
       }

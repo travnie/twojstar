@@ -281,7 +281,10 @@ export async function inspectLocalFile(file) {
     throw new TypeError("Expected a File or Blob with slice()");
   }
   const head = new Uint8Array(await file.slice(0, HEAD_LIMIT).arrayBuffer());
-  const descriptors = file.size > DESCRIPTOR_OFFSET
+  // Volume descriptors live past the head and signatureFormat only consults
+  // them when the head recognized nothing, so recognized formats skip the
+  // second read entirely.
+  const descriptors = file.size > DESCRIPTOR_OFFSET && !signatureFormat(head)
     ? new Uint8Array(await file.slice(DESCRIPTOR_OFFSET, DESCRIPTOR_OFFSET + DESCRIPTOR_LIMIT).arrayBuffer())
     : null;
   return {

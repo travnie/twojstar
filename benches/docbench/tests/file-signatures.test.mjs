@@ -183,7 +183,7 @@ test("UTF-16 SVG BOMs are inspected without depending on an extension", () => {
   }
 });
 
-test("file inspection reads only capped prefixes", async () => {
+test("recognized files skip the volume-descriptor read", async () => {
   const requests = [];
   const file = {
     name: "recording.opus",
@@ -196,11 +196,28 @@ test("file inspection reads only capped prefixes", async () => {
     },
   };
   const result = await inspectLocalFile(file);
-  assert.equal(FILE_SIGNATURE_READ_LIMIT, 4096 + 8 * 2048);
-  assert.deepEqual(requests, [[0, 4096], [0x8000, 0x8000 + 8 * 2048]]);
+  assert.deepEqual(requests, [[0, 4096]]);
   assert.equal(result.format, "opus");
   assert.equal(result.size, 2 ** 33);
   assert.equal(result.lastModified, 1234);
+});
+
+test("unrecognized heads still read capped descriptor prefixes", async () => {
+  const requests = [];
+  const file = {
+    name: "unknown.bin",
+    type: "",
+    size: 2 ** 33,
+    lastModified: 0,
+    slice(start, end) {
+      requests.push([start, end]);
+      return new Blob([new Uint8Array(end - start)]);
+    },
+  };
+  const result = await inspectLocalFile(file);
+  assert.equal(FILE_SIGNATURE_READ_LIMIT, 4096 + 8 * 2048);
+  assert.deepEqual(requests, [[0, 4096], [0x8000, 0x8000 + 8 * 2048]]);
+  assert.equal(result.format, null);
 });
 
 test("small files skip the volume-descriptor read", async () => {
