@@ -110,7 +110,7 @@ const [
 
 const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex, zipTree, zipExtract,
   fileStore, fileRouting, zipPack, fileHash, filesWorkspace, gf16, par2Index, par2Verify, par2Repair, par2Create,
-  par2Workspace, workspaceInspect,
+  par2Workspace, workspaceInspect, toolDispatch,
 ] = await Promise.all([
   readFile("public/local-files.js", "utf8"),
   readFile("public/files-workspace.css", "utf8"),
@@ -132,6 +132,7 @@ const [localFileUi, filesCss, fileSignatures, archiveEngine, zipIndex, tarIndex,
   readFile("public/par2-create.mjs", "utf8"),
   readFile("public/par2-workspace.mjs", "utf8"),
   readFile("public/workspace-inspect.mjs", "utf8"),
+  readFile("public/tool-dispatch.mjs", "utf8"),
 ]);
 
 const safeScript = (value) => value.replaceAll("$", "$$$$").replaceAll("</script", "<\\/script");
@@ -152,6 +153,7 @@ const filesController = filesWorkspace
   .replace('import { ZIP_EXTRACT_LIMITS, zipEntryEligibility, planZipExtraction,\n  extractZipEntry, createMemoryExtractSink, createVerifySink } from "./zip-extract.mjs";', "")
   .replace('import { createFileStore, adjacentVisibleId, createFileIngress, childFolders, importLocalFile } from "./file-store.mjs";', "")
   .replace('import { isTextFile, resolveFileTool } from "./file-routing.mjs";', "")
+  .replace('import { dispatchToTool } from "./tool-dispatch.mjs";', "")
   .replace('import { countDocumentStats } from "./token-counter-core.mjs";', "")
   .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";', "")
   .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "")
@@ -228,6 +230,7 @@ const filesWorkspacePortable = [
   withoutExports(portableZipExtract),
   withoutExports(fileStore),
   withoutExports(fileRouting),
+  withoutExports(toolDispatch),
   withoutExports(tokenCounterCore),
   withoutExports(zipPack),
   withoutExports(fileHash),

@@ -17,6 +17,7 @@ for (const path of [
   "public/zip-pack.mjs",
   "public/file-store.mjs",
   "public/file-routing.mjs",
+  "public/tool-dispatch.mjs",
   "public/file-hash.mjs",
   "public/files-workspace.mjs",
   "public/files-workspace.css",
@@ -275,7 +276,10 @@ for (const [path, event] of [
     throw new Error("Editor bridge missing " + event);
   }
 }
-if (!filesWorkspaceSource.includes("await request.detail.openPromise")
+const toolDispatchSource = await readFile("public/tool-dispatch.mjs", "utf8");
+if (!filesWorkspaceSource.includes('from "./tool-dispatch.mjs"')
+  || !toolDispatchSource.includes("await request.detail.openPromise")
+  || !toolDispatchSource.includes("docbench:activate-workspace")
   || !(await readFile("public/document-enhancements.mjs", "utf8")).includes("hasUnsavedDocument()")
   || !(await readFile("public/pdf-app.mjs", "utf8")).includes("allowPdfReplacement()")
   || !(await readFile("public/docx-converter.mjs", "utf8")).includes("conversionInFlight")) {
