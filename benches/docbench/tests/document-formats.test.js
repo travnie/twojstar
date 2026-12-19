@@ -140,6 +140,15 @@ assert.equal(formats.validateTomlCalendarDates("d = [\n# comment\n2020-02-29\n]"
 assert.equal(formats.validateTomlCalendarDates('d = ["#", 2020-02-30]')?.message, "Invalid calendar date 2020-02-30.");
 assert.equal(formats.validateTomlCalendarDates("d = ['#', 2020-02-30]")?.message, "Invalid calendar date 2020-02-30.");
 assert.equal(formats.validateTomlCalendarDates('d = ["a # b", "c"]\ne = 2020-02-30')?.position?.line, 2);
+// Date-shaped prefixes of longer keys are keys, not values.
+assert.equal(formats.validateTomlCalendarDates("a = { first = 1, 2020-02-30.foo = 2 }"), null);
+assert.equal(formats.validateTomlCalendarDates("a = { first = 1, 2020-02-300 = 2 }"), null);
+assert.equal(formats.validateTomlCalendarDates("d = 2020-02-30T10:00:00Z")?.message, "Invalid calendar date 2020-02-30.");
+// Four or five closing quotes: the extra ones are string content, the scan resumes in code state.
+assert.equal(formats.validateTomlCalendarDates('d = ["""abc"""", 2020-02-30]')?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates("d = ['''abc'''', 2020-02-30]")?.message, "Invalid calendar date 2020-02-30.");
+assert.equal(formats.validateTomlCalendarDates('d = ["""abc""""", 2020-02-29]'), null);
+assert.equal(formats.validateTomlCalendarDates('s = """a""" \n d = 2020-02-30')?.position?.line, 2);
 // An escaped quote does not end the string, so date-like text inside stays text.
 assert.equal(formats.validateTomlCalendarDates('s = "a\\" b = 2020-02-30 "'), null);
 // A line-ending backslash in a multiline string keeps later positions exact.

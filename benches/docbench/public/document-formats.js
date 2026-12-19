@@ -349,11 +349,20 @@
           if (text[i + 1] === "\n") { line += 1; lineStart = i + 2; }
           i += 1;
         }
-        else if (text.startsWith('"""', i)) { state = "code"; prior = '"'; i += 2; }
+        else if (text.startsWith('"""', i)) {
+          // Up to two extra quotes right before the closing delimiter are string content.
+          let end = i + 3;
+          while (end < i + 5 && text[end] === '"') end += 1;
+          state = "code"; prior = '"'; i = end - 1;
+        }
         continue;
       }
       if (state === "mlLiteral") {
-        if (text.startsWith("'''", i)) { state = "code"; prior = "'"; i += 2; }
+        if (text.startsWith("'''", i)) {
+          let end = i + 3;
+          while (end < i + 5 && text[end] === "'") end += 1;
+          state = "code"; prior = "'"; i = end - 1;
+        }
         continue;
       }
       if (char === "#") { state = "comment"; continue; }
@@ -376,6 +385,13 @@
       const valuePosition = prior === "=" || prior === ",";
       prior = "0";
       if (!valuePosition) { i += 9; continue; }
+      // A date-shaped prefix of a longer bare/dotted key (2020-02-30.x, 2020-02-300)
+      // is not a date value. T/t stays allowed: it starts a datetime time part.
+      const next = text[i + 10];
+      if (next !== undefined && /[0-9A-Za-z_.-]/u.test(next) && next !== "T" && next !== "t") {
+        i += 9;
+        continue;
+      }
       // A date followed by = is a bare key (inline tables separate keys with
       // commas), not a value.
       let after = i + 10;
