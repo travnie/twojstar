@@ -24,7 +24,7 @@ public sealed class SmartTransparencyEffect : PropertyBasedBitmapEffect
     private int softness;
 
     public SmartTransparencyEffect()
-        : base("Smart Transparency", "Travny Paint.NET AI",
+        : base("Smart Transparency", "Paint.NET AI",
             BitmapEffectOptions.Create() with { IsConfigurable = true })
     {
     }

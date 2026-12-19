@@ -5,7 +5,7 @@ using PaintDotNet.AI;
 
 if (args.Length is < 2 or > 3 || args[0] is "--help" or "-h")
 {
-    Console.WriteLine("Usage: TravnyAIUpscale <input-image> <2|4> [output.png]");
+    Console.WriteLine("Usage: PaintDotNetAIUpscale <input-image> <2|4> [output.png]");
     Console.WriteLine("Output defaults to <input-name>-ai-2x.png or -ai-4x.png.");
     return args.Length == 1 && args[0] is "--help" or "-h" ? 0 : 2;
 }

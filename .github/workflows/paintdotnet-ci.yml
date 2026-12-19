@@ -268,12 +268,12 @@ jobs:
           $upscaleBuild = Join-Path $dist 'upscale-build'
           dotnet publish ./tools/Upscale/Upscale.csproj -c Release -f net11.0-windows10.0.18362.0 -r win-x64 --self-contained false -o $upscaleBuild --nologo
           if ($LASTEXITCODE -ne 0) { throw "AI Upscale publish failed with exit code $LASTEXITCODE" }
-          foreach ($item in @('TravnyAIUpscale.exe', 'TravnyAIUpscale.dll', 'TravnyAIUpscale.deps.json', 'TravnyAIUpscale.runtimeconfig.json')) {
+          foreach ($item in @('PaintDotNetAIUpscale.exe', 'PaintDotNetAIUpscale.dll', 'PaintDotNetAIUpscale.deps.json', 'PaintDotNetAIUpscale.runtimeconfig.json')) {
             Copy-Item (Join-Path $upscaleBuild $item) $common
           }
           # Bring CLI-specific managed dependencies; retain one shared Windows ML runtime.
           Get-ChildItem $upscaleBuild -File -Filter '*.dll' |
-            Where-Object { $_.Name -notin @('TravnyAIUpscale.dll', 'Microsoft.ML.OnnxRuntime.dll', 'Microsoft.Windows.AI.MachineLearning.dll') } |
+            Where-Object { $_.Name -notin @('PaintDotNetAIUpscale.dll', 'Microsoft.ML.OnnxRuntime.dll', 'Microsoft.Windows.AI.MachineLearning.dll') } |
             Copy-Item -Destination $common
           Copy-Item ./tools/Upscale/Upscale-2x.cmd "$common/"
           Copy-Item ./tools/Upscale/Upscale-4x.cmd "$common/"
@@ -289,8 +289,8 @@ jobs:
             "$common/model/fbcnn_color_fp16.onnx",
             "$common/model/scunet_color_real_psnr_fp16.onnx",
             "$common/model/u2netp.onnx",
-            "$common/TravnyAIUpscale.exe",
-            "$common/TravnyAIUpscale.dll",
+            "$common/PaintDotNetAIUpscale.exe",
+            "$common/PaintDotNetAIUpscale.dll",
             "$common/Upscale-2x.cmd",
             "$common/Upscale-4x.cmd"
           )) {
@@ -353,7 +353,7 @@ jobs:
           } finally { $bitmap.Dispose() }
           foreach ($factor in @(2, 4)) {
             $resultPath = Join-Path $dist "upscale-fixture-$factor.png"
-            & (Join-Path $common 'TravnyAIUpscale.exe') $fixture "$factor" $resultPath
+            & (Join-Path $common 'PaintDotNetAIUpscale.exe') $fixture "$factor" $resultPath
             if ($LASTEXITCODE -ne 0) { throw "Upscale CLI factor $factor failed with code $LASTEXITCODE" }
             $result = [System.Drawing.Bitmap]::new($resultPath)
             try {
@@ -392,7 +392,7 @@ jobs:
           [byte[]]$combined = @( $jpeg[0], $jpeg[1] ) + $app1 + $jpeg[2..($jpeg.Length - 1)]
           [IO.File]::WriteAllBytes($oriented, $combined)
           $orientedResult = Join-Path $dist 'upscale-orientation-2x.png'
-          & (Join-Path $common 'TravnyAIUpscale.exe') $oriented '2' $orientedResult
+          & (Join-Path $common 'PaintDotNetAIUpscale.exe') $oriented '2' $orientedResult
           if ($LASTEXITCODE -ne 0) { throw 'Exif orientation upscale failed' }
           $rotated = [System.Drawing.Bitmap]::new($orientedResult)
           try {

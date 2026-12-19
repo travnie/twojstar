@@ -20,7 +20,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
     private int strength;
 
     protected ImageRestorationEffectBase(string effectName, int defaultStrength)
-        : base(effectName, "Travny Paint.NET AI", BitmapEffectOptions.Create() with { IsConfigurable = true })
+        : base(effectName, "Paint.NET AI", BitmapEffectOptions.Create() with { IsConfigurable = true })
     {
         DefaultStrength = defaultStrength;
     }
