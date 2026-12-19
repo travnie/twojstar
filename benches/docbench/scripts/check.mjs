@@ -310,6 +310,7 @@ const documentEnhancements = await readFile(
   "public/document-enhancements.mjs",
   "utf8",
 );
+const documentFormats = await readFile("public/document-formats.js", "utf8");
 if (documentEnhancements.includes("innerHTML")) {
   throw new Error("Rich document preview must not inject rendered HTML.");
 }
@@ -384,9 +385,9 @@ for (const jsonCapability of [
 if (!documentEnhancements.includes("MAX_TREE_NODES")) {
   throw new Error("Structured previews must keep a bounded tree renderer.");
 }
-if (!documentEnhancements.includes('root?.localName !== "html"')
-  || !documentEnhancements.includes('const candidate = body?.firstElementChild;')) {
-  throw new Error("XML parser errors must detect Chromium's HTML wrapper.");
+if (!documentEnhancements.includes("textFormats.findXmlParserError(doc)")
+  || !documentFormats.includes('getElementsByTagNameNS?.("*", "parsererror")')) {
+  throw new Error("XML parser errors must detect Chromium's embedded parsererror shapes.");
 }
 if (!/for \(const attribute of node\.attributes\) \{\r?\n\s*if \(nodes >= MAX_TREE_NODES\)/.test(documentEnhancements)) {
   throw new Error("XML attributes must count against the tree node budget.");
