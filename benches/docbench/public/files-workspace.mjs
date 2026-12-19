@@ -915,7 +915,9 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
     };
     reportStatus("Opening in specialist tool…");
     try {
-      await dispatchToTool(action, file, { doc: document, sheet: inspectorSheet, setStatus: reportStatus });
+      const opened = await dispatchToTool(action, file, { doc: document, sheet: inspectorSheet, setStatus: reportStatus });
+      // Archives can be previewed in the modal dialog; don't leave it over the new workspace.
+      if (opened && dialog.open) dialog.close();
     } finally {
       openingTool = false;
       if (isCurrent()) button.disabled = zipJobs.has(target);
