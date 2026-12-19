@@ -114,6 +114,13 @@ frame.addEventListener("load", async () => {
       throw Error("XML content became active markup");
     }
 
+    editor.value = "<root><unclosed></root>";
+    editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    for (let i = 0; i < 50 && !doc.getElementById("status-badge").classList.contains("bad"); i++) await wait(100);
+    if (!doc.getElementById("status-badge").classList.contains("bad")) {
+      throw Error("Malformed XML not flagged · class=" + doc.getElementById("status-badge").className);
+    }
+
     format.value = "svg";
     format.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
     editor.value = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>globalThis.svgProbeExecuted=true;<\\/script><circle cx="5" cy="5" r="4"/></svg>';
