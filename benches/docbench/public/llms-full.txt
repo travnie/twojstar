@@ -15,7 +15,8 @@ Description: Complete LLM-oriented description of the local-first Doc Bench docu
   header signatures where the format has one, plus a bounded volume-descriptor
   read at sector 16 for ISO 9660/UDF.
   Compute SHA-256 and group exact duplicates across the imported queue.
-- Browse ZIP/ZIP64, WinZip AES, TAR/TAR.GZ, 7z and RAR. Preview supported nested
+- Browse ZIP/ZIP64, WinZip AES, TAR/TAR.GZ, ISO 9660 disk images, 7z and RAR.
+  Preview supported nested
   archives up to three levels, with an 8 MiB budget per previewed entry.
   Extract eligible entries or pack selected files as standard ZIP.
 - [Shipped formats and resource limits](https://github.com/travnie/twojstar/tree/main/benches/docbench#implemented)
