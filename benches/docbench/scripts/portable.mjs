@@ -146,11 +146,12 @@ const withoutExports = (source) => source.replace(/^export (?=(?:async )?(?:func
 // Function declarations silently override each other in a shared bundle scope
 // (const/let/class duplicates fail the Script parse instead). Fail the build
 // on any duplicate top-level declaration; prefix per-module helpers instead.
-// Covers generators and classes too — a duplicate generator would otherwise
-// sail through, and the worker assemblies never see a Script parse.
+// Covers generators, classes and export-prefixed declarations — worker
+// assemblies keep their export statements (module workers), and a duplicate
+// across export/non-export forms would still silently override.
 const assertUniqueDeclarations = (source, label) => {
   const seen = new Set();
-  for (const match of source.matchAll(/^(?:async\s+)?function\b\s*\*?\s*([A-Za-z0-9_$]+)|^class\s+([A-Za-z0-9_$]+)|^(?:const|let|var)\s+([A-Za-z0-9_$]+)/gm)) {
+  for (const match of source.matchAll(/^(?:export\s+(?:default\s+)?)?(?:async\s+)?function\b\s*\*?\s*([A-Za-z0-9_$]+)|^(?:export\s+)?class\s+([A-Za-z0-9_$]+)|^(?:export\s+)?(?:const|let|var)\s+([A-Za-z0-9_$]+)/gm)) {
     const name = match[1] || match[2] || match[3];
     if (seen.has(name)) {
       throw new Error(`Duplicate top-level declaration "${name}" in ${label}; prefix per-module helpers like the par2 modules do.`);
