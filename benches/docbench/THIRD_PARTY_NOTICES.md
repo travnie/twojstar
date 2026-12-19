@@ -116,6 +116,15 @@ Local archive reading; no user data sent to an external service.
 - License: MIT (or WTFPL at your option); hosted copy in `public/vendor/spark-md5-LICENSE.txt`.
 - Use: MD5 and MD5-16k slice hashing for local PAR2 verification.
 
+## smol-toml
+
+- Package: `smol-toml` 1.9.1
+- Project: <https://github.com/squirrelchat/smol-toml>
+- License: BSD-3-Clause; hosted copy in `public/vendor/smol-toml-LICENSE.txt`.
+- Use: local TOML parsing, validation and tree preview. The dependency-free
+  CJS build is wrapped in an IIFE during the build (`scripts/vendor.mjs`) so
+  the classic-script runtime loader can expose it as `globalThis.smolToml`.
+
 ## Space Grotesk / Space Mono
 
 - Packages: `@fontsource-variable/space-grotesk` 5.3.0 and

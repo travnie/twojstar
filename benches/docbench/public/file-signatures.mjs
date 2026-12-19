@@ -1,5 +1,13 @@
 // Bounded, read-only file signature inspection. No uploads or full-file reads.
 const HEAD_LIMIT = 4096;
+// ISO 9660 / UDF volume descriptors live at sector 16 (byte 32769), past the
+// head window; inspect a bounded run of sectors there when the file is large
+// enough. 8 sectors covers the primary descriptor plus UDF recognition
+// sequences and bridge-disc layouts.
+const DESCRIPTOR_OFFSET = 0x8000;
+const DESCRIPTOR_SECTOR_SIZE = 2048;
+const DESCRIPTOR_SECTORS = 8;
+const DESCRIPTOR_LIMIT = DESCRIPTOR_SECTORS * DESCRIPTOR_SECTOR_SIZE;
 
 const formats = Object.freeze({
   zip: ["archive", "ZIP"], sevenz: ["archive", "7z"], rar: ["archive", "RAR"],
@@ -18,6 +26,9 @@ const formats = Object.freeze({
   mov: ["media", "QuickTime"], isobmff: ["media", "ISO-BMFF"],
   pdf: ["document", "PDF"], docx: ["document", "DOCX"],
   txt: ["document", "Text"], json: ["document", "JSON"],
+  iso: ["disk", "ISO 9660"], udf: ["disk", "UDF"], img: ["disk", "Disk image"],
+  qcow2: ["disk", "QCOW2"], vdi: ["disk", "VDI"],
+  vhd: ["disk", "VHD"], vhdx: ["disk", "VHDX"],
 });
 
 const extensionHints = Object.freeze({
@@ -33,6 +44,8 @@ const extensionHints = Object.freeze({
   m4a: "m4a", m4b: "m4a", mp4: "mp4", mov: "mov", webm: "webm",
   mkv: "matroska", mka: "matroska", mk3d: "matroska",
   pdf: "pdf", docx: "docx", txt: "txt", json: "json",
+  iso: "iso", img: "img", udf: "udf",
+  qcow2: "qcow2", qcow: "qcow2", vdi: "vdi", vhd: "vhd", vhdx: "vhdx",
 });
 
 function starts(bytes, values, offset = 0) {
@@ -115,7 +128,7 @@ function mp3Frame(bytes) {
     && bitrateIndex !== 15 && sampleRateIndex !== 3;
 }
 
-export function signatureFormat(input) {
+export function signatureFormat(input, descriptors = null) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (starts(bytes, [0x50, 0x4b, 3, 4]) || starts(bytes, [0x50, 0x4b, 5, 6])
     || starts(bytes, [0x50, 0x4b, 6, 6]) || starts(bytes, [0x50, 0x4b, 7, 8])) return "zip";
@@ -127,6 +140,10 @@ export function signatureFormat(input) {
   if (ascii(bytes, 0, 3) === "BZh" && bytes[3] >= 0x31 && bytes[3] <= 0x39) return "bzip2";
   if (starts(bytes, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0])) return "xz";
   if (starts(bytes, [0x28, 0xb5, 0x2f, 0xfd])) return "zstd";
+  if (starts(bytes, [0x51, 0x46, 0x49, 0xfb])) return "qcow2";
+  if (ascii(bytes, 0, 8) === "vhdxfile") return "vhdx";
+  // VDI: u32 signature 0xBEDA107F at 0x40, or the file-info text at 0.
+  if (starts(bytes, [0x7f, 0x10, 0xda, 0xbe], 0x40) || ascii(bytes, 0, 5) === "<<< O") return "vdi";
   if (starts(bytes, [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])) return "png";
   if (starts(bytes, [0xff, 0xd8, 0xff])) return "jpeg";
   if (ascii(bytes, 0, 6) === "GIF87a" || ascii(bytes, 0, 6) === "GIF89a") return "gif";
@@ -179,6 +196,17 @@ export function signatureFormat(input) {
     : starts(bytes, [0xff, 0xfe]) ? "utf-16le" : "utf-8";
   const text = new TextDecoder(encoding).decode(bytes.subarray(0, 512)).replace(/^\uFEFF/u, "").trimStart();
   if (/^(?:<\?xml[^>]*>\s*)?<svg(?:\s|>)/iu.test(text)) return "svg";
+  if (descriptors) {
+    // Volume descriptors at 2048-byte sector boundaries; UDF recognition
+    // sequences win over ISO 9660 on bridge discs that carry both.
+    let iso = false;
+    for (let offset = 0; offset + 8 <= descriptors.length; offset += DESCRIPTOR_SECTOR_SIZE) {
+      const id = ascii(descriptors, offset + 1, 5);
+      if (id === "CD001") iso = true;
+      if (id === "BEA01" || id === "NSR02" || id === "NSR03" || id === "TEA01") return "udf";
+    }
+    if (iso) return "iso";
+  }
   return null;
 }
 
@@ -203,6 +231,7 @@ const mimeHints = Object.freeze({
   "application/ogg": "ogg", "audio/opus": "opus", "audio/webm": "webm",
   "video/webm": "webm", "video/x-matroska": "matroska",
   "audio/x-matroska": "matroska", "video/mp4": "mp4", "audio/mp4": "m4a",
+  "application/x-iso9660-image": "iso",
 });
 
 function compatibleFormat(signature, hint) {
@@ -214,12 +243,14 @@ function compatibleFormat(signature, hint) {
   if (["heic", "heif"].includes(signature) && ["heic", "heif"].includes(hint)) return true;
   if (signature === "isobmff" && ["mp4", "m4a", "mov", "heic", "heif", "avif"].includes(hint)) return true;
   if (signature === "ebml" && ["webm", "matroska"].includes(hint)) return true;
+  if (signature === "udf" && hint === "iso") return true;
+  if (signature === "iso" && hint === "udf") return true;
   return false;
 }
 
-export function inspectHeader(input, { name = "", type = "" } = {}) {
+export function inspectHeader(input, { name = "", type = "" } = {}, descriptors = null) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  const signature = signatureFormat(bytes);
+  const signature = signatureFormat(bytes, descriptors);
   const hint = filenameHint(name);
   const selected = signature || hint || null;
   const declaredMime = String(type || "");
@@ -236,7 +267,7 @@ export function inspectHeader(input, { name = "", type = "" } = {}) {
     mimeHint,
     mismatch: Boolean(signature && (!compatibleFormat(signature, hint)
       || !compatibleFormat(signature, mimeHint))),
-    bytesInspected: bytes.length,
+    bytesInspected: bytes.length + (descriptors?.length ?? 0),
   };
 }
 
@@ -245,12 +276,15 @@ export async function inspectLocalFile(file) {
     throw new TypeError("Expected a File or Blob with slice()");
   }
   const head = new Uint8Array(await file.slice(0, HEAD_LIMIT).arrayBuffer());
+  const descriptors = file.size > DESCRIPTOR_OFFSET
+    ? new Uint8Array(await file.slice(DESCRIPTOR_OFFSET, DESCRIPTOR_OFFSET + DESCRIPTOR_LIMIT).arrayBuffer())
+    : null;
   return {
-    ...inspectHeader(head, { name: file.name, type: file.type }),
+    ...inspectHeader(head, { name: file.name, type: file.type }, descriptors),
     name: String(file.name || ""),
     size: Number(file.size),
     lastModified: Number.isFinite(file.lastModified) ? file.lastModified : null,
   };
 }
 
-export const FILE_SIGNATURE_READ_LIMIT = HEAD_LIMIT;
+export const FILE_SIGNATURE_READ_LIMIT = HEAD_LIMIT + DESCRIPTOR_LIMIT;
