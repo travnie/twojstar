@@ -116,7 +116,7 @@ frame.addEventListener("load", async () => {
 
     format.value = "svg";
     format.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
-    editor.value = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>globalThis.svgProbeExecuted=true;<\\\\/script><circle cx="5" cy="5" r="4"/></svg>';
+    editor.value = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>globalThis.svgProbeExecuted=true;<\\/script><circle cx="5" cy="5" r="4"/></svg>';
     editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
     for (let i = 0; i < 50 && !preview.querySelector(".svg-preview-image"); i++) await wait(100);
     const svgImage = preview.querySelector(".svg-preview-image");
