@@ -59,7 +59,6 @@ function isoBrowserCompareKey(entries) {
 // Files workspace slices payloads like TAR members.
 async function isoBrowserMapEntries(blob, parsed, sectorSize, isCurrent) {
   const raw = sectorSize === RAW_SECTOR_SIZE;
-  const sectorCount = Math.floor(blob.size / sectorSize);
   const entries = [];
   for (const entry of parsed.entries) {
     if (!isCurrent()) isoBrowserAbort();
@@ -67,12 +66,9 @@ async function isoBrowserMapEntries(blob, parsed, sectorSize, isCurrent) {
     let start = entry.lba * sectorSize;
     let safe = isoSafePath(entry.path) && !isRawEntry(entry);
     if (raw && !directory && !isRawEntry(entry)) {
-      // Library does not validate file extents; fail closed on truncation.
-      if (entry.lba + Math.ceil(entry.size / USER_SECTOR_SIZE) > sectorCount) {
-        isoBrowserInvalid("file extent extends beyond the image");
-      }
       // Raw sectors carry headers between payloads: only a single-sector
       // payload is one contiguous slice, at that sector's user-data offset.
+      // Multi-sector payloads are hidden, never sliced.
       if (entry.size > USER_SECTOR_SIZE) safe = false;
       else {
         const head = new Uint8Array(await blob.slice(start, start + 16).arrayBuffer());
@@ -80,6 +76,12 @@ async function isoBrowserMapEntries(blob, parsed, sectorSize, isCurrent) {
         else if (head[15] === 1) start += 16;
         else if (head[15] === 2) start += 24;
         else safe = false;
+      }
+      // Only entries that stay safe are ever sliced; bound the actual slice.
+      // Hidden entries are never read, so they cannot misreport truncation
+      // (mode 2 sectors carry more than 2048 user bytes per sector).
+      if (safe && start + entry.size > blob.size) {
+        isoBrowserInvalid("file extent extends beyond the image");
       }
     }
     entries.push({

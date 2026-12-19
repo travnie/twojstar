@@ -129,13 +129,39 @@ test("raw multi-sector payload is not one slice and stays hidden", async () => {
   assert.equal(big.originalSize, 3000);
 });
 
-test("raw image with a truncated file extent is rejected", async () => {
+test("raw payloads beyond the image stay hidden instead of rejecting", async () => {
   const cooked = isoFixture({
     rootRecords: [
+      isoDirectoryRecord({ extent: 22, size: 5, name: "README.TXT;1" }),
       isoDirectoryRecord({ extent: 63, size: 4096, name: "TAIL.BIN;1" }),
+      isoDirectoryRecord({ extent: 70, size: 5, name: "FAR.TXT;1" }),
     ],
+    files: new Map([[22, isoText("hello")]]),
   });
-  await assert.rejects(readIsoIndex(new Blob([rawFixture(cooked)])), /file extent extends beyond the image/u);
+  const blob = new Blob([rawFixture(cooked)]);
+  const { entries } = await readIsoIndex(blob);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  // Multi-sector payload past the last sector: hidden, never sliced.
+  assert.equal(byName.get("TAIL.BIN").safe, false);
+  // Record pointing outside the image entirely: header unreadable, hidden.
+  assert.equal(byName.get("FAR.TXT").safe, false);
+  // Ordinary entries still list and slice.
+  const readme = byName.get("README.TXT");
+  assert.equal(readme.safe, true);
+  assert.equal(await blob.slice(readme.start, readme.start + readme.originalSize).text(), "hello");
+});
+
+test("raw single-sector payload overrunning a partial last sector is rejected", async () => {
+  const cooked = isoFixture({
+    rootRecords: [
+      isoDirectoryRecord({ extent: 63, size: 2048, name: "TAIL.BIN;1" }),
+    ],
+    files: new Map([[63, new Uint8Array(2048).fill(0x54)]]),
+  });
+  const raw = rawFixture(cooked);
+  // Truncate mid last sector: sync header readable, payload cut short.
+  const blob = new Blob([raw.subarray(0, raw.length - 2000)]);
+  await assert.rejects(readIsoIndex(blob), /file extent extends beyond the image/u);
 });
 
 test("cancellation aborts indexing", async () => {
