@@ -240,6 +240,31 @@
         const error = xmlError(text);
         return error ? { ok: false, error } : { ok: true, value: text };
       }
+      case "svg": {
+        const error = xmlError(text);
+        if (error) return { ok: false, error };
+        const doc = new DOMParser().parseFromString(textFormats.xmlPreviewSource(text), "application/xml");
+        return doc.documentElement?.localName === "svg"
+          ? { ok: true, value: text }
+          : { ok: false, error: { message: "Root element is not <svg>.", position: null } };
+      }
+      case "toml": {
+        const toml = globalThis.smolToml;
+        if (!toml?.parse) return { ok: true, value: text };
+        try {
+          return { ok: true, value: toml.parse(text) };
+        } catch (error) {
+          return {
+            ok: false,
+            error: {
+              message: error?.message || "Invalid TOML.",
+              position: Number.isFinite(error?.line)
+                ? { line: error.line, column: error.column || 1 }
+                : null,
+            },
+          };
+        }
+      }
       default:
         return { ok: true, value: text };
     }
@@ -255,9 +280,9 @@
 
   function renderValidation({ revealError = false } = {}) {
     const format = formatSelect.value;
-    if (format === "yaml" && globalThis.DocBenchRuntimes.needs(format)) {
+    if ((format === "yaml" || format === "toml") && globalThis.DocBenchRuntimes.needs(format)) {
       statusBadge.className = "status neutral";
-      statusBadge.textContent = "YAML";
+      statusBadge.textContent = textFormats.labelFor(format);
       preview.textContent = editor.value;
       updateMeta();
       return;
@@ -274,9 +299,9 @@
     if (result.ok) {
       statusBadge.className = "status good";
       statusBadge.textContent = "Valid";
-      if (format === "xml") preview.textContent = editor.value;
+      if (format === "xml" || format === "svg") preview.textContent = editor.value;
       else if (format === "json") preview.textContent = formatJsonLossless(editor.value);
-      else if (containsYamlNumber(result.value)) {
+      else if (format === "yaml" && containsYamlNumber(result.value)) {
         statusBadge.className = "status neutral";
         statusBadge.textContent = "Valid · numeric YAML";
         preview.textContent = editor.value;
@@ -368,7 +393,7 @@
         }
         editor.value = docs.map((doc) => globalThis.jsyaml.dump(doc)).join("---\n");
       }
-      if (formatSelect.value === "xml") editor.value = `${formatXml(editor.value)}\n`;
+      if (formatSelect.value === "xml" || formatSelect.value === "svg") editor.value = `${formatXml(editor.value)}\n`;
       state.mixedEol = false;
       globalThis.DocBenchDocumentHistory?.setMixedEol(false);
       document.dispatchEvent(new Event("docbench:document-change"));

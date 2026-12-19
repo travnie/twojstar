@@ -216,7 +216,7 @@ function renderParseError(error) {
 function updateFormatButton() {
   globalThis.benchFormatReference?.render($("#document-format-reference"), formatSelect.value);
   const format = formatSelect.value;
-  const enabled = ["json", "jsonc", "json5", "jsonl", "yaml", "xml"].includes(format);
+  const enabled = ["json", "jsonc", "json5", "jsonl", "yaml", "xml", "svg"].includes(format);
   const jsonFamily = ["json", "jsonc", "json5", "jsonl"].includes(format);
   jsonTools.hidden = !jsonFamily;
   if (jsonFamily) {
@@ -548,6 +548,18 @@ function renderValueTree(value, label = "JSON5") {
   renderNode(fragment, null, value, 0);
   if (truncated) appendTreeLimit(fragment);
   return fragment;
+}
+
+function tomlPreviewValue(value, seen = new WeakSet()) {
+  // TomlDate extends Date; convert before the generic object walk renders it.
+  if (value instanceof Date) return value.toISOString();
+  if (!value || typeof value !== "object" || seen.has(value)) return value;
+  seen.add(value);
+  const result = Array.isArray(value)
+    ? value.map((item) => tomlPreviewValue(item, seen))
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, tomlPreviewValue(item, seen)]));
+  seen.delete(value);
+  return result;
 }
 
 function json5Error(error) {
@@ -1176,6 +1188,18 @@ function renderMarkdown() {
 
 let previewRevision = 0;
 let pendingTransform = false;
+let svgPreviewUrl = null;
+
+function setSvgPreviewUrl(url) {
+  if (svgPreviewUrl) URL.revokeObjectURL(svgPreviewUrl);
+  svgPreviewUrl = url;
+}
+
+function revokeSvgPreviewUrl() {
+  if (!svgPreviewUrl) return;
+  URL.revokeObjectURL(svgPreviewUrl);
+  svgPreviewUrl = null;
+}
 const runtimes = globalThis.DocBenchRuntimes;
 
 function withParsers(kinds, run, {
@@ -1225,6 +1249,7 @@ function renderEnhancedPreview() {
 
 function renderReadyPreview() {
   const format = formatSelect.value;
+  if (format !== "svg") revokeSvgPreviewUrl();
   if (textFormats.isRaw(format)) {
     const label = textFormats.labelFor(format);
     setPreviewMode("raw", `${label} preview`);
@@ -1330,6 +1355,68 @@ function renderReadyPreview() {
     preview.replaceChildren(renderXmlTree(doc));
     setStatus("good", "Valid · tree");
     updateMeta();
+    return;
+  }
+  if (format === "svg") {
+    let doc;
+    try {
+      // Detached XML only; the graphic renders through an image below.
+      doc = new DOMParser().parseFromString(textFormats.xmlPreviewSource(editor.value), "application/xml");
+    } catch (error) {
+      renderParseError({ message: error.message, position: null });
+      updateMeta();
+      return;
+    }
+    const parserError = xmlParserError(doc);
+    if (parserError) {
+      renderParseError(parseXmlError(parserError));
+      updateMeta();
+      return;
+    }
+    if (doc.documentElement?.localName !== "svg") {
+      renderParseError({ message: "Root element is not <svg>.", position: null });
+      updateMeta();
+      return;
+    }
+    if (!textFormats.xmlDoctypeMatchesRoot(doc)) {
+      renderParseError({ message: "XML DOCTYPE does not match the root element.", position: null });
+      updateMeta();
+      return;
+    }
+    setPreviewMode("tree", "SVG · graphic + tree");
+    const figure = document.createElement("figure");
+    figure.className = "svg-preview-figure";
+    const image = document.createElement("img");
+    image.className = "svg-preview-image";
+    image.alt = "Rendered SVG preview";
+    // SVG loaded through an image stays in secure static mode: the browser
+    // disables scripts and external resource loads in that context.
+    setSvgPreviewUrl(URL.createObjectURL(new Blob([editor.value], { type: "image/svg+xml" })));
+    image.src = svgPreviewUrl;
+    figure.append(image);
+    preview.replaceChildren(figure, renderXmlTree(doc));
+    setStatus("good", "Valid · rendered");
+    updateMeta();
+    return;
+  }
+  if (format === "toml") {
+    try {
+      const toml = globalThis.smolToml;
+      if (!toml?.parse) throw new Error("TOML runtime is unavailable.");
+      const value = toml.parse(editor.value);
+      setPreviewMode("tree", "TOML tree");
+      preview.replaceChildren(renderValueTree(tomlPreviewValue(value), "TOML"));
+      setStatus("good", "Valid · tree");
+    } catch (error) {
+      renderParseError({
+        message: error?.message || "Invalid TOML.",
+        position: Number.isFinite(error?.line)
+          ? { line: error.line, column: error.column || 1 }
+          : null,
+      });
+    }
+    updateMeta();
+    return;
   }
 }
 
@@ -1343,6 +1430,7 @@ document.addEventListener("docbench:inspect-start", () => {
   clearTimeout(previewTimer);
   previewTimer = undefined;
   previewRevision += 1;
+  revokeSvgPreviewUrl();
 });
 
 document.addEventListener("docbench:history-restore", (event) => {
@@ -1873,7 +1961,7 @@ repairButton.addEventListener("click", () => {
 
 validateButton.addEventListener("click", (event) => {
   const format = formatSelect.value;
-  if (format === "yaml" && runtimes.needs(format)) {
+  if ((format === "yaml" || format === "toml") && runtimes.needs(format)) {
     event.stopImmediatePropagation();
     void withParsers([format], () => validateButton.click());
     return;

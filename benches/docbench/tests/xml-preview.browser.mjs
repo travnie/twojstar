@@ -114,6 +114,40 @@ frame.addEventListener("load", async () => {
       throw Error("XML content became active markup");
     }
 
+    format.value = "svg";
+    format.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
+    editor.value = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>globalThis.svgProbeExecuted=true;<\\\\/script><circle cx="5" cy="5" r="4"/></svg>';
+    editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    for (let i = 0; i < 50 && !preview.querySelector(".svg-preview-image"); i++) await wait(100);
+    const svgImage = preview.querySelector(".svg-preview-image");
+    if (!svgImage || !svgImage.src.startsWith("blob:")) throw Error("SVG graphic preview missing");
+    if (!preview.querySelector(".xml-node")) throw Error("SVG XML tree missing");
+    if (preview.querySelector("script,iframe,object,embed")) throw Error("SVG preview injected active markup");
+    if (!doc.getElementById("status-badge").textContent.includes("rendered")) {
+      throw Error("SVG preview did not report a rendered valid state");
+    }
+    editor.value = "<svg><unclosed></svg>";
+    editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    for (let i = 0; i < 50 && !doc.getElementById("status-badge").classList.contains("bad"); i++) await wait(100);
+    if (!doc.getElementById("status-badge").classList.contains("bad")) throw Error("Malformed SVG not flagged");
+    editor.value = "<root/>";
+    editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    for (let i = 0; i < 50 && !preview.textContent.includes("Root element is not"); i++) await wait(100);
+    if (!preview.textContent.includes("Root element is not")) throw Error("Non-SVG root not rejected");
+
+    format.value = "toml";
+    format.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
+    editor.value = 'title = "Workshop"\\n\\n[owner]\\nname = "Bartek"\\n';
+    editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    for (let i = 0; i < 50 && !preview.querySelector(".tree-node"); i++) await wait(100);
+    if (!preview.textContent.includes("owner") || !preview.textContent.includes("Bartek")) {
+      throw Error("TOML tree preview missing: " + preview.textContent.slice(0, 200));
+    }
+    editor.value = "key = ";
+    editor.dispatchEvent(new frame.contentWindow.Event("input", { bubbles: true }));
+    for (let i = 0; i < 50 && !doc.getElementById("status-badge").classList.contains("bad"); i++) await wait(100);
+    if (!doc.getElementById("status-badge").classList.contains("bad")) throw Error("Invalid TOML not flagged");
+
     const save = doc.getElementById("save-button");
     const copy = doc.getElementById("download-button");
     if (save.textContent !== "Download" || !copy.hidden) throw Error("Duplicate Download actions");

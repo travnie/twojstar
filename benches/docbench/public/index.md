@@ -8,7 +8,7 @@ Doc Bench runs at https://docbench.bartek.lol/.
 
 ## Files (start here)
 
-- Import local files and folders, then search, sort, inspect detected signatures and preview without uploads.
+- Import local files and folders, then search, sort, inspect detected signatures and preview without uploads. Disk images (ISO 9660, UDF, QCOW2, VDI, VHD, VHDX, raw IMG) are recognized by header signatures where present, plus a bounded volume-descriptor read at sector 16 for ISO 9660/UDF.
 - Open supported text and PDF files in their specialist tools; convert DOCX through the existing local converter.
 - Preview images, audio, video and archive contents, including ZIP64, WinZip AES and nested archives. Unsupported formats still show bounded properties and diagnostics.
 - Hash files on demand with SHA-256 in the inspector; find exact duplicates (size + SHA-256) across the list with a report and bulk selection.
@@ -16,10 +16,10 @@ Doc Bench runs at https://docbench.bartek.lol/.
 
 ## Documents
 
-- Edit arbitrary UTF-8 text and recognize TXT/Markdown, JSON-family, YAML/XML, INI/config, Batch/CMD, PowerShell, shell/dotfiles, .env and M3U/M3U8/PLS playlist files, with conservative content detection for generic or unknown filenames.
+- Edit arbitrary UTF-8 text and recognize TXT/Markdown, JSON-family, YAML/TOML/XML/SVG, INI/config, Batch/CMD, PowerShell, shell/dotfiles, .env and M3U/M3U8/PLS playlist files, with conservative content detection for generic or unknown filenames.
 - Validate and format structured text, plus minify or explicitly repair JSON-family documents; scripts and loose configs remain raw to avoid unsafe rewrites.
 - Save directly back to an opened file only when the browser grants a writable file handle; otherwise use Save as or download an edited copy.
-- Inspect Markdown, JSON-family formats, YAML and XML with richer previews.
+- Inspect Markdown, JSON-family formats, YAML, TOML and XML with richer tree previews; SVG source renders as a script-inert graphic next to its XML tree.
 - Undo/Redo changes in the editor using toolbar controls or Ctrl/Cmd+Z,
   Ctrl+Y and Ctrl/Cmd+Shift+Z. Held Backspace is one reversible step.
   History resets on open/merge/new; Undo never reverses disk writes.

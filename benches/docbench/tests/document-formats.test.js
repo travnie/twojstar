@@ -39,6 +39,8 @@ for (const [filename, expected] of [
   ["radio.pls", "playlist"],
   ["guide.xspf", "xml"],
   ["guide.xmltv", "xml"],
+  ["image.svg", "svg"],
+  ["config.toml", "toml"],
   ["something.weird", "txt"],
 ]) {
   assert.equal(formats.formatFromFilename(filename), expected, filename);
@@ -71,9 +73,15 @@ for (const [filename, content, expected] of [
   ["secrets.txt", "API_KEY=abc\nDEBUG=true", "env"],
   ["config.txt", "---\nname: demo\nenabled: true", "yaml"],
   ["feed.txt", "<?xml version=\"1.0\"?><rss></rss>", "xml"],
+  ["vector.txt", "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"1\"/></svg>", "svg"],
+  ["vector.txt", "<?xml version=\"1.0\"?>\n<svg viewBox=\"0 0 1 1\"></svg>", "svg"],
   ["notes.txt", "# Title\n\n- one\n- two", "md"],
   ["plain.txt", "just some plain prose", "txt"],
   ["forced.json", "#EXTM3U\nhttps://example.test/live", "json"],
+  ["settings.txt", "title = \"demo\"\n[owner]\nname = \"Bartek\"", "ini"],
+  ["settings.txt", "[[products]]\nname = \"Hammer\"", "toml"],
+  ["settings.txt", "phys.color = \"orange\"", "toml"],
+  ["settings.txt", "released = 1979-05-27T07:32:00Z", "toml"],
 ]) {
   assert.equal(formats.detectFormat(filename, content), expected, filename);
 }
@@ -81,6 +89,21 @@ for (const [filename, content, expected] of [
 assert.equal(formats.formatFromContent("plain prose only"), null);
 assert.equal(formats.formatFromContent("{foo: 'bar'}"), "json5");
 assert.equal(formats.formatFromContent("{\n  // comment\n  \"ok\": true,\n}"), "jsonc");
+assert.equal(formats.formatFromContent("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"), "svg");
+assert.equal(formats.formatFromContent("key = \"value\"\n[section]\nother = 1"), "ini");
+assert.equal(formats.formatFromContent("[[tables]]\nkey = 1"), "toml");
+assert.equal(formats.formatFromContent("[[1,2]]"), "json");
+
+assert.equal(formats.preferredExtension("toml"), "toml");
+assert.equal(formats.preferredExtension("svg"), "svg");
+assert.equal(formats.labelFor("toml"), "TOML");
+assert.equal(formats.labelFor("svg"), "SVG");
+assert.equal(formats.isRaw("toml"), false);
+assert.equal(formats.isRaw("svg"), false);
+assert.equal(formats.mimeFor("image.svg"), "image/svg+xml;charset=utf-8");
+assert.equal(formats.mimeFor("config.toml"), "application/toml;charset=utf-8");
+assert.ok(formats.formatIds.includes("toml"));
+assert.ok(formats.formatIds.includes("svg"));
 
 assert.equal(formats.detectFormat("sheet.csv", "a,b\n1,2"), "csv");
 assert.equal(formats.detectFormat("page.htm", "<script>alert(1)</script>"), "html");
