@@ -12,11 +12,14 @@ namespace PaintDotNet.AI;
 
 public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
 {
-    private const int MaxCachedTiles = 8;
+    // A restored 128 px core tile is 3 float planes = 192 KiB; 1024 tiles cap the cache near 192 MiB.
+    private const int MaxCachedTilesLimit = 1024;
+    private const int MinCachedTiles = 16;
 
     private readonly ConcurrentDictionary<TileKey, Lazy<RestoredTile>> tileCache = new();
     private readonly ConcurrentQueue<KeyValuePair<TileKey, Lazy<RestoredTile>>> tileOrder = new();
     private IBitmapSource<ColorBgra32>? sourceBitmap;
+    private int maxCachedTiles = MinCachedTiles;
     private int strength;
 
     protected ImageRestorationEffectBase(string effectName, int defaultStrength)
@@ -28,6 +31,13 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
     private protected abstract ImageModelSession Session { get; }
     protected abstract int ContextRadius { get; }
     protected virtual bool StrengthAffectsInference => false;
+
+    /// <summary>
+    /// When <see cref="StrengthAffectsInference"/> is true, the model runs only at multiples of this step
+    /// and results in between are interpolated from the two neighbouring cached levels, so dragging the
+    /// slider reuses cached tiles. 0 disables interpolation (every strength runs the model).
+    /// </summary>
+    protected virtual int ModelStrengthStep => 0;
     protected int DefaultStrength { get; }
 
     protected virtual float? GetScalarControl(int effectStrength) => null;
@@ -50,6 +60,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
     {
         renderInfo.OutputPixelFormat = PixelFormats.Bgra32;
         sourceBitmap = Environment.GetSourceBitmap<ColorBgra32>();
+        maxCachedTiles = ComputeCacheCapacity(sourceBitmap.Size.Width, sourceBitmap.Size.Height);
         ClearTileCache();
         base.OnInitializeRenderInfo(renderInfo);
     }
@@ -88,8 +99,21 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
         int outputTop = output.Bounds.Y;
         int outputRight = checked(outputLeft + outputRegion.Width);
         int outputBottom = checked(outputTop + outputRegion.Height);
-        int cacheStrength = StrengthAffectsInference ? currentStrength : 0;
-        TileKey firstKey = TileKey.FromPixel(outputLeft, outputTop, cacheStrength);
+        int lowStrength = StrengthAffectsInference ? currentStrength : 0;
+        int highStrength = lowStrength;
+        float highWeight = 0f;
+        int step = ModelStrengthStep;
+        if (StrengthAffectsInference && step > 0)
+        {
+            lowStrength = currentStrength / step * step;
+            if (lowStrength < currentStrength)
+            {
+                highStrength = Math.Min(100, lowStrength + step);
+                highWeight = (currentStrength - lowStrength) / (float)(highStrength - lowStrength);
+            }
+        }
+
+        TileKey firstKey = TileKey.FromPixel(outputLeft, outputTop, lowStrength);
 
         try
         {
@@ -102,8 +126,10 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
                         return;
                     }
 
-                    TileKey key = new(tileX, tileY, cacheStrength);
-                    RestoredTile restored = GetRestoredTile(key);
+                    RestoredTile restored = GetRestoredTile(new TileKey(tileX, tileY, lowStrength));
+                    RestoredTile? upper = highWeight > 0f
+                        ? GetRestoredTile(new TileKey(tileX, tileY, highStrength))
+                        : null;
                     int startX = Math.Max(outputLeft, tileX);
                     int endX = Math.Min(outputRight, checked(tileX + RestorationMath.CoreTileSize));
                     int startY = Math.Max(outputTop, tileY);
@@ -111,6 +137,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
 
                     RenderTileRegion(
                         sourceRegion, outputRegion, restored,
+                        upper, highWeight,
                         outputLeft, outputTop, tileX, tileY,
                         startX, endX, startY, endY, blendAmount);
                 }
@@ -126,6 +153,8 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
         RegionPtr<ColorBgra32> source,
         RegionPtr<ColorBgra32> destination,
         RestoredTile restored,
+        RestoredTile? upper,
+        float upperWeight,
         int outputLeft,
         int outputTop,
         int tileX,
@@ -152,12 +181,27 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
                 ColorBgra32 original = source[x, y];
 
                 destination[x, y] = ColorBgra32.FromBgra(
-                    RestorationMath.Blend(original.B, restored.Get(restoredX, restoredY, 2), blendAmount),
-                    RestorationMath.Blend(original.G, restored.Get(restoredX, restoredY, 1), blendAmount),
-                    RestorationMath.Blend(original.R, restored.Get(restoredX, restoredY, 0), blendAmount),
+                    RestorationMath.Blend(original.B, Sample(restored, upper, upperWeight, restoredX, restoredY, 2), blendAmount),
+                    RestorationMath.Blend(original.G, Sample(restored, upper, upperWeight, restoredX, restoredY, 1), blendAmount),
+                    RestorationMath.Blend(original.R, Sample(restored, upper, upperWeight, restoredX, restoredY, 0), blendAmount),
                     original.A);
             }
         }
+    }
+
+    private static float Sample(RestoredTile low, RestoredTile? high, float highWeight, int x, int y, int channel)
+    {
+        float value = low.Get(x, y, channel);
+        return high is null ? value : value + ((high.Get(x, y, channel) - value) * highWeight);
+    }
+
+    private int ComputeCacheCapacity(int width, int height)
+    {
+        int core = RestorationMath.CoreTileSize;
+        long imageTiles = (long)((width + core - 1) / core) * ((height + core - 1) / core);
+        // Interpolated effects keep two model levels per tile, plus a spare level while the slider moves.
+        long wanted = imageTiles * (StrengthAffectsInference && ModelStrengthStep > 0 ? 3 : 1);
+        return (int)Math.Clamp(wanted, MinCachedTiles, MaxCachedTilesLimit);
     }
 
     private RestoredTile GetRestoredTile(TileKey key)
@@ -191,7 +235,7 @@ public abstract class ImageRestorationEffectBase : PropertyBasedBitmapEffect
     private void TrimTileCache()
     {
         ICollection<KeyValuePair<TileKey, Lazy<RestoredTile>>> entries = tileCache;
-        while (tileCache.Count > MaxCachedTiles &&
+        while (tileCache.Count > maxCachedTiles &&
                tileOrder.TryDequeue(out KeyValuePair<TileKey, Lazy<RestoredTile>> oldest))
         {
             entries.Remove(oldest);

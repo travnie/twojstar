@@ -16,7 +16,7 @@ Local AI/restoration pack for Paint.NET. **AI Restore** stays the fast, small ge
 - local processing only; the plugin never uploads images or downloads models at runtime
 - preserves the original canvas dimensions and alpha channel
 - deterministic 128 px restoration tiles with the model's full 34 px receptive-field context
-- bounded tile cache avoids repeating the same expensive inference across Paint.NET render regions
+- tile cache is sized to the image (up to 1024 tiles, ~192 MiB) so a finished tile is never inferred twice; moving the **Strength** slider only re-blends cached tiles
 - active ONNX inference is terminated when Paint.NET cancels rendering
 - downsamples the model's 4x reconstruction back to the current canvas and blends it with the source
 - **Strength** controls how much of the restored result is applied
@@ -25,7 +25,7 @@ Local AI/restoration pack for Paint.NET. **AI Restore** stays the fast, small ge
 
 Both effects reuse the same local ONNX Runtime, cancellation and bounded tile cache as AI Restore.
 
-- **AI DeJPEG** — FBCNN Color FP16. `Strength` controls FBCNN's compression-removal input; 50 is the default. Uses 16 px tile context and applies the model at the current image size.
+- **AI DeJPEG** — FBCNN Color FP16. `Strength` controls FBCNN's compression-removal input; 50 is the default. The model runs at multiples of 25 and in-between values are interpolated from the two neighbouring cached levels, so dragging the slider inside a computed band is instant. Uses 16 px tile context and applies the model at the current image size.
 - **AI Denoise** — SCUNet Color Real-PSNR FP16. `Strength` blends the denoised result with the source; 75 is the default. Uses 128 px context to avoid SCUNet tile seams.
 - Existing alpha is preserved; RGB inference never changes document dimensions.
 - No network access at runtime. Models are bundled and checksum-verified by CI.
