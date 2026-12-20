@@ -6,7 +6,8 @@
   Audacity discards embedded cover art on export and keeps only the tags it can edit.
   This takes the audio from the Audacity export (-Processed) and the metadata and cover
   from the original file (-Source), and writes "<source name><Suffix>.<export extension>"
-  next to the source. Audio is copied, never re-encoded. Needs ffmpeg on PATH.
+  next to the source. Audio is copied, never re-encoded. Needs PowerShell 7.2+ (not the
+  bundled Windows PowerShell 5.1) and ffmpeg on PATH.
 
   Cover art is carried over for mp3, flac, m4a and mp4, and needs ffprobe too (shipped with
   ffmpeg); without it only audio and tags are copied. Other containers keep their tags
@@ -19,6 +20,7 @@
 .EXAMPLE
   ./audacity-finish.ps1 'Song.flac' 'Export\Song.flac' -Suffix '' -Output 'Out\Song.flac'
 #>
+#Requires -Version 7.2
 [CmdletBinding()]
 param(
   [Parameter(Mandatory, Position = 0)][string]$Source,

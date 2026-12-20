@@ -41,7 +41,7 @@ Poor fits:
 
 ## Export helper
 
-Audacity discards embedded cover art on export and cannot name an export after its source. [`tools/audacity-finish.ps1`](tools/audacity-finish.ps1) fixes both after the export: audio from the Audacity export, tags and cover from the original file, saved as `<source name>_audacity.<ext>` next to the source. Audio is copied, never re-encoded. Needs ffmpeg on `PATH`; cover art also needs ffprobe (ships with ffmpeg), otherwise only audio and tags are copied.
+Audacity discards embedded cover art on export and cannot name an export after its source. [`tools/audacity-finish.ps1`](tools/audacity-finish.ps1) fixes both after the export: audio from the Audacity export, tags and cover from the original file, saved as `<source name>_audacity.<ext>` next to the source. Audio is copied, never re-encoded. Needs PowerShell 7.2+ (`pwsh`, not the bundled Windows PowerShell 5.1) and ffmpeg on `PATH`; cover art also needs ffprobe (ships with ffmpeg), otherwise only audio and tags are copied.
 
 ```powershell
 ./addons/audacity/tools/audacity-finish.ps1 -Source 'D:\Music\Song.mp3' -Processed 'D:\Export\Song.mp3'
