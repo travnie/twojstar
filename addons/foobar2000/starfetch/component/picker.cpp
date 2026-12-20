@@ -68,6 +68,7 @@ void in_background(const std::shared_ptr<Link>& link, std::function<void(win::Ht
             win::HttpClient http(sources::user_agent(STARFETCH_VERSION), [link] {
                 return link->closed.load() || fb2k::mainAborter().is_aborting();
             });
+            apply_credentials(http);
             work(http);
         } catch (const std::exception& e) {
             console::print("Starfetch: ", e.what());
@@ -303,10 +304,11 @@ private:
                 std::vector<std::string> notes;
                 if (auto release = win::release_details(http, tagged, notes)) publish({std::move(*release)}, notes);
             }
-            constexpr std::pair<win::Source, const char*> kSources[] = {{win::Source::MusicBrainz, "MusicBrainz"},
-                                                                        {win::Source::ITunes, "iTunes"},
-                                                                        {win::Source::Deezer, "Deezer"}};
-            for (const auto& [source, name] : kSources) {
+            for (const win::Source source : win::sources_to_try(http)) {
+                const char* const name = source == win::Source::MusicBrainz ? "MusicBrainz"
+                                         : source == win::Source::ITunes    ? "iTunes"
+                                         : source == win::Source::Deezer    ? "Deezer"
+                                                                            : "Discogs";
                 if (http.is_cancelled()) return;
                 std::vector<std::string> notes;
                 auto found = win::search_releases(http, album, source, notes);

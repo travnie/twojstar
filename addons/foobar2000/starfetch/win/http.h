@@ -2,6 +2,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <string>
 
 namespace starfetch::win {
@@ -27,14 +28,22 @@ public:
     // `headers`: extra "Name: value" lines joined with CRLF.
     HttpResponse get(const std::string& url, const std::string& headers = {}, size_t max_bytes = 16u * 1024 * 1024);
 
+    // Adds `header` ("Name: value", e.g. an API token) to every request to exactly `host`
+    // (lower case). Those requests do not follow redirects, so the secret cannot reach
+    // another server. An empty header removes the entry.
+    void set_credential(const std::string& host, const std::string& header);
+    bool has_credential(const std::string& host) const { return credentials_.count(host) != 0; }
+
     bool is_cancelled() const { return cancelled_ && cancelled_(); }
 
 private:
-    HttpResponse get_once(const std::string& url, const std::string& headers, size_t max_bytes, int& retry_after_ms);
+    HttpResponse get_once(const std::string& url, const std::string& headers, size_t max_bytes, bool follow_redirects,
+                          int& retry_after_ms);
     bool wait(int ms) const;  // False when cancelled.
 
     void* session_ = nullptr;
     std::function<bool()> cancelled_;
+    std::map<std::string, std::string> credentials_;  // Host -> header line.
 };
 
 }  // namespace starfetch::win

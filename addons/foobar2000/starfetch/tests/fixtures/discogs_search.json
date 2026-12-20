@@ -1,0 +1,40 @@
+{
+  "pagination": {"page": 1, "pages": 1, "per_page": 3, "items": 3},
+  "results": [
+    {
+      "id": 249504,
+      "type": "release",
+      "title": "Daft Punk - Discovery",
+      "year": "2001",
+      "country": "Europe",
+      "format": ["CD", "Album"],
+      "label": ["Virgin (2)", "Virgin France"],
+      "catno": "8495502",
+      "barcode": ["7 24384 95502 5", "724384955025"],
+      "thumb": "https://i.discogs.com/thumb-249504.jpeg",
+      "cover_image": "https://i.discogs.com/cover-249504.jpeg",
+      "master_id": 26647,
+      "resource_url": "https://api.discogs.com/releases/249504"
+    },
+    {
+      "id": 1111,
+      "type": "release",
+      "title": "Daft Punk - Discovery (Deluxe)",
+      "year": "2011",
+      "country": "US",
+      "format": ["Vinyl", "LP"],
+      "label": ["Daft Life"],
+      "catno": "",
+      "barcode": [],
+      "thumb": "",
+      "cover_image": "https://st.discogs.com/abc/images/spacer.gif",
+      "resource_url": "https://api.discogs.com/releases/1111"
+    },
+    {
+      "id": 2222,
+      "type": "master",
+      "title": "Daft Punk - Discovery",
+      "year": "2001"
+    }
+  ]
+}

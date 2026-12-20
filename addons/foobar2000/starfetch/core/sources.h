@@ -58,4 +58,18 @@ std::string tracks_url(std::string_view id);
 std::optional<ReleaseCandidate> parse_album(const json::Value& album, const json::Value& tracks);
 }  // namespace deezer
 
+// Needs a personal token: the API answers 401 to search and release lookups without one.
+// The token travels in a header, never in the URL.
+namespace discogs {
+// "Authorization: Discogs token=..."; empty when the token has anything but printable ASCII
+// (a stray newline must not become a second header).
+std::string auth_header(std::string_view token);
+std::string search_url(const LocalAlbum& album, int limit);
+// Hits carry their cover image when the API gives one.
+std::vector<ReleaseCandidate> parse_search(const json::Value& root, int source_rank);
+std::string release_url(std::string_view id);
+// Release with tracks; art is the primary image. nullopt without a title or tracks.
+std::optional<ReleaseCandidate> parse_release(const json::Value& root, int source_rank);
+}  // namespace discogs
+
 }  // namespace starfetch::sources

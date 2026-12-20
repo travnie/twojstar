@@ -289,6 +289,99 @@ void test_sources() {
     CHECK(match_score(tagged, other) > 0.99);
 }
 
+void test_discogs() {
+    // Fixtures are written by hand from the documented response shape, not recorded: the API
+    // answers 401 without a token, and none is kept in this repository.
+    const LocalAlbum local{"Daft Punk", "Discovery (Deluxe)", 5, "", ""};
+    const std::string url = sources::discogs::search_url(local, 8);
+    CHECK(url.starts_with("https://api.discogs.com/database/search?type=release&per_page=8"));
+    CHECK(url.find("release_title=Discovery&") != std::string::npos);  // Qualifier dropped.
+    CHECK(url.find("artist=Daft%20Punk") != std::string::npos);
+    CHECK(url.find("token") == std::string::npos);  // The token never goes into a URL.
+    CHECK(sources::min_interval_ms("api.discogs.com") >= 1000);
+
+    CHECK_EQ(sources::discogs::auth_header("abc123"), std::string("Authorization: Discogs token=abc123"));
+    CHECK_EQ(sources::discogs::auth_header("  abc123 \n"), std::string("Authorization: Discogs token=abc123"));
+    CHECK_EQ(sources::discogs::auth_header(""), std::string());
+    CHECK_EQ(sources::discogs::auth_header("a b"), std::string());
+    CHECK_EQ(sources::discogs::auth_header("a\r\nX-Evil: 1"), std::string());
+    CHECK_EQ(sources::discogs::auth_header("t\xC3\xB3ken"), std::string());
+
+    const auto hits = sources::discogs::parse_search(fixture("discogs_search.json"), 3);
+    CHECK_EQ(hits.size(), size_t{2});  // The master is not a release.
+    CHECK_EQ(hits[0].id, std::string("249504"));
+    CHECK_EQ(hits[0].artist, std::string("Daft Punk"));
+    CHECK_EQ(hits[0].title, std::string("Discovery"));
+    CHECK_EQ(hits[0].date, std::string("2001"));
+    CHECK_EQ(hits[0].format, std::string("CD"));
+    CHECK_EQ(hits[0].label, std::string("Virgin"));  // "(2)" namesake marker dropped.
+    CHECK_EQ(hits[0].barcode, std::string("7 24384 95502 5"));
+    CHECK_EQ(hits[0].art.size(), size_t{1});
+    CHECK_EQ(hits[0].art[0].url, std::string("https://i.discogs.com/cover-249504.jpeg"));
+    CHECK_EQ(hits[0].art[0].thumb_url, std::string("https://i.discogs.com/thumb-249504.jpeg"));
+    CHECK_EQ(hits[0].art[0].source_rank, 3);
+    CHECK(hits[1].art.empty());  // spacer.gif is a placeholder, not a cover.
+    CHECK(match_score(local, hits[0]) >= kAutoAcceptScore);
+
+    const auto release = sources::discogs::parse_release(fixture("discogs_release.json"), 3);
+    CHECK(release.has_value());
+    CHECK_EQ(release->title, std::string("Discovery"));
+    CHECK_EQ(release->artist, std::string("Daft Punk"));
+    CHECK_EQ(release->date, std::string("2001-03-12"));
+    CHECK_EQ(release->label, std::string("Virgin"));
+    CHECK_EQ(release->catno, std::string("8495502"));
+    CHECK_EQ(release->barcode, std::string("724384955025"));  // Spaces removed.
+    CHECK_EQ(release->format, std::string("CD"));
+    CHECK_EQ(release->genres, (std::vector<std::string>{"Electronic", "House", "Disco"}));  // Three at most.
+    // Heading skipped; the index track is replaced by its sub-tracks.
+    CHECK_EQ(release->tracks.size(), size_t{5});
+    CHECK_EQ(release->tracks[2].title, std::string("Digital Love"));
+    CHECK_EQ(release->tracks[0].length_ms, 320000);
+    // "3.a" has no number, so every track gets a running number on disc 1.
+    CHECK_EQ(release->tracks[2].number, 3);
+    CHECK_EQ(release->tracks[4].number, 5);
+    CHECK_EQ(release->tracks[4].disc_tracks, 5);
+    CHECK_EQ(release->tracks[4].artist, std::string("Daft Punk, Guest"));
+    CHECK_EQ(release->disc_count, 1);
+    CHECK_EQ(release->art.size(), size_t{1});
+    CHECK_EQ(release->art[0].url, std::string("https://i.discogs.com/front.jpeg"));  // Primary, not the first image.
+    CHECK_EQ(release->art[0].height, 596);
+
+    // The tracks map onto files, and the tags carry the Discogs-only strengths.
+    const std::vector<LocalTrack> files = {{"One More Time", 1, 1, 0}, {"Aerodynamic", 1, 2, 0}, {"Crescendolls", 0, 0, 0}};
+    CHECK_EQ(map_tracks(files, release->tracks), (std::vector<int>{0, 1, 4}));
+    const TagMap tags = release_tags(*release);
+    CHECK_EQ(tags.at("LABEL").front(), std::string("Virgin"));
+    CHECK_EQ(tags.at("CATALOGNUMBER").front(), std::string("8495502"));
+    CHECK(tags.find("MUSICBRAINZ_ALBUMID") == tags.end());
+
+    // Multi-disc numbering when every position has it; vinyl sides count on.
+    const auto multi = json::parse(
+        R"({"id":1,"title":"Two","artists":[{"name":"A","join":""}],"tracklist":[
+            {"position":"1-1","type_":"track","title":"a"},{"position":"1-2","type_":"track","title":"b"},
+            {"position":"2-1","type_":"track","title":"c"}]})");
+    CHECK(multi.value.has_value());
+    const auto discs = sources::discogs::parse_release(*multi.value, 3);
+    CHECK(discs.has_value());
+    CHECK_EQ(discs->disc_count, 2);
+    CHECK_EQ(discs->tracks[2].disc, 2);
+    CHECK_EQ(discs->tracks[2].number, 1);
+    CHECK_EQ(discs->tracks[0].disc_tracks, 2);
+    const auto vinyl = json::parse(
+        R"({"id":2,"title":"Side","released":"1991-09-00","tracklist":[
+            {"position":"A1","type_":"track","title":"x","duration":"1:02:03"},
+            {"position":"B1","type_":"track","title":"y"}]})");
+    CHECK(vinyl.value.has_value());
+    const auto sides = sources::discogs::parse_release(*vinyl.value, 3);
+    CHECK(sides.has_value());
+    CHECK_EQ(sides->date, std::string("1991-09"));  // "-00" day dropped.
+    CHECK_EQ(sides->tracks[1].number, 2);
+    CHECK_EQ(sides->tracks[0].length_ms, 3723000);
+    const auto none = json::parse(R"({"id":3,"title":"None","tracklist":[]})");
+    CHECK(none.value.has_value());
+    CHECK(!sources::discogs::parse_release(*none.value, 3).has_value());
+}
+
 void test_tagging() {
     const auto mb = sources::musicbrainz::parse_release_lookup(fixture("mb_release_lookup.json"));
     CHECK(mb.has_value());
@@ -433,7 +526,7 @@ int main() {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy}, {"sources", test_sources},
         {"tagging", test_tagging},          {"map_tracks", test_map_tracks},
-        {"plan_writes", test_plan_writes},
+        {"discogs", test_discogs},          {"plan_writes", test_plan_writes},
         {"retagged", test_retagged},
     };
     for (const auto& [name, fn] : tests) {
