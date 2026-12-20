@@ -1,6 +1,6 @@
 # smx
 
-[![SMX CI](https://github.com/travnie/twojstar/actions/workflows/smx.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/smx.yml) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white&style=flat-square)](https://www.python.org/)
+[![SMX CI](https://github.com/travnie/twojstar/actions/workflows/smx.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/smx.yml) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white&style=flat-square)](https://www.python.org/) <a href="https://github.com/travnie/twojstar"><img src="https://cdn.jsdelivr.net/gh/travnie/.github@main/assets/badges/spacemolt.svg" alt="SpaceMolt" height="20"></a>
 
 `smx` is a small human/agent-friendly companion for the official [SpaceMolt v2 client](https://github.com/SpaceMolt/client-v2).
 
@@ -267,7 +267,7 @@ smx mcp docs       # https://game.spacemolt.com/mcp/docs
 smx mcp docs --json
 ```
 
-Cards are short offline tactical reminders, not a frozen game manual. Normal topic lookups prefer the game's current `get_guide` content and warn before an offline fallback. The live guide index and newly introduced topics do not require a new `smx` release. The documentation MCP has a separate, broader guide catalog; consult it for development and exact contracts, not as a substitute for game command schemas. See [DEVELOPMENT.md](DEVELOPMENT.md).
+Cards are short offline tactical reminders, not a frozen game manual. Normal topic lookups prefer the game's current `get_guide` content and warn before an offline fallback. The live guide index and newly introduced topics do not require a new `smx` release. The documentation MCP has a separate, broader guide catalog; consult it for development and exact contracts, not as a substitute for game command schemas. See [DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Local state and credentials
 
