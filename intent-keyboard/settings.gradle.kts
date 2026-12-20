@@ -1,11 +1,4 @@
 pluginManagement {
-    val kotlinVersion = providers.gradleProperty("kotlinVersion").get()
-
-    plugins {
-        id("org.jetbrains.kotlin.multiplatform") version kotlinVersion
-        id("org.jetbrains.kotlin.jvm") version kotlinVersion
-    }
-
     repositories {
         google()
         mavenCentral()

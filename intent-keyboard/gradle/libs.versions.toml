@@ -1,11 +1,13 @@
 [versions]
 androidGradlePlugin = "9.5.3"
 androidCompileSdk = "37"
+androidCompileSdkMinor = "2"
 androidMinSdk = "26"
+kotlin = "2.5.0"
 coroutines = "1.11.0"
 junit4 = "4.13.2"
-ktor = "3.6.2"
-litertLm = "0.20.1"
+ktor = "3.6.3"
+litertLm = "0.21.0"
 serialization = "1.13.0"
 
 [libraries]
@@ -24,3 +26,5 @@ junit4 = { module = "junit:junit", version.ref = "junit4" }
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidGradlePlugin" }
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

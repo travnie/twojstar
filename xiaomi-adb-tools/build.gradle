@@ -5,7 +5,7 @@ plugins {
 
 repositories { mavenCentral() }
 
-def javafxVersion = '21.0.12'
+def javafxVersion = '21.0.13'
 def javafxModules = ['base', 'graphics', 'controls', 'fxml']
 def platformClassifiers = [
     'windows-x64': 'win',
