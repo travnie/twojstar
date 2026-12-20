@@ -11,6 +11,7 @@
 
 #include "../core/match.h"
 #include "../core/sources.h"
+#include "../core/text.h"
 #include "../win/cover.h"
 #include "../win/image.h"
 #include "../win/lookup.h"
@@ -49,6 +50,12 @@ constexpr int kArtId = 102;
 constexpr int kOnlyEmptyId = 103;
 constexpr int kReplaceCoverId = 104;
 constexpr int kReplaceEditionId = 105;
+constexpr int kGridId = 106;
+constexpr int kListHeight = 232;   // The release list's height, before a small screen cuts it.
+constexpr int kGridMaxSide = 96;   // Cover size in the grid; smaller when the list is short.
+constexpr int kGridMinSide = 48;
+constexpr int kGridLabelRoom = 52;  // Under a cover: up to three lines of label.
+constexpr size_t kMaxThumbBytes = 4u * 1024 * 1024;
 
 class Picker;
 
@@ -144,6 +151,9 @@ public:
         create_controls(instance, owner);
         dark_.AddDialogWithControls(window_);
         create_lists(instance);
+        grid_ = load_picker_grid() && grid_images_;
+        check(grid_toggle_, grid_);
+        apply_view();
         modeless_dialog_manager::g_add(window_);
         ShowWindow(window_, SW_SHOW);
         SetFocus(releases_);
@@ -167,6 +177,8 @@ private:
                 if (header->idFrom == kReleasesId && header->code == LVN_ITEMCHANGED) {
                     const auto* change = reinterpret_cast<const NMLISTVIEW*>(lp);
                     if ((change->uNewState & LVIS_SELECTED) && !self->filling_) self->select(change->iItem, true);
+                } else if (header->idFrom == kReleasesId && header->code == LVN_GETINFOTIPW) {
+                    self->describe(*reinterpret_cast<NMLVGETINFOTIPW*>(lp));
                 }
                 break;
             }
@@ -216,6 +228,7 @@ private:
         only_empty_ = add(L"BUTTON", L"Only fill empty fields", kCheck, kOnlyEmptyId, 194, 532, 170, 22);
         replace_cover_ = add(L"BUTTON", L"Replace existing cover", kCheck, kReplaceCoverId, 372, 532, 180, 22);
         replace_edition_ = add(L"BUTTON", L"Replace edition fields", kCheck, kReplaceEditionId, 560, 532, 180, 22);
+        grid_toggle_ = add(L"BUTTON", L"Show covers", kCheck, kGridId, 748, 532, 184, 22);
         apply_ = add(L"BUTTON", L"Apply", BS_DEFPUSHBUTTON | WS_TABSTOP, IDOK, 746, 564, 90, 26);
         add(L"BUTTON", L"Cancel", BS_PUSHBUTTON | WS_TABSTOP, IDCANCEL, 842, 564, 90, 26);
         check(tags_, !policy_.enabled.empty());
@@ -228,8 +241,10 @@ private:
     void create_lists(HINSTANCE instance) {
         const auto make = [&](int id, int x, int y, int w, int h,
                               std::initializer_list<std::pair<const wchar_t*, int>> columns) {
+            // LVS_AUTOARRANGE does nothing in the report view; in the cover grid it reflows the
+            // items when the ranking changes.
             constexpr DWORD style = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL |
-                                    LVS_SHOWSELALWAYS | LVS_NOSORTHEADER;
+                                    LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | LVS_AUTOARRANGE;
             const HWND list = CreateWindowExW(0, WC_LISTVIEWW, L"", style, px(x), px(y), px(w), px(h), window_,
                                               reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
             SendMessageW(list, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
@@ -245,10 +260,15 @@ private:
             if (dark_) darken(list);
             return list;
         };
-        releases_ = make(kReleasesId, 8, 8, 924, 232 - cut_,
+        releases_ = make(kReleasesId, 8, 8, 924, kListHeight - cut_,
                          {{L"Source", 80}, {L"Artist", 130}, {L"Title", 190}, {L"Date", 80}, {L"Country", 55},
                           {L"Label", 120}, {L"Catalog #", 85}, {L"Format", 80}, {L"Tracks", 45},
                           {L"Match", 40}});
+        // The covers of the grid view. The list view owns the image list and frees it with itself.
+        // On a short list the covers shrink so that one row of them still fits.
+        grid_side_ = px(std::clamp(kListHeight - cut_ - kGridLabelRoom - 8, kGridMinSide, kGridMaxSide));
+        grid_images_ = ImageList_Create(grid_side_, grid_side_, ILC_COLOR32, 0, 16);
+        if (grid_images_) ListView_SetImageList(releases_, grid_images_, LVSIL_NORMAL);
         tracks_ = make(0, 266, 248 - cut_, 666, kPreviewSide, {{L"File", 270}, {L"Release track", 320}, {L"Length", 55}});
         // First in the tab order, as they are on screen.
         SetWindowPos(tracks_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
@@ -333,6 +353,7 @@ private:
         for (auto& c : ranked_) all.push_back(std::move(c.release));
         ranked_ = rank_releases(group_.album, std::move(all));
         fill_releases();
+        if (grid_) fetch_thumbs();
     }
 
     void fill_releases() {
@@ -341,11 +362,16 @@ private:
         ListView_DeleteAllItems(releases_);
         int selected = -1;
         for (int i = 0; i < static_cast<int>(ranked_.size()); ++i) {
+            const std::string key = key_of(ranked_[static_cast<size_t>(i)].release);
             LVITEMW item{};
             item.iItem = i;
+            if (grid_) {  // Every row is inserted anew: its cover is looked up by key, not by position.
+                item.mask = LVIF_IMAGE;
+                item.iImage = slot_of(key);
+            }
             ListView_InsertItem(releases_, &item);
             fill_row(i);
-            if (key_of(ranked_[static_cast<size_t>(i)].release) == selected_) selected = i;
+            if (key == selected_) selected = i;
         }
         // Until the user picks a row, the best one stays selected.
         if (!user_picked_ && !ranked_.empty()) selected = 0;
@@ -366,7 +392,9 @@ private:
     void fill_row(int row) {
         const ScoredCandidate& c = ranked_[static_cast<size_t>(row)];
         const ReleaseCandidate& r = c.release;
-        const std::string cells[] = {r.source, r.artist, r.title, r.date, r.country, r.label, r.catno, r.format,
+        // The grid shows the first column under the cover: what tells editions apart.
+        const std::string cells[] = {grid_ ? grid_label(r) : r.source, r.artist, r.title, r.date, r.country, r.label,
+                                     r.catno, r.format,
                                      r.track_count ? std::to_string(r.track_count) : std::string(),
                                      std::to_string(static_cast<int>(std::lround(c.score * 100))) + "%"};
         for (int column = 0; column < static_cast<int>(std::size(cells)); ++column) {
@@ -401,23 +429,169 @@ private:
         c = selection();
         const ReleaseCandidate hit = c->release;
         const std::string key = selected_;
-        in_background(link_, [link = link_, hit, key](win::HttpClient& http) {
+        // The cover grid may already be fetching this one.
+        const bool want_thumb = thumb_requested_.insert(key).second;
+        in_background(link_, [link = link_, hit, key, want_thumb](win::HttpClient& http) {
             std::vector<std::string> notes;
             std::optional<ReleaseCandidate> release = win::release_details(http, hit, notes);
             log_notes(notes);
             post(link, [key, release](Picker& ui) { ui.loaded(key, release); });
             // Afterwards, so a slow image server never holds up Apply.
-            const std::string url = win::thumb_url(hit);
+            const std::string url = want_thumb ? win::thumb_url(hit) : std::string();
             if (url.empty()) return;
-            win::HttpResponse r = http.get(url);
-            if (r.ok()) post(link, [key, image = std::move(r.body)](Picker& ui) { ui.show_thumbnail(key, image); });
+            win::HttpResponse r = http.get(url, {}, kMaxThumbBytes);
+            if (r.ok()) post(link, [key, image = std::move(r.body)](Picker& ui) { ui.thumbnail_arrived(key, image); });
         });
     }
 
-    void show_thumbnail(const std::string& key, const std::string& image) {
-        if (thumbs_.count(key)) return;
-        thumbs_[key] = static_cast<HBITMAP>(win::decode_bitmap(image.data(), image.size(), px(kPreviewSide)));
+    // The covers of every listed release, one worker for the lot: a client per cover would
+    // cost a connection setup each. Only while the grid is shown; the list view alone needs none.
+    void fetch_thumbs() {
+        std::vector<std::pair<std::string, std::string>> wanted;
+        for (const auto& c : ranked_) {
+            const std::string key = key_of(c.release);
+            if (!thumb_requested_.insert(key).second) continue;
+            if (const std::string url = win::thumb_url(c.release); !url.empty()) wanted.emplace_back(key, url);
+        }
+        if (wanted.empty()) return;
+        in_background(link_, [link = link_, wanted](win::HttpClient& http) {
+            for (const auto& [key, url] : wanted) {
+                if (http.is_cancelled()) return;
+                win::HttpResponse r = http.get(url, {}, kMaxThumbBytes);
+                if (r.ok()) post(link, [key, image = std::move(r.body)](Picker& ui) { ui.thumbnail_arrived(key, image); });
+            }
+        });
+    }
+
+    void thumbnail_arrived(const std::string& key, const std::string& image) {
+        if (!thumbs_.count(key)) {
+            thumbs_[key] = static_cast<HBITMAP>(win::decode_bitmap(image.data(), image.size(), px(kPreviewSide)));
+        }
+        put_in_grid(key);
         if (key == selected_) refresh();
+    }
+
+    // --- the cover grid ---
+
+    // The release list as a table, or as covers with a short label.
+    void apply_view() {
+        ListView_SetView(releases_, grid_ ? LV_VIEW_ICON : LV_VIEW_DETAILS);
+        ListView_SetExtendedListViewStyleEx(releases_, LVS_EX_INFOTIP, grid_ ? LVS_EX_INFOTIP : 0);
+        if (grid_) ListView_SetIconSpacing(releases_, grid_side_ + px(28), grid_side_ + px(kGridLabelRoom));
+    }
+
+    void set_grid(bool on) {
+        grid_ = on && grid_images_;
+        save_picker_grid(grid_);
+        apply_view();
+        fill_releases();  // Labels and covers follow the view.
+        if (grid_) fetch_thumbs();
+    }
+
+    // Year, country, source: enough to tell the editions of one album apart at a glance.
+    static std::string grid_label(const ReleaseCandidate& r) {
+        const std::string year = text::year_of(r.date);
+        std::string source = r.source;
+        if (source == "musicbrainz") source = "MusicBrainz";
+        else if (source == "itunes") source = "iTunes";
+        else if (source == "deezer") source = "Deezer";
+        else if (source == "discogs") source = "Discogs";
+        else if (source == "lastfm") source = "Last.fm";
+        std::string label;
+        for (const std::string& part : {year, r.country, source}) {
+            if (!part.empty()) label += (label.empty() ? "" : " \xC2\xB7 ") + part;
+        }
+        return label;
+    }
+
+    // Hover text in the grid: everything the table would show.
+    void describe(NMLVGETINFOTIPW& tip) const {
+        if (tip.iItem < 0 || tip.iItem >= static_cast<int>(ranked_.size()) || !tip.pszText || tip.cchTextMax <= 0) return;
+        const ScoredCandidate& c = ranked_[static_cast<size_t>(tip.iItem)];
+        const ReleaseCandidate& r = c.release;
+        std::string text = r.artist + " - " + r.title;
+        const auto line = [&](const std::string& value) {
+            if (!value.empty()) text += "\n" + value;
+        };
+        line(r.source + (r.date.empty() ? "" : ", " + r.date) + (r.country.empty() ? "" : ", " + r.country));
+        line(r.label + (r.catno.empty() ? "" : (r.label.empty() ? "" : " ") + r.catno));
+        line(r.format + (r.track_count ? (r.format.empty() ? "" : ", ") + std::to_string(r.track_count) + " tracks" : ""));
+        line("Match " + std::to_string(static_cast<int>(std::lround(c.score * 100))) + "%");
+        wcsncpy_s(tip.pszText, static_cast<size_t>(tip.cchTextMax), win::widen(text).c_str(), _TRUNCATE);
+    }
+
+    // A grid cell: the cover fitted and centred on an opaque square of the list's colour, or
+    // just the square while there is no cover. ImageList_Add reads a bitmap as side-by-side
+    // images when it is wider than one, so every cell is exactly side x side. The caller deletes it.
+    HBITMAP make_cell(HBITMAP cover) {
+        const int side = grid_side_;
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof info.bmiHeader;
+        info.bmiHeader.biWidth = side;
+        info.bmiHeader.biHeight = -side;  // Top-down.
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        const HBITMAP cell = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!cell) return nullptr;
+        const HDC dc = CreateCompatibleDC(nullptr);
+        const HGDIOBJ previous = SelectObject(dc, cell);
+        const RECT all{0, 0, side, side};
+        const HBRUSH back = CreateSolidBrush(dark_ ? kDarkBack : GetSysColor(COLOR_WINDOW));
+        FillRect(dc, &all, back);
+        DeleteObject(back);
+        BITMAP size{};
+        if (cover && GetObjectW(cover, sizeof size, &size) && size.bmWidth > 0 && size.bmHeight > 0) {
+            const HDC from = CreateCompatibleDC(dc);
+            const HGDIOBJ held = SelectObject(from, cover);
+            const double scale = std::min(static_cast<double>(side) / size.bmWidth, static_cast<double>(side) / size.bmHeight);
+            const int w = std::max(1, static_cast<int>(size.bmWidth * scale));
+            const int h = std::max(1, static_cast<int>(size.bmHeight * scale));
+            SetStretchBltMode(dc, HALFTONE);
+            SetBrushOrgEx(dc, 0, 0, nullptr);
+            StretchBlt(dc, (side - w) / 2, (side - h) / 2, w, h, from, 0, 0, size.bmWidth, size.bmHeight, SRCCOPY);
+            SelectObject(from, held);
+            DeleteDC(from);
+        }
+        SelectObject(dc, previous);
+        DeleteDC(dc);
+        GdiFlush();
+        // GDI leaves the alpha byte alone: make every pixel opaque, or the image list guesses.
+        auto* pixels = static_cast<unsigned char*>(bits);
+        for (size_t i = 0; i < static_cast<size_t>(side) * static_cast<size_t>(side); ++i) pixels[i * 4 + 3] = 0xFF;
+        return cell;
+    }
+
+    HBITMAP cover_of(const std::string& key) const {
+        const auto it = thumbs_.find(key);
+        return it == thumbs_.end() ? nullptr : it->second;
+    }
+
+    // The image list slot of a release, made on first use with the cover when it is already here.
+    int slot_of(const std::string& key) {
+        const auto known = slots_.find(key);
+        if (known != slots_.end()) return known->second;
+        const HBITMAP cell = make_cell(cover_of(key));
+        const int slot = cell ? ImageList_Add(grid_images_, cell, nullptr) : -1;
+        if (cell) DeleteObject(cell);  // The image list keeps its own copy.
+        slots_[key] = slot;
+        return slot;
+    }
+
+    // A cover that arrives after its row was listed replaces the placeholder.
+    void put_in_grid(const std::string& key) {
+        if (!grid_) return;
+        const auto known = slots_.find(key);
+        if (known == slots_.end()) {
+            slot_of(key);
+        } else if (known->second >= 0) {
+            if (const HBITMAP cell = make_cell(cover_of(key))) {
+                ImageList_Replace(grid_images_, known->second, cell, nullptr);
+                DeleteObject(cell);
+            }
+        }
+        InvalidateRect(releases_, nullptr, FALSE);
     }
 
     void loaded(const std::string& key, const std::optional<ReleaseCandidate>& release) {
@@ -520,6 +694,7 @@ private:
         } else if (id == IDOK) {
             apply();
         } else if (code == BN_CLICKED) {
+            if (id == kGridId) set_grid(checked(grid_toggle_));
             refresh();
         }
     }
@@ -551,7 +726,9 @@ private:
 
     std::vector<ScoredCandidate> ranked_;
     std::map<std::string, ReleaseCandidate> details_;
-    std::map<std::string, HBITMAP> thumbs_;
+    std::map<std::string, HBITMAP> thumbs_;  // Preview-sized covers; the grid cells are cut from them.
+    std::set<std::string> thumb_requested_;  // Fetched or being fetched, so never twice.
+    std::map<std::string, int> slots_;       // Release key -> image list index.
     std::set<std::string> loading_;
     std::set<std::string> failed_;
     std::string selected_;
@@ -559,6 +736,9 @@ private:
     bool user_picked_ = false;
     bool filling_ = false;
     bool searching_ = false;
+    bool grid_ = false;  // Covers instead of the table.
+    int grid_side_ = 96;  // Cover size in pixels.
+    HIMAGELIST grid_images_ = nullptr;  // Owned by releases_.
 
     fb2k::CCoreDarkModeHooks dark_;
     int dpi_ = 96;         // Scale of the layout, at most the screen's.
@@ -576,6 +756,7 @@ private:
     HWND only_empty_ = nullptr;
     HWND replace_cover_ = nullptr;
     HWND replace_edition_ = nullptr;
+    HWND grid_toggle_ = nullptr;
     HWND apply_ = nullptr;
 };
 
