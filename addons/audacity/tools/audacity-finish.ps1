@@ -61,7 +61,19 @@ if (-not $withCover) {
 $tmp = Join-Path (Split-Path -Parent $outFull) ('.audacity-finish-' + [guid]::NewGuid().ToString('N') + $ext)
 $ffArgs = @('-hide_banner', '-loglevel', 'error', '-nostdin', '-i', $procItem.FullName, '-i', $srcItem.FullName,
   '-map', '0:a', '-map_metadata', '1', '-map_metadata:s:a:0', '1:s:a:0')
-if ($withCover) { $ffArgs += @('-map', '1:v:0?', '-disposition:v', 'attached_pic') }
+if ($withCover) {
+  # Only a stream flagged attached_pic is cover art; ordinary video (e.g. an mp4 source) is not copied.
+  $cover = $null
+  $ffprobe = Get-Command ffprobe -ErrorAction SilentlyContinue
+  if ($ffprobe) {
+    $probe = & $ffprobe.Source -v error -select_streams v -show_entries 'stream=index:stream_disposition=attached_pic' -of json $srcItem.FullName | ConvertFrom-Json
+    $streams = if ($probe.PSObject.Properties['streams']) { @($probe.streams) } else { @() }
+    $cover = $streams | Where-Object { $_.disposition.attached_pic -eq 1 } | Select-Object -First 1
+  } else {
+    Write-Warning 'ffprobe not found; cover art skipped.'
+  }
+  if ($cover) { $ffArgs += @('-map', "1:$($cover.index)", '-disposition:v', 'attached_pic') }
+}
 $ffArgs += @('-c', 'copy')
 if ($ext -eq '.mp3') { $ffArgs += @('-id3v2_version', '3') }
 $ffArgs += @('-y', $tmp)
