@@ -54,6 +54,10 @@ python -m pip install .
 # or: pipx install .
 ```
 
+Published package
+
+`uv tool install spacemolt-smx` installs the `smx` command; `smx backend update` then adds the official client. The plain name `smx` belongs to an unrelated PyPI project.
+
 Set `SMX_BACKEND` when the official binary is not discoverable as `spacemolt`.
 
 ## Common commands
@@ -293,7 +297,3 @@ The official client stores credentials in session JSON and uses mode `0600` wher
 ## Inspiration
 
 The UX borrows ideas from [`vcarl/sm-cli`](https://github.com/vcarl/sm-cli), [`CoinAnole/spacemolt-cli`](https://github.com/CoinAnole/spacemolt-cli) and [`rsned/spacemolt`](https://github.com/rsned/spacemolt), while keeping the official v2 client as the source of truth.
-
-## Published package
-
-`uv tool install spacemolt-smx` installs the `smx` command; `smx backend update` then adds the official client. See [PUBLISHING.md](PUBLISHING.md). The plain name `smx` belongs to an unrelated PyPI project.
