@@ -1,14 +1,18 @@
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
-    id("org.jetbrains.kotlin.multiplatform")
+    alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
 kotlin {
     android {
         namespace = "io.github.twojstar.intentkeyboard.core"
-        compileSdk = libs.versions.androidCompileSdk.get().toInt()
+        compileSdk {
+            version = release(libs.versions.androidCompileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.androidMinSdk.get().toInt()
         withHostTest { }
     }

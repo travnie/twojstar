@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "io.github.twojstar.intentkeyboard.android"
-    compileSdk = libs.versions.androidCompileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.androidCompileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.androidCompileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.twojstar.intentkeyboard.android"
