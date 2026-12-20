@@ -440,7 +440,11 @@ private:
             const std::string url = want_thumb ? win::thumb_url(hit) : std::string();
             if (url.empty()) return;
             win::HttpResponse r = http.get(url, {}, kMaxThumbBytes);
-            if (r.ok()) post(link, [key, image = std::move(r.body)](Picker& ui) { ui.thumbnail_arrived(key, image); });
+            if (r.ok()) {
+                post(link, [key, image = std::move(r.body)](Picker& ui) { ui.thumbnail_arrived(key, image); });
+            } else if (r.status != 404) {
+                post(link, [key](Picker& ui) { ui.thumbnail_failed(key); });
+            }
         });
     }
 
@@ -458,7 +462,11 @@ private:
             for (const auto& [key, url] : wanted) {
                 if (http.is_cancelled()) return;
                 win::HttpResponse r = http.get(url, {}, kMaxThumbBytes);
-                if (r.ok()) post(link, [key, image = std::move(r.body)](Picker& ui) { ui.thumbnail_arrived(key, image); });
+                if (r.ok()) {
+                    post(link, [key, image = std::move(r.body)](Picker& ui) { ui.thumbnail_arrived(key, image); });
+                } else if (r.status != 404 && !http.is_cancelled()) {
+                    post(link, [key](Picker& ui) { ui.thumbnail_failed(key); });
+                }
             }
         });
     }
@@ -580,10 +588,13 @@ private:
     }
 
     // A cover that arrives after its row was listed replaces the placeholder.
+    // Slots made while the grid was shown are kept up to date in the table view too: the grid
+    // may come back before the covers do.
     void put_in_grid(const std::string& key) {
-        if (!grid_) return;
+        if (!grid_images_) return;
         const auto known = slots_.find(key);
         if (known == slots_.end()) {
+            if (!grid_) return;  // No slot yet: it is made, with the cover, when the grid first needs it.
             slot_of(key);
         } else if (known->second >= 0) {
             if (const HBITMAP cell = make_cell(cover_of(key))) {
@@ -591,8 +602,12 @@ private:
                 DeleteObject(cell);
             }
         }
-        InvalidateRect(releases_, nullptr, FALSE);
+        if (grid_) InvalidateRect(releases_, nullptr, FALSE);
     }
+
+    // A fetch that failed for a passing reason may be tried again by the next batch. A 404 is
+    // an answer (the Cover Art Archive has no front cover): not asked twice.
+    void thumbnail_failed(const std::string& key) { thumb_requested_.erase(key); }
 
     void loaded(const std::string& key, const std::optional<ReleaseCandidate>& release) {
         loading_.erase(key);
