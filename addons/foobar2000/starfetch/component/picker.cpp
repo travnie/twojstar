@@ -435,7 +435,7 @@ private:
                 const std::string id = shown.id;  // Names the row, even if the server merged the release.
                 shown = *release;
                 shown.id = id;
-                shown.art = art;
+                if (!art.empty()) shown.art = art;  // Else the lookup's own image (Discogs) stays.
                 fill_row(row);
             }
         } else {
