@@ -1,0 +1,40 @@
+{
+  "album": {
+    "name": "Discovery",
+    "artist": "Daft Punk",
+    "mbid": "61bf0388-b8a9-48f4-81d1-7eb02706dfb0",
+    "url": "https://www.last.fm/music/Daft+Punk/Discovery",
+    "image": [
+      {"#text": "https://lastfm.example/i/u/34s/aaaa.png", "size": "small"},
+      {"#text": "https://lastfm.example/i/u/64s/aaaa.png", "size": "medium"},
+      {"#text": "https://lastfm.example/i/u/174s/aaaa.png", "size": "large"},
+      {"#text": "https://lastfm.example/i/u/300x300/aaaa.png", "size": "extralarge"},
+      {"#text": "https://lastfm.example/i/u/aaaa.png", "size": "mega"},
+      {"#text": "", "size": ""}
+    ],
+    "listeners": "1000000",
+    "playcount": "50000000",
+    "tracks": {
+      "track": [
+        {"name": "", "duration": "10", "@attr": {"rank": "1"}, "artist": {"name": "Daft Punk"}},
+        {"name": "One More Time", "url": "https://www.last.fm/music/Daft+Punk/_/One+More+Time", "duration": "320",
+         "@attr": {"rank": "2"}, "artist": {"name": "Daft Punk", "mbid": "", "url": ""}},
+        {"name": "Aerodynamic", "duration": "212", "@attr": {"rank": "3"}, "artist": {"name": "Daft Punk"}},
+        {"name": "Digital Love", "duration": "0", "artist": {"name": "Daft Punk feat. Someone"}}
+      ]
+    },
+    "toptags": {
+      "tag": [
+        {"name": "seen live", "url": "https://www.last.fm/tag/seen+live"},
+        {"name": "electronic", "url": "https://www.last.fm/tag/electronic"},
+        {"name": "Daft Punk", "url": "https://www.last.fm/tag/daft+punk"},
+        {"name": "2001", "url": "https://www.last.fm/tag/2001"},
+        {"name": "french house", "url": "https://www.last.fm/tag/french+house"},
+        {"name": "albums I own", "url": "https://www.last.fm/tag/albums+i+own"},
+        {"name": "house", "url": "https://www.last.fm/tag/house"},
+        {"name": "dance", "url": "https://www.last.fm/tag/dance"}
+      ]
+    },
+    "wiki": {"published": "01 Jan 2001, 00:00", "summary": "...", "content": "..."}
+  }
+}

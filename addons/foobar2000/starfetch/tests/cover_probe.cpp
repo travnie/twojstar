@@ -2,7 +2,8 @@
 //   starfetch_cover_probe "Artist" "Album" [tracks] [out.jpg]
 //   starfetch_cover_probe --tags "Artist" "Album" "Track title"...
 //   starfetch_cover_probe --discogs "Artist" "Album"   (search, details and cover of the first hit)
-// With STARFETCH_DISCOGS_TOKEN set in the environment, Discogs joins the normal lookups too.
+//   starfetch_cover_probe --lastfm "Artist" "Album"    (the album Last.fm answers with, and its cover)
+// With STARFETCH_DISCOGS_TOKEN / STARFETCH_LASTFM_KEY set in the environment, those sources join the normal lookups too.
 #include "../core/sources.h"
 #include "../win/cover.h"
 #include "../win/lookup.h"
@@ -15,14 +16,65 @@
 
 namespace {
 
+std::string env_value(const char* name) {
+    char value[256] = {};
+    const DWORD n = GetEnvironmentVariableA(name, value, sizeof value);
+    return n == 0 || n >= sizeof value ? std::string() : std::string(value);
+}
+
 // Gives the client the Discogs token from the environment; false when there is none.
 bool use_discogs_token(starfetch::win::HttpClient& http) {
-    char token[256] = {};
-    const DWORD n = GetEnvironmentVariableA("STARFETCH_DISCOGS_TOKEN", token, sizeof token);
-    if (n == 0 || n >= sizeof token) return false;
-    const std::string header = starfetch::sources::discogs::auth_header(token);
+    const std::string header = starfetch::sources::discogs::auth_header(env_value("STARFETCH_DISCOGS_TOKEN"));
     http.set_credential("api.discogs.com", header);
     return !header.empty();
+}
+
+// Likewise the Last.fm key (32 hex characters).
+bool use_lastfm_key(starfetch::win::HttpClient& http) {
+    const std::string query = starfetch::sources::lastfm::key_query(env_value("STARFETCH_LASTFM_KEY"));
+    http.set_credential("ws.audioscrobbler.com", {}, query);
+    return !query.empty();
+}
+
+// The Last.fm source on its own: the album it answers with, and its cover.
+int probe_lastfm(int argc, wchar_t** argv) {
+    using namespace starfetch;
+    (void)argc;
+    LocalAlbum album;
+    album.artist = win::narrow(argv[2]);
+    album.album = win::narrow(argv[3]);
+    const win::ComScope com;
+    win::HttpClient http(sources::user_agent("probe"), {});
+    if (!use_lastfm_key(http)) {
+        std::fputs("set STARFETCH_LASTFM_KEY (a Last.fm API key, 32 hex characters)\n", stderr);
+        return 2;
+    }
+    std::vector<std::string> notes;
+    const auto hits = win::search_releases(http, album, win::Source::LastFm, notes);
+    for (const auto& n : notes) std::printf("note: %s\n", n.c_str());
+    if (hits.empty()) {
+        std::puts("no album");
+        return 1;
+    }
+    const ReleaseCandidate& r = hits.front();
+    std::printf("album \"%s\" by %s, %d tracks\n", r.title.c_str(), r.artist.c_str(), r.track_count);
+    for (const auto& g : r.genres) std::printf("genre: %s\n", g.c_str());
+    for (size_t i = 0; i < r.tracks.size() && i < 5; ++i) {
+        std::printf("track %d: %s (%d ms)%s%s\n", r.tracks[i].number, r.tracks[i].title.c_str(), r.tracks[i].length_ms,
+                    r.tracks[i].artist.empty() ? "" : " by ", r.tracks[i].artist.c_str());
+    }
+    for (const auto& a : r.art) std::printf("art %dx%d: %s\n", a.width, a.height, a.url.c_str());
+    notes.clear();
+    win::CoverResult cover;
+    const bool got = win::cover_for_release(http, r, ArtLimits{}, cover, notes);
+    for (const auto& n : notes) std::printf("note: %s\n", n.c_str());
+    if (!got) {
+        std::puts("no cover downloaded");
+        return 1;
+    }
+    std::printf("cover: %dx%d, %zu bytes%s\n", cover.image.width, cover.image.height, cover.image.bytes.size(),
+                cover.image.reencoded ? " (re-encoded)" : "");
+    return 0;
 }
 
 // The Discogs source on its own: what the API answers for this album, step by step.
@@ -92,6 +144,7 @@ int probe_tags(int argc, wchar_t** argv) {
 
     win::HttpClient http(sources::user_agent("probe"), {});
     use_discogs_token(http);
+    use_lastfm_key(http);
     win::ReleaseMatch match;
     std::vector<std::string> notes;
     const bool found = win::find_release(http, album, files, match, notes);
@@ -113,6 +166,7 @@ int wmain(int argc, wchar_t** argv) {
     using namespace starfetch;
     if (argc > 4 && std::wstring_view(argv[1]) == L"--tags") return probe_tags(argc, argv);
     if (argc > 3 && std::wstring_view(argv[1]) == L"--discogs") return probe_discogs(argc, argv);
+    if (argc > 3 && std::wstring_view(argv[1]) == L"--lastfm") return probe_lastfm(argc, argv);
     if (argc < 3) {
         std::fputs("usage: starfetch_cover_probe <artist> <album> [tracks] [out.jpg]\n", stderr);
         return 2;
@@ -125,6 +179,7 @@ int wmain(int argc, wchar_t** argv) {
     const win::ComScope com;
     win::HttpClient http(sources::user_agent("probe"), {});
     use_discogs_token(http);
+    use_lastfm_key(http);
     win::CoverResult result;
     std::vector<std::string> notes;
     const bool found = win::find_cover(http, album, ArtLimits{}, result, notes);

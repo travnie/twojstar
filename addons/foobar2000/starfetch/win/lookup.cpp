@@ -54,20 +54,42 @@ bool best_of(HttpClient& http, const LocalAlbum& album, std::vector<ReleaseCandi
 
 }  // namespace
 
+const char* source_name(Source source) {
+    switch (source) {
+        case Source::MusicBrainz: return "MusicBrainz";
+        case Source::ITunes: return "iTunes";
+        case Source::Deezer: return "Deezer";
+        case Source::Discogs: return "Discogs";
+        case Source::LastFm: return "Last.fm";
+    }
+    return "?";
+}
+
 std::vector<Source> sources_to_try(const HttpClient& http) {
     std::vector<Source> order = {Source::MusicBrainz, Source::ITunes, Source::Deezer};
     if (http.has_credential("api.discogs.com")) order.push_back(Source::Discogs);
+    if (http.has_credential("ws.audioscrobbler.com")) order.push_back(Source::LastFm);
     return order;
 }
 
 std::vector<ReleaseCandidate> search_releases(HttpClient& http, const LocalAlbum& album, Source source,
                                               std::vector<std::string>& notes) {
+    if (source == Source::LastFm) {
+        // No search worth the name: album.getInfo takes artist and album and returns the
+        // whole album, so the one hit is already detailed. Unknown album = no hits.
+        const std::string url = sources::lastfm::album_url(album);
+        if (url.empty()) return {};
+        const auto found = get_lastfm_json(http, url, notes);
+        const auto parsed = found ? sources::lastfm::parse_album(*found, 4) : std::nullopt;
+        return parsed ? std::vector<ReleaseCandidate>{*parsed} : std::vector<ReleaseCandidate>{};
+    }
     std::string url;
     switch (source) {
         case Source::MusicBrainz: url = sources::musicbrainz::release_search_url(album, kSearchLimit); break;
         case Source::ITunes: url = sources::itunes::album_search_url(album, kSearchLimit); break;
         case Source::Deezer: url = sources::deezer::album_search_url(album, kSearchLimit); break;
         case Source::Discogs: url = sources::discogs::search_url(album, kSearchLimit); break;
+        case Source::LastFm: break;
     }
     const auto found = get_json(http, url, notes);
     if (!found) return {};
@@ -77,6 +99,7 @@ std::vector<ReleaseCandidate> search_releases(HttpClient& http, const LocalAlbum
         case Source::ITunes: return sources::itunes::parse_album_search(*found, side, 1);
         case Source::Deezer: return sources::deezer::parse_album_search(*found, side, 2);
         case Source::Discogs: return sources::discogs::parse_search(*found, 3);
+        case Source::LastFm: break;
     }
     return {};
 }
@@ -98,6 +121,8 @@ std::optional<ReleaseCandidate> release_details(HttpClient& http, const ReleaseC
     } else if (hit.source == "discogs") {
         if (const auto json = get_json(http, sources::discogs::release_url(hit.id), notes))
             out = sources::discogs::parse_release(*json, 3);
+    } else if (hit.source == "lastfm") {
+        out = hit;  // The search answer was the whole album: nothing more to ask.
     }
     // The search hit's cover wins; a release lookup's own image stands in when the hit had none.
     if (out && !hit.art.empty()) out->art = hit.art;
@@ -126,7 +151,7 @@ bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<L
     for (const Source source : sources_to_try(http)) {
         if (http.is_cancelled()) return false;
         if (best_of(http, album, search_releases(http, album, source, notes), local, details,
-                    source != Source::Deezer, out, mismatch))
+                    source != Source::Deezer && source != Source::LastFm, out, mismatch))
             return true;
     }
     if (mismatch) notes.push_back("no edition's track list matches these files");

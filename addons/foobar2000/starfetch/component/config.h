@@ -19,6 +19,11 @@ void save_policy(const FieldPolicy& policy);
 std::string load_discogs_token();
 void save_discogs_token(const std::string& token);
 
+// The user's own Last.fm API key (32 hex characters); empty or malformed = Last.fm not used.
+// Stored like the Discogs token.
+std::string load_lastfm_key();
+void save_lastfm_key(const std::string& key);
+
 // Hands `http` the stored keys. Call once on every client that does lookups.
 void apply_credentials(win::HttpClient& http);
 

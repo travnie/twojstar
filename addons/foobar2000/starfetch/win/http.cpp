@@ -70,20 +70,25 @@ bool HttpClient::wait(int ms) const {
     return !is_cancelled();
 }
 
-void HttpClient::set_credential(const std::string& host, const std::string& header) {
-    if (header.empty()) {
+void HttpClient::set_credential(const std::string& host, const std::string& header, const std::string& query) {
+    if (header.empty() && query.empty()) {
         credentials_.erase(host);
     } else {
-        credentials_[host] = header;
+        credentials_[host] = {header, query};
     }
 }
 
 HttpResponse HttpClient::get(const std::string& url, const std::string& extra_headers, size_t max_bytes) {
-    const std::string target = sources::prefer_https(url);
+    std::string target = sources::prefer_https(url);
     const std::string host = sources::host_of(target);
     std::string headers = extra_headers;
     const auto credential = credentials_.find(host);
-    if (credential != credentials_.end()) headers += (headers.empty() ? "" : "\r\n") + credential->second;
+    if (credential != credentials_.end()) {
+        if (!credential->second.header.empty()) headers += (headers.empty() ? "" : "\r\n") + credential->second.header;
+        if (!credential->second.query.empty()) {
+            target += (target.find('?') == std::string::npos ? '?' : '&') + credential->second.query;
+        }
+    }
     const bool follow_redirects = credential == credentials_.end();
     HttpResponse r;
     for (int attempt = 0; attempt < 3; ++attempt) {
