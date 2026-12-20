@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 
 namespace starfetch::sources {
 
@@ -382,5 +383,237 @@ std::optional<ReleaseCandidate> parse_album(const json::Value& album, const json
 }
 
 }  // namespace deezer
+
+namespace discogs {
+
+namespace {
+
+// Discogs tells namesakes apart with a number: "Nirvana (2)".
+std::string plain_name(std::string_view name) {
+    std::string s = text::trim(name);
+    if (s.size() > 4 && s.back() == ')') {
+        const size_t open = s.rfind(" (");
+        if (open != std::string::npos && open + 3 < s.size() &&
+            std::all_of(s.begin() + static_cast<std::ptrdiff_t>(open) + 2, s.end() - 1,
+                        [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
+            s.erase(open);
+        }
+    }
+    return s;
+}
+
+// "Artist A", "," -> "Artist A, "; "Artist A", "&" -> "Artist A & ".
+std::string credit_names(const std::vector<json::Value>& artists) {
+    std::string out;
+    for (const auto& a : artists) {
+        out += plain_name(a.text("name"));
+        const std::string join = text::trim(a.text("join"));
+        if (join == ",") {
+            out += ", ";
+        } else if (!join.empty()) {
+            out += " " + join + " ";
+        }
+    }
+    return text::trim(out);
+}
+
+// "1991-09-00" -> "1991-09", "1991-00-00" -> "1991".
+std::string clean_date(std::string date) {
+    while (date.size() >= 3 && date.compare(date.size() - 3, 3, "-00") == 0) date.resize(date.size() - 3);
+    return date;
+}
+
+struct Position {
+    int disc = 0;  // 0 = no usable numbers (vinyl sides "A1", empty).
+    int number = 0;
+};
+
+// "7", "1-7", "2.3" and "CD2-3" carry numbers; "A1" is a side, so the caller counts instead.
+Position parse_position(std::string_view p) {
+    size_t i = 0;
+    while (i < p.size() && std::isalpha(static_cast<unsigned char>(p[i]))) ++i;
+    const bool lettered = i > 0;
+    const auto digits = [&](int& out) {
+        const size_t start = i;
+        int v = 0;
+        while (i < p.size() && std::isdigit(static_cast<unsigned char>(p[i])) && v < 10000) {
+            v = v * 10 + (p[i] - '0');
+            ++i;
+        }
+        out = v;
+        return i > start;
+    };
+    int a = 0, b = 0;
+    if (!digits(a)) return {};
+    if (i == p.size()) return lettered ? Position{} : Position{1, a};
+    if (p[i] != '-' && p[i] != '.') return {};
+    ++i;
+    if (digits(b) && i == p.size()) return {a, b};
+    return {};
+}
+
+// "3:45" or "1:02:03" in milliseconds; 0 when absent or odd.
+int duration_ms(std::string_view d) {
+    int total = 0, part = 0, groups = 0;
+    for (const char c : d) {
+        if (c == ':') {
+            total = total * 60 + part;
+            part = 0;
+            ++groups;
+        } else if (std::isdigit(static_cast<unsigned char>(c))) {
+            part = part * 10 + (c - '0');
+        } else {
+            return 0;
+        }
+    }
+    if (groups == 0 || groups > 2) return 0;
+    return (total * 60 + part) * 1000;
+}
+
+std::string first_text(const std::vector<json::Value>& values) {
+    for (const auto& v : values) {
+        if (const auto t = text::trim(v.as_text()); !t.empty()) return t;
+    }
+    return {};
+}
+
+// Discogs serves a placeholder image for releases without one.
+bool real_image(const std::string& url) {
+    return !url.empty() && url.find("spacer.gif") == std::string::npos;
+}
+
+}  // namespace
+
+std::string auth_header(std::string_view token) {
+    const std::string t = text::trim(token);
+    if (t.empty()) return {};
+    for (const char c : t) {
+        if (c <= ' ' || c > '~') return {};
+    }
+    return "Authorization: Discogs token=" + t;
+}
+
+std::string search_url(const LocalAlbum& album, int limit) {
+    std::string url = "https://api.discogs.com/database/search?type=release&per_page=" + std::to_string(limit) +
+                      "&release_title=" + text::url_encode(search_album_title(album));
+    if (!text::trim(album.artist).empty()) url += "&artist=" + text::url_encode(text::trim(album.artist));
+    return url;
+}
+
+std::vector<ReleaseCandidate> parse_search(const json::Value& root, int source_rank) {
+    std::vector<ReleaseCandidate> out;
+    for (const auto& r : root.list("results")) {
+        if (r.text("type", "release") != "release") continue;
+        ReleaseCandidate c;
+        c.source = "discogs";
+        c.id = r.text("id");
+        // "Artist - Title" in one string.
+        const std::string heading = r.text("title");
+        const size_t dash = heading.find(" - ");
+        c.artist = plain_name(dash == std::string::npos ? std::string_view{} : std::string_view(heading).substr(0, dash));
+        c.title = text::trim(dash == std::string::npos ? heading : heading.substr(dash + 3));
+        c.date = r.text("year");
+        c.country = r.text("country");
+        c.format = first_text(r.list("format"));
+        c.label = plain_name(first_text(r.list("label")));
+        c.catno = r.text("catno");
+        c.barcode = first_text(r.list("barcode"));
+        const std::string cover = r.text("cover_image");
+        if (real_image(cover)) c.art.push_back({"discogs", cover, r.text("thumb"), 0, 0, source_rank});
+        if (!c.id.empty()) out.push_back(std::move(c));
+    }
+    return out;
+}
+
+std::string release_url(std::string_view id) {
+    return "https://api.discogs.com/releases/" + text::url_encode(id);
+}
+
+std::optional<ReleaseCandidate> parse_release(const json::Value& root, int source_rank) {
+    ReleaseCandidate c;
+    c.source = "discogs";
+    c.id = root.text("id");
+    c.title = text::trim(root.text("title"));
+    c.artist = credit_names(root.list("artists"));
+    c.date = clean_date(root.text("released", root.text("year")));
+    c.country = root.text("country");
+    if (const auto& labels = root.list("labels"); !labels.empty()) {
+        c.label = plain_name(labels.front().text("name"));
+        c.catno = labels.front().text("catno");
+    }
+    if (const auto& formats = root.list("formats"); !formats.empty()) {
+        const std::string name = formats.front().text("name");
+        const int qty = std::atoi(formats.front().text("qty", "1").c_str());
+        c.format = qty > 1 ? std::to_string(qty) + "\xC3\x97" + name : name;
+    }
+    for (const auto& id : root.list("identifiers")) {
+        if (id.text("type") != "Barcode") continue;
+        std::string value = id.text("value");
+        std::erase(value, ' ');
+        if (!value.empty()) {
+            c.barcode = value;
+            break;
+        }
+    }
+    for (const char* key : {"genres", "styles"}) {
+        for (const auto& g : root.list(key)) {
+            if (c.genres.size() < 3 && !g.as_text().empty()) c.genres.push_back(g.as_text());
+        }
+    }
+
+    // Headings are not tracks; an index track holds its real tracks as sub_tracks.
+    std::vector<Position> positions;
+    const auto add_track = [&](const json::Value& t) {
+        TrackInfo track;
+        track.title = text::trim(t.text("title"));
+        if (track.title.empty()) return;
+        const auto& credits = t.list("artists");
+        if (!credits.empty()) track.artist = credit_names(credits);
+        track.length_ms = duration_ms(t.text("duration"));
+        positions.push_back(parse_position(t.text("position")));
+        c.tracks.push_back(std::move(track));
+    };
+    for (const auto& t : root.list("tracklist")) {
+        const std::string type = t.text("type_", "track");
+        if (type == "track") {
+            add_track(t);
+        } else if (type == "index") {
+            for (const auto& sub : t.list("sub_tracks")) add_track(sub);
+        }
+    }
+    // Real disc and track numbers only when every track has them. Otherwise (vinyl sides
+    // "A1", "3.a" sub-tracks) a running number on one disc, so numbers never collide.
+    const bool numbered = std::all_of(positions.begin(), positions.end(), [](const Position& p) { return p.disc > 0; });
+    for (size_t i = 0; i < c.tracks.size(); ++i) {
+        c.tracks[i].disc = numbered ? positions[i].disc : 1;
+        c.tracks[i].number = numbered ? positions[i].number : static_cast<int>(i) + 1;
+    }
+    for (auto& track : c.tracks) {
+        c.disc_count = std::max(c.disc_count, track.disc);
+        track.disc_tracks = static_cast<int>(std::count_if(
+            c.tracks.begin(), c.tracks.end(), [&](const TrackInfo& o) { return o.disc == track.disc; }));
+    }
+    c.track_count = static_cast<int>(c.tracks.size());
+
+    // The primary image is the front; other images are back covers, inlays and photos.
+    const json::Value* chosen = nullptr;
+    for (const auto& img : root.list("images")) {
+        if (!real_image(img.text("uri"))) continue;
+        if (img.text("type") == "primary") {
+            chosen = &img;
+            break;
+        }
+        if (!chosen) chosen = &img;
+    }
+    if (chosen) {
+        c.art.push_back({"discogs", chosen->text("uri"), chosen->text("uri150"),
+                         static_cast<int>(chosen->num("width", 0.0)), static_cast<int>(chosen->num("height", 0.0)),
+                         source_rank});
+    }
+    if (c.id.empty() || c.title.empty() || c.tracks.empty()) return std::nullopt;
+    return c;
+}
+
+}  // namespace discogs
 
 }  // namespace starfetch::sources

@@ -70,9 +70,21 @@ bool HttpClient::wait(int ms) const {
     return !is_cancelled();
 }
 
-HttpResponse HttpClient::get(const std::string& url, const std::string& headers, size_t max_bytes) {
+void HttpClient::set_credential(const std::string& host, const std::string& header) {
+    if (header.empty()) {
+        credentials_.erase(host);
+    } else {
+        credentials_[host] = header;
+    }
+}
+
+HttpResponse HttpClient::get(const std::string& url, const std::string& extra_headers, size_t max_bytes) {
     const std::string target = sources::prefer_https(url);
     const std::string host = sources::host_of(target);
+    std::string headers = extra_headers;
+    const auto credential = credentials_.find(host);
+    if (credential != credentials_.end()) headers += (headers.empty() ? "" : "\r\n") + credential->second;
+    const bool follow_redirects = credential == credentials_.end();
     HttpResponse r;
     for (int attempt = 0; attempt < 3; ++attempt) {
         if (!wait(reserve_slot(host))) {
@@ -81,7 +93,7 @@ HttpResponse HttpClient::get(const std::string& url, const std::string& headers,
             return r;
         }
         int retry_after_ms = 0;
-        r = get_once(target, headers, max_bytes, retry_after_ms);
+        r = get_once(target, headers, max_bytes, follow_redirects, retry_after_ms);
         // A timeout or dropped connection (status 0) gets one more try: otherwise a slow
         // MusicBrainz hands the album to a lesser source.
         if (r.status != 429 && r.status != 503 && !(r.status == 0 && attempt == 0)) return r;
@@ -92,7 +104,7 @@ HttpResponse HttpClient::get(const std::string& url, const std::string& headers,
 }
 
 HttpResponse HttpClient::get_once(const std::string& url, const std::string& headers, size_t max_bytes,
-                                  int& retry_after_ms) {
+                                  bool follow_redirects, int& retry_after_ms) {
     HttpResponse r;
     if (!session_) {
         r.error = "WinHTTP session unavailable";
@@ -126,6 +138,10 @@ HttpResponse HttpClient::get_once(const std::string& url, const std::string& hea
     if (!request.h) {
         r.error = last_error("request");
         return r;
+    }
+    if (!follow_redirects) {
+        DWORD disable = WINHTTP_DISABLE_REDIRECTS;
+        WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof disable);
     }
     const std::wstring wheaders = widen(headers);
     if (!WinHttpSendRequest(request.h, wheaders.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : wheaders.c_str(),

@@ -1,0 +1,38 @@
+{
+  "id": 249504,
+  "title": "Discovery",
+  "year": 2001,
+  "released": "2001-03-12",
+  "country": "Europe",
+  "artists": [
+    {"name": "Daft Punk", "join": "", "id": 1289}
+  ],
+  "labels": [
+    {"name": "Virgin (2)", "catno": "8495502", "id": 5}
+  ],
+  "formats": [
+    {"name": "CD", "qty": "1", "descriptions": ["Album"]}
+  ],
+  "genres": ["Electronic"],
+  "styles": ["House", "Disco", "Synth-pop", "Funk"],
+  "identifiers": [
+    {"type": "Matrix / Runout", "value": "ABC 123"},
+    {"type": "Barcode", "value": "7 24384 95502 5"}
+  ],
+  "tracklist": [
+    {"position": "1", "type_": "track", "title": "One More Time", "duration": "5:20"},
+    {"position": "2", "type_": "track", "title": "Aerodynamic", "duration": "3:27"},
+    {"position": "", "type_": "heading", "title": "Bonus", "duration": ""},
+    {"position": "3", "type_": "index", "title": "Digital Love Medley", "duration": "",
+      "sub_tracks": [
+        {"position": "3.a", "type_": "track", "title": "Digital Love", "duration": "5:01"},
+        {"position": "3.b", "type_": "track", "title": "Harder, Better, Faster, Stronger", "duration": "3:44"}
+      ]},
+    {"position": "4", "type_": "track", "title": "Crescendolls", "duration": "3:31",
+      "artists": [{"name": "Daft Punk", "join": ",", "id": 1289}, {"name": "Guest (3)", "join": "", "id": 2}]}
+  ],
+  "images": [
+    {"type": "secondary", "uri": "https://i.discogs.com/back.jpeg", "uri150": "https://i.discogs.com/back-150.jpeg", "width": 600, "height": 600},
+    {"type": "primary", "uri": "https://i.discogs.com/front.jpeg", "uri150": "https://i.discogs.com/front-150.jpeg", "width": 600, "height": 596}
+  ]
+}

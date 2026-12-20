@@ -15,10 +15,12 @@ foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from 
 | Skip existing: never overwrite a non-blank tag | works, on by default |
 | Cover art capped at 720×720 and 360 KB, resized locally when needed | works (keyless sources, embedded) |
 | Release / edition picker with cover previews | works (*Choose release...*, one album at a time) |
+| Discogs as a fallback with your own token (label, catalog number, barcode, cover) | built, parsers tested on hand-written fixtures; not yet checked against the live API (*Preferences > Tools > Starfetch*) |
+| Last.fm key | not implemented |
 
 ## Sources
 
-Keyless sources come first. Keyed ones are optional fallbacks that use your own free key.
+Keyless sources come first. Keyed ones are optional fallbacks that use your own free key; a source without a key is skipped.
 
 | Source | Key | Used for |
 | --- | --- | --- |
@@ -26,16 +28,18 @@ Keyless sources come first. Keyed ones are optional fallbacks that use your own 
 | [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API) | none | cover art (250/500/1200 px thumbnails) |
 | [iTunes Search](https://performance-partners.apple.com/search-api) | none | tags, cover art at any requested size |
 | [Deezer](https://developers.deezer.com/api) | none | tags, genre, cover art (500/1000 px) |
-| [Discogs](https://www.discogs.com/developers) | personal token (free) | edition details, catalog numbers, art |
-| [Last.fm](https://www.last.fm/api) | API key (free) | genres, art |
+| [Discogs](https://www.discogs.com/developers) | personal token (free) | label, catalog number, barcode, genres, cover art |
+| [Last.fm](https://www.last.fm/api) | API key (free) | planned (genres, art); not implemented |
+
+Discogs refuses every request without a token (HTTP 401). Paste yours in *Preferences > Tools > Starfetch*; it is stored as plain text in foobar2000's configuration, sent only to `api.discogs.com` in an `Authorization` header (never in a URL or a log line), and those requests do not follow redirects. A rejected token is reported in the job log.
 
 The Apple Music API needs a paid developer account, so the component doesn't use it. The keyless iTunes Search API (iTunes Store catalog) stands in for it.
 
 ## Tags
 
-A MusicBrainz release ID already in the tags is binding: that release is used, or the album is left alone when it cannot be fetched or its tracks do not fit (title and artist are not re-checked, since the tags may spell them differently). An album whose files carry different release IDs is left alone. Without one: a MusicBrainz search, then iTunes, then Deezer. A release is used only when its title and artist match and every selected file maps to one of its tracks (by title, or by track number confirmed by length or a similar title; missing titles and numbers are read from the file name). Otherwise the album is left alone and reported.
+A MusicBrainz release ID already in the tags is binding: that release is used, or the album is left alone when it cannot be fetched or its tracks do not fit (title and artist are not re-checked, since the tags may spell them differently). An album whose files carry different release IDs is left alone. Without one: a MusicBrainz search, then iTunes, then Deezer, then Discogs when a token is set. A release is used only when its title and artist match and every selected file maps to one of its tracks (by title, or by track number confirmed by length or a similar title; missing titles and numbers are read from the file name). Otherwise the album is left alone and reported.
 
-Release country, media format and MusicBrainz IDs come from MusicBrainz only. From MusicBrainz, genres are the release group's most voted ones, or the release's own when the group has none; iTunes and Deezer give their own.
+Release country, media format and MusicBrainz IDs come from MusicBrainz only. From MusicBrainz, genres are the release group's most voted ones, or the release's own when the group has none; iTunes and Deezer give their own. Discogs gives up to three genre or style names, and track numbers only when every track position has one (vinyl sides such as "A1" become a running number on one disc).
 
 ## Cover art
 
@@ -52,7 +56,7 @@ Downloaded art that already fits both caps is stored byte-for-byte. Anything els
 
 ## Release picker
 
-*Choose release...* lists the editions MusicBrainz, iTunes and Deezer return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
+*Choose release...* lists the editions MusicBrainz, iTunes, Deezer and (with a token) Discogs return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
 
 - Tags are written only when every file maps to a track.
 - Cover art comes from the chosen release, whatever release ID the tags carry: the pick is explicit, unlike the automatic commands.

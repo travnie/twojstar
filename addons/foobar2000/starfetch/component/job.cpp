@@ -101,6 +101,7 @@ public:
     void run(threaded_process_status& status, abort_callback& abort) override {
         const win::ComScope com;
         win::HttpClient http(sources::user_agent(STARFETCH_VERSION), [&abort] { return abort.is_aborting(); });
+        apply_credentials(http);
         size_t skipped = 0;
         const std::vector<AlbumGroup> groups =
             choice_ ? std::vector<AlbumGroup>{choice_->group} : group_by_album(tracks_, skipped);

@@ -97,6 +97,13 @@ bool find_cover(HttpClient& http, const LocalAlbum& album, const ArtLimits& limi
             if (from_releases(http, album, std::move(releases), limits, out, small, notes)) return true;
         }
     }
+    // Keyed fallback, only with a token: the keyless sources had their chance first.
+    if (!http.is_cancelled() && http.has_credential("api.discogs.com")) {
+        if (const auto found = get_json(http, sources::discogs::search_url(album, kSearchLimit), notes)) {
+            auto releases = sources::discogs::parse_search(*found, 3);
+            if (from_releases(http, album, std::move(releases), limits, out, small, notes)) return true;
+        }
+    }
     if (http.is_cancelled() || small.image.bytes.empty()) return false;
     out = std::move(small);
     return true;
