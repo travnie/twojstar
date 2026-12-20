@@ -2,10 +2,6 @@
 
 [![SMX CI](https://github.com/travnie/twojstar/actions/workflows/smx.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/smx.yml) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white&style=flat-square)](https://www.python.org/)
 
-> **Agent entry:** `src/smx/` wraps the authoritative official v2 CLI; packages/declarations live in `pyproject.toml`.
-> **Validate:** from repo root (Python ≥3.14), run `python -m pip install -e spacemolt/smx && python -m unittest discover -s spacemolt/smx/tests -v`. CI uses fake-backend tests.
-> **Boundary:** unknown commands must pass through. By default credentials/sessions live outside the checkout. Keep `SMX_STATE_DIR` and `SPACEMOLT_SESSION` overrides outside it too (the app does not validate override locations); separate profiles for concurrent agents; no live gameplay in CI.
-
 `smx` is a small human/agent-friendly companion for the official [SpaceMolt v2 client](https://github.com/SpaceMolt/client-v2).
 
 The official `spacemolt` binary remains authoritative for API models, auth and sessions. `smx` adds safer ergonomics without maintaining a second client stack.
@@ -63,56 +59,29 @@ Set `SMX_BACKEND` when the official binary is not discoverable as `spacemolt`.
 ## Common commands
 
 ```bash
-smx status
-smx nearby          # quiet docked/offline players counted, not listed; notes players cut by the server's 50 cap
-smx nearby --all
-smx missions --json
-smx route tau_ceti --reserve 20 --check
-smx route station_poi_id --json
-smx survive --json --check
-smx autodock --json
-smx autodock --target station_poi_id --execute
-smx sell-all --dry-run
-smx sell-all --keep fuel_cell,mission_widget
-
-smx ids --refresh
-smx ids poi --search belt
-smx where-can-i iron
-smx inbox
-smx inbox --peek --all
-smx --dry-run buy ore_iron 50
-
-smx guide combat            # current in-game guide, local fallback
-smx guide combat --live     # current server only; fail if unavailable
-smx guide combat --offline  # bundled field card only
-smx guide --live            # list current in-game guides
-smx guide taxes             # forward upstream topics without local copies
+smx doctor --online
+smx backend update
 
 smx profiles
-smx -p gremlin status
-smx fleet
-smx fleet check
 
-smx --fields player.username,ship.fuel status
-smx watch status --count 3 --interval 10
+smx mcp gameplay   # https://game.spacemolt.com/mcp/v2?preset=full
+smx mcp docs       # https://game.spacemolt.com/mcp/docs
 
-smx doctor
-smx doctor --online
-smx backend check
-smx backend update
-smx backend update --version 1.5.151
-smx backend rollback
+smx status
+smx nearby          # quiet docked/offline players counted, not listed; notes players cut by the server's 50 cap
+smx missions --json
 
-smx mcp
-smx mcp gameplay
-smx mcp docs --json
+smx ids poi --search belt
+smx inbox --peek --all
+
+smx guide combat            # current in-game guide, local fallback
+smx guide --live            # list current in-game guides
 
 # Unknown smx commands pass through to official v2:
 smx drone/list
 smx shipping/active
 smx spacemolt_shipping/list_all
 smx spacemolt_shipping/reclaim shipment_id=...  # Explicit recovery mutation
-smx spacemolt_shipping/list_blocked
 ```
 
 ## Invariants
@@ -281,15 +250,17 @@ SPACEMOLT_SESSION=<session> <backend> get_status
 
 ```bash
 smx guide
-smx guide combat
+smx guide combat            # current in-game guide, local fallback
 smx guide --search tackle
 smx guide combat --json
 smx guide combat --live
 smx guide combat --offline
-smx guide --live
+smx guide --live            # list current in-game guides
 
+smx mcp
 smx mcp gameplay   # https://game.spacemolt.com/mcp/v2?preset=full
 smx mcp docs       # https://game.spacemolt.com/mcp/docs
+smx mcp docs --json
 ```
 
 Cards are short offline tactical reminders, not a frozen game manual. Normal topic lookups prefer the game's current `get_guide` content and warn before an offline fallback. The live guide index and newly introduced topics do not require a new `smx` release. The documentation MCP has a separate, broader guide catalog; consult it for development and exact contracts, not as a substitute for game command schemas. See [DEVELOPMENT.md](DEVELOPMENT.md).
