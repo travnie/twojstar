@@ -14,7 +14,7 @@ foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from 
 | Field picker: choose which tags get written | works (*Preferences > Tools > Starfetch*) |
 | Skip existing: never overwrite a non-blank tag | works, on by default |
 | Cover art capped at 720×720 and 360 KB, resized locally when needed | works (keyless sources, embedded) |
-| Release / edition picker with cover previews | works (*Choose release...*, one album at a time) |
+| Release / edition picker with cover previews and a cover grid | works (*Choose release...*, one album at a time; *Show covers* for the grid) |
 | Discogs as a fallback with your own token (label, catalog number, barcode, cover) | built, parsers tested on hand-written fixtures; not yet checked against the live API (*Preferences > Tools > Starfetch*) |
 | Last.fm as a last fallback with your own API key (tracks, genres, cover) | built, same state as Discogs: parsers tested on hand-written fixtures, not yet checked against the live API |
 
@@ -59,6 +59,8 @@ Downloaded art that already fits both caps is stored byte-for-byte. Anything els
 ## Release picker
 
 *Choose release...* lists the editions MusicBrainz, iTunes, Deezer and (with a key) Discogs and Last.fm return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
+
+*Show covers* (bottom right, remembered) turns the list into a grid of cover thumbnails, so editions can be compared by their artwork: each has its year, country and source under it, and hovering shows the rest of the table's columns. The covers are fetched only while the grid is shown, in one batch for all listed releases; a release without a cover keeps a blank square. The preview and the track list follow the selection in both views.
 
 - Tags are written only when every file maps to a track.
 - Cover art comes from the chosen release, whatever release ID the tags carry: the pick is explicit, unlike the automatic commands.

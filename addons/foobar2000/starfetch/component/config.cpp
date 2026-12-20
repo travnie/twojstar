@@ -22,12 +22,20 @@ constexpr GUID kDiscogsTokenGuid = {0xaf37d7f1, 0x3665, 0x48f3, {0x92, 0x8e, 0x5
 // {EE7B389A-AB97-4F94-8BA5-112A12C3CAFD}
 constexpr GUID kLastfmKeyGuid = {0xee7b389a, 0xab97, 0x4f94, {0x8b, 0xa5, 0x11, 0x2a, 0x12, 0xc3, 0xca, 0xfd}};
 
+// {3C1B5E0A-7D42-4F6B-9A8E-2D5F0C4B7E13}
+constexpr GUID kPickerGridGuid = {0x3c1b5e0a, 0x7d42, 0x4f6b, {0x9a, 0x8e, 0x2d, 0x5f, 0x0c, 0x4b, 0x7e, 0x13}};
+
 cfg_string g_fields(kFieldsGuid, kUseDefaults);
 cfg_bool g_skip_existing(kSkipExistingGuid, true);
 cfg_string g_discogs_token(kDiscogsTokenGuid, "");
 cfg_string g_lastfm_key(kLastfmKeyGuid, "");
+cfg_bool g_picker_grid(kPickerGridGuid, false);
 
 }  // namespace
+
+bool load_picker_grid() { return g_picker_grid.get(); }
+
+void save_picker_grid(bool grid) { g_picker_grid.set(grid); }
 
 FieldPolicy default_policy() { return {default_fields(), true}; }
 

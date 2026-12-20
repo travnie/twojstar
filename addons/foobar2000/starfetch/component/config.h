@@ -24,6 +24,10 @@ void save_discogs_token(const std::string& token);
 std::string load_lastfm_key();
 void save_lastfm_key(const std::string& key);
 
+// Whether the release picker shows its releases as a grid of covers; remembered between uses.
+bool load_picker_grid();
+void save_picker_grid(bool grid);
+
 // Hands `http` the stored keys. Call once on every client that does lookups.
 void apply_credentials(win::HttpClient& http);
 
