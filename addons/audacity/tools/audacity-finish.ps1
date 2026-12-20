@@ -44,6 +44,10 @@ $outFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPa
 foreach ($inPath in $srcItem.FullName, $procItem.FullName) {
   if ($outFull -ieq $inPath) { throw "Output would overwrite an input: $outFull" }
 }
+if (Test-Path -LiteralPath $outFull -PathType Container) { throw "Output is a directory: $outFull" }
+if ([System.IO.Path]::GetExtension($outFull) -ine $procItem.Extension) {
+  throw "Output extension must match the export ($($procItem.Extension)); audio is copied, not converted: $outFull"
+}
 if ((Test-Path -LiteralPath $outFull) -and -not $Force) {
   throw "Output exists (use -Force): $outFull"
 }
