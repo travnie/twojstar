@@ -46,6 +46,11 @@ jobs:
           : > "$previous_provenance"
           updated=0
 
+          # `branch=main` also matches a fork PR whose head branch is named main. Its
+          # run is built from the fork's code and may upload the same artifact names,
+          # so only runs of this repository that are not pull_request events count.
+          own_run='select(.head_repository.full_name == env.GH_REPO and (.event | startswith("pull_request") | not))'
+
           latest_run() {
             local workflow="$1" result cache_key cache_file miss_file
             cache_key="${workflow//[^A-Za-z0-9_.-]/_}"
@@ -61,8 +66,8 @@ jobs:
             fi
 
             if ! result="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
-              -f branch=main -f status=success -F per_page=1 \
-              --jq '.workflow_runs[0] | "\(.id)\t\(.run_attempt)\t\(.head_sha)"')"; then
+              -f branch=main -f status=success -F per_page=30 \
+              --jq '[.workflow_runs[] | '"$own_run"'][0] | "\(.id)\t\(.run_attempt)\t\(.head_sha)"')"; then
               echo "Failed to resolve the latest successful run for $workflow." >&2
               return 2
             fi
@@ -88,7 +93,7 @@ jobs:
             local workflow="$1" artifact="$2" candidates run_id attempt sha status
             if ! candidates="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" \
               -f branch=main -f status=completed -F per_page=30 \
-              --jq '.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure" or .conclusion == "cancelled") | "\(.id)\t\(.run_attempt)\t\(.head_sha)"')"; then
+              --jq '.workflow_runs[] | '"$own_run"' | select(.conclusion == "success" or .conclusion == "failure" or .conclusion == "cancelled") | "\(.id)\t\(.run_attempt)\t\(.head_sha)"')"; then
               echo "Failed to enumerate successful runs for $workflow." >&2
               return 2
             fi
