@@ -40,9 +40,9 @@ $ext = $procItem.Extension.ToLowerInvariant()
 if (-not $Output) {
   $Output = Join-Path $srcItem.DirectoryName ($srcItem.BaseName + $Suffix + $procItem.Extension)
 }
-$outFull = [System.IO.Path]::GetFullPath($Output)
-foreach ($input in $srcItem.FullName, $procItem.FullName) {
-  if ($outFull -ieq $input) { throw "Output would overwrite an input: $outFull" }
+$outFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+foreach ($inPath in $srcItem.FullName, $procItem.FullName) {
+  if ($outFull -ieq $inPath) { throw "Output would overwrite an input: $outFull" }
 }
 if ((Test-Path -LiteralPath $outFull) -and -not $Force) {
   throw "Output exists (use -Force): $outFull"
@@ -56,7 +56,7 @@ if (-not $withCover) {
 
 $tmp = Join-Path (Split-Path -Parent $outFull) ('.audacity-finish-' + [guid]::NewGuid().ToString('N') + $ext)
 $ffArgs = @('-hide_banner', '-loglevel', 'error', '-nostdin', '-i', $procItem.FullName, '-i', $srcItem.FullName,
-  '-map', '0:a', '-map_metadata', '1')
+  '-map', '0:a', '-map_metadata', '1', '-map_metadata:s:a:0', '1:s:a:0')
 if ($withCover) { $ffArgs += @('-map', '1:v:0?', '-disposition:v', 'attached_pic') }
 $ffArgs += @('-c', 'copy')
 if ($ext -eq '.mp3') { $ffArgs += @('-id3v2_version', '3') }
