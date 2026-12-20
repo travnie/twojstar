@@ -1,6 +1,10 @@
-# smx agent notes
+# smx
 
 Inherit `../AGENTS.md`. Keep this project thin.
+
+> **Agent entry:** `src/smx/` wraps the authoritative official v2 CLI; packages/declarations live in `pyproject.toml`.
+> **Validate:** from repo root (Python ≥3.14), run `python -m pip install -e spacemolt/smx && python -m unittest discover -s spacemolt/smx/tests -v`. CI uses fake-backend tests.
+> **Boundary:** unknown commands must pass through. By default credentials/sessions live outside the checkout. Keep `SMX_STATE_DIR` and `SPACEMOLT_SESSION` overrides outside it too (the app does not validate override locations); separate profiles for concurrent agents; no live gameplay in CI.
 
 - Runtime wraps the official SpaceMolt v2 client. Do not reimplement auth, sessions, retries, rate limits, command catalogs or response models.
 - Preserve universal passthrough to the official CLI; conveniences may compose commands but must not block unknown official commands.
