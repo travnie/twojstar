@@ -616,4 +616,126 @@ std::optional<ReleaseCandidate> parse_release(const json::Value& root, int sourc
 
 }  // namespace discogs
 
+namespace lastfm {
+
+namespace {
+
+// The XML-to-JSON conversion makes a lone child an object: array elements or that object.
+std::vector<const json::Value*> each(const json::Value* v) {
+    std::vector<const json::Value*> out;
+    if (!v) return out;
+    if (v->is_array()) {
+        for (const auto& item : v->items) out.push_back(&item);
+    } else if (v->is_object()) {
+        out.push_back(v);
+    }
+    return out;
+}
+
+// "artist" is a string in album.getInfo, an object ({"name": ...}) in some other answers.
+std::string name_of(const json::Value* v) {
+    if (!v) return {};
+    return text::trim(v->is_object() ? v->text("name") : v->as_text());
+}
+
+// Tags are what listeners typed: mood, ownership, decades and the artist's own name are not genres.
+bool noise_tag(std::string_view name, const std::string& artist_key, const std::string& title_key) {
+    const std::string key = text::normalize(name);
+    if (key.empty() || name.size() > 30 || key == artist_key || key == title_key) return true;
+    static constexpr std::string_view kJunk[] = {"seen live", "favorites",  "favourites", "favorite",  "favourite",
+                                                 "albums i own", "owned",   "my music",   "awesome",   "best",
+                                                 "love",         "loved",   "good",       "cool",      "amazing",
+                                                 "own it",       "i own",   "check out",  "to listen", "all"};
+    if (std::find(std::begin(kJunk), std::end(kJunk), key) != std::end(kJunk)) return true;
+    // "1999", "90s", "1990s": years and decades.
+    size_t digits = 0;
+    while (digits < key.size() && std::isdigit(static_cast<unsigned char>(key[digits]))) ++digits;
+    return digits > 0 && (digits == key.size() || (digits + 1 == key.size() && key[digits] == 's'));
+}
+
+// Last.fm serves one picture under several sizes: when two sizes share a URL, the larger
+// one is just the smaller one again.
+void add_art(ReleaseCandidate& c, const json::Value& root, int source_rank) {
+    std::string extralarge, mega, thumb;
+    for (const json::Value* img : each(root.get("image"))) {
+        std::string url = text::trim(img->text("#text"));
+        if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) continue;  // Empty or odd.
+        const std::string size = img->text("size");
+        if (size == "extralarge") {
+            extralarge = url;
+        } else if (size == "mega" || size.empty()) {
+            mega = url;
+        } else if (size == "large" || (size == "medium" && thumb.empty())) {
+            thumb = url;
+        }
+    }
+    if (thumb.empty()) thumb = extralarge;
+    if (!extralarge.empty()) c.art.push_back({"lastfm", extralarge, thumb, 300, 300, source_rank});
+    if (!mega.empty() && mega != extralarge) c.art.push_back({"lastfm", mega, thumb, 0, 0, source_rank});
+}
+
+}  // namespace
+
+bool valid_key(std::string_view key) {
+    return key.size() == 32 && std::all_of(key.begin(), key.end(), [](char c) {
+               return std::isdigit(static_cast<unsigned char>(c)) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+           });
+}
+
+std::string key_query(std::string_view key) {
+    const std::string k = text::trim(key);
+    return valid_key(k) ? "api_key=" + k : std::string();
+}
+
+std::string album_url(const LocalAlbum& album) {
+    const std::string artist = text::trim(album.artist);
+    if (artist.empty()) return {};
+    return "https://ws.audioscrobbler.com/2.0/?method=album.getinfo&format=json&autocorrect=1&artist=" +
+           text::url_encode(artist) + "&album=" + text::url_encode(search_album_title(album));
+}
+
+int error_code(const json::Value& root) {
+    return root.is_object() ? int_of(root, "error") : 0;
+}
+
+std::optional<ReleaseCandidate> parse_album(const json::Value& root, int source_rank) {
+    if (error_code(root) != 0) return std::nullopt;
+    const json::Value* album = root.get("album");
+    if (!album || !album->is_object()) return std::nullopt;
+
+    ReleaseCandidate c;
+    c.source = "lastfm";
+    c.title = text::trim(album->text("name"));
+    c.artist = name_of(album->get("artist"));
+    if (c.title.empty() || c.artist.empty()) return std::nullopt;
+    c.id = c.artist + " - " + c.title;  // Last.fm has no ID of its own; the MBID it may carry is not ours to write.
+    c.format = "Digital Media";
+
+    const std::string artist_key = text::normalize(c.artist), title_key = text::normalize(c.title);
+    if (const json::Value* tags = album->get("toptags")) {
+        for (const json::Value* tag : each(tags->get("tag"))) {
+            const std::string name = text::trim(tag->text("name"));
+            if (c.genres.size() < 3 && !noise_tag(name, artist_key, title_key)) c.genres.push_back(title_case(name));
+        }
+    }
+    if (const json::Value* tracks = album->get("tracks")) {
+        for (const json::Value* t : each(tracks->get("track"))) {
+            TrackInfo track;
+            track.title = text::trim(t->text("name"));
+            if (track.title.empty()) continue;
+            if (const std::string by = name_of(t->get("artist")); by != c.artist) track.artist = by;
+            track.length_ms = std::max(0, int_of(*t, "duration")) * 1000;
+            track.number = static_cast<int>(c.tracks.size()) + 1;
+            c.tracks.push_back(std::move(track));
+        }
+    }
+    for (auto& track : c.tracks) track.disc_tracks = static_cast<int>(c.tracks.size());
+    c.track_count = static_cast<int>(c.tracks.size());
+    c.disc_count = c.tracks.empty() ? 0 : 1;
+    add_art(c, *album, source_rank);
+    return c;
+}
+
+}  // namespace lastfm
+
 }  // namespace starfetch::sources

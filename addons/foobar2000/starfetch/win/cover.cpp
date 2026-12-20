@@ -104,6 +104,14 @@ bool find_cover(HttpClient& http, const LocalAlbum& album, const ArtLimits& limi
             if (from_releases(http, album, std::move(releases), limits, out, small, notes)) return true;
         }
     }
+    if (!http.is_cancelled() && http.has_credential("ws.audioscrobbler.com")) {
+        const std::string url = sources::lastfm::album_url(album);
+        if (const auto found = url.empty() ? std::nullopt : get_lastfm_json(http, url, notes)) {
+            std::vector<ReleaseCandidate> releases;
+            if (auto parsed = sources::lastfm::parse_album(*found, 4)) releases.push_back(std::move(*parsed));
+            if (from_releases(http, album, std::move(releases), limits, out, small, notes)) return true;
+        }
+    }
     if (http.is_cancelled() || small.image.bytes.empty()) return false;
     out = std::move(small);
     return true;

@@ -1,0 +1,16 @@
+{
+  "album": {
+    "name": "Single Thing",
+    "artist": {"name": "Someone", "url": "https://www.last.fm/music/Someone"},
+    "image": [
+      {"#text": "https://lastfm.example/i/u/300x300/bbbb.png", "size": "extralarge"},
+      {"#text": "https://lastfm.example/i/u/300x300/bbbb.png", "size": "mega"}
+    ],
+    "tracks": {
+      "track": {"name": "Only Song", "duration": "181", "@attr": {"rank": "1"}, "artist": {"name": "Someone"}}
+    },
+    "toptags": {
+      "tag": {"name": "ambient", "url": "https://www.last.fm/tag/ambient"}
+    }
+  }
+}

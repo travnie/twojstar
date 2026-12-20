@@ -305,10 +305,7 @@ private:
                 if (auto release = win::release_details(http, tagged, notes)) publish({std::move(*release)}, notes);
             }
             for (const win::Source source : win::sources_to_try(http)) {
-                const char* const name = source == win::Source::MusicBrainz ? "MusicBrainz"
-                                         : source == win::Source::ITunes    ? "iTunes"
-                                         : source == win::Source::Deezer    ? "Deezer"
-                                                                            : "Discogs";
+                const char* const name = win::source_name(source);
                 if (http.is_cancelled()) return;
                 std::vector<std::string> notes;
                 auto found = win::search_releases(http, album, source, notes);

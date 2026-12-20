@@ -28,10 +28,12 @@ public:
     // `headers`: extra "Name: value" lines joined with CRLF.
     HttpResponse get(const std::string& url, const std::string& headers = {}, size_t max_bytes = 16u * 1024 * 1024);
 
-    // Adds `header` ("Name: value", e.g. an API token) to every request to exactly `host`
-    // (lower case). Those requests do not follow redirects, so the secret cannot reach
-    // another server. An empty header removes the entry.
-    void set_credential(const std::string& host, const std::string& header);
+    // Adds `header` ("Name: value", e.g. an API token) and/or `query` ("name=value", for an API
+    // that wants its key in the URL) to every request to exactly `host` (lower case). The query
+    // pair is appended inside get(), so the caller's URL, and every note or ID built from it,
+    // never holds the secret. Those requests do not follow redirects, so the secret cannot
+    // reach another server. Both empty removes the entry.
+    void set_credential(const std::string& host, const std::string& header, const std::string& query = {});
     bool has_credential(const std::string& host) const { return credentials_.count(host) != 0; }
 
     bool is_cancelled() const { return cancelled_ && cancelled_(); }
@@ -43,7 +45,11 @@ private:
 
     void* session_ = nullptr;
     std::function<bool()> cancelled_;
-    std::map<std::string, std::string> credentials_;  // Host -> header line.
+    struct Credential {
+        std::string header;  // "Name: value" line, may be empty.
+        std::string query;   // "name=value" pair, may be empty.
+    };
+    std::map<std::string, Credential> credentials_;  // By host.
 };
 
 }  // namespace starfetch::win

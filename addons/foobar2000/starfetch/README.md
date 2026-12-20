@@ -16,7 +16,7 @@ foobar2000 component (x64, foobar2000 2.x) that fetches tags and cover art from 
 | Cover art capped at 720×720 and 360 KB, resized locally when needed | works (keyless sources, embedded) |
 | Release / edition picker with cover previews | works (*Choose release...*, one album at a time) |
 | Discogs as a fallback with your own token (label, catalog number, barcode, cover) | built, parsers tested on hand-written fixtures; not yet checked against the live API (*Preferences > Tools > Starfetch*) |
-| Last.fm key | not implemented |
+| Last.fm as a last fallback with your own API key (tracks, genres, cover) | built, same state as Discogs: parsers tested on hand-written fixtures, not yet checked against the live API |
 
 ## Sources
 
@@ -29,15 +29,17 @@ Keyless sources come first. Keyed ones are optional fallbacks that use your own 
 | [iTunes Search](https://performance-partners.apple.com/search-api) | none | tags, cover art at any requested size |
 | [Deezer](https://developers.deezer.com/api) | none | tags, genre, cover art (500/1000 px) |
 | [Discogs](https://www.discogs.com/developers) | personal token (free) | label, catalog number, barcode, genres, cover art |
-| [Last.fm](https://www.last.fm/api) | API key (free) | planned (genres, art); not implemented |
+| [Last.fm](https://www.last.fm/api) | API key (free) | track list, up to three genre tags, cover art (300 px, or the larger one when it has it) |
 
-Discogs refuses every request without a token (HTTP 401). Paste yours in *Preferences > Tools > Starfetch*; it is stored as plain text in foobar2000's configuration, sent only to `api.discogs.com` in an `Authorization` header (never in a URL or a log line), and those requests do not follow redirects. A rejected token is reported in the job log.
+Discogs refuses every request without a token (HTTP 401), Last.fm without a key (HTTP 403). Paste yours in *Preferences > Tools > Starfetch*; both are stored as plain text in foobar2000's configuration and sent only to their own host, which is never redirected to another server. The Discogs token travels in an `Authorization` header, the Last.fm key (32 hexadecimal characters; anything else counts as no key) in the query string, added by the HTTP client after the request is built, so it appears in no URL the component logs or reports. A rejected key is reported in the job log.
+
+Last.fm is a weak tag source: no dates, labels or editions, one tracklist per album, and genres are what listeners typed. The component drops tags that look like ownership, years or decades and the artist's own name, and keeps three at most. Last.fm has been known to serve a grey placeholder instead of leaving a missing picture out (reported for artist images; not checked for albums). The component does not recognise one, so look at the covers it embeds from Last.fm.
 
 The Apple Music API needs a paid developer account, so the component doesn't use it. The keyless iTunes Search API (iTunes Store catalog) stands in for it.
 
 ## Tags
 
-A MusicBrainz release ID already in the tags is binding: that release is used, or the album is left alone when it cannot be fetched or its tracks do not fit (title and artist are not re-checked, since the tags may spell them differently). An album whose files carry different release IDs is left alone. Without one: a MusicBrainz search, then iTunes, then Deezer, then Discogs when a token is set. A release is used only when its title and artist match and every selected file maps to one of its tracks (by title, or by track number confirmed by length or a similar title; missing titles and numbers are read from the file name). Otherwise the album is left alone and reported.
+A MusicBrainz release ID already in the tags is binding: that release is used, or the album is left alone when it cannot be fetched or its tracks do not fit (title and artist are not re-checked, since the tags may spell them differently). An album whose files carry different release IDs is left alone. Without one: a MusicBrainz search, then iTunes, then Deezer, then Discogs and Last.fm for each key that is set. A release is used only when its title and artist match and every selected file maps to one of its tracks (by title, or by track number confirmed by length or a similar title; missing titles and numbers are read from the file name). Otherwise the album is left alone and reported.
 
 Release country, media format and MusicBrainz IDs come from MusicBrainz only. From MusicBrainz, genres are the release group's most voted ones, or the release's own when the group has none; iTunes and Deezer give their own. Discogs gives up to three genre or style names, and track numbers only when every track position has one (vinyl sides such as "A1" become a running number on one disc).
 
@@ -56,7 +58,7 @@ Downloaded art that already fits both caps is stored byte-for-byte. Anything els
 
 ## Release picker
 
-*Choose release...* lists the editions MusicBrainz, iTunes, Deezer and (with a token) Discogs return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
+*Choose release...* lists the editions MusicBrainz, iTunes, Deezer and (with a key) Discogs and Last.fm return for one album, including those too weak to be picked automatically, plus the release named in the tags. The selected row shows its cover and which track each file maps to; *Apply* writes from that release only, with no fallback to another.
 
 - Tags are written only when every file maps to a track.
 - Cover art comes from the chosen release, whatever release ID the tags carry: the pick is explicit, unlike the automatic commands.

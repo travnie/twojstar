@@ -289,6 +289,81 @@ void test_sources() {
     CHECK(match_score(tagged, other) > 0.99);
 }
 
+void test_lastfm() {
+    // Hand-written like the Discogs fixtures: no key is kept here, and the API refuses requests
+    // without one. The shapes follow the documented album.getInfo answer plus the quirks of its
+    // XML-to-JSON conversion (lone children as objects, numbers as strings).
+    CHECK(sources::lastfm::valid_key("0123456789abcdef0123456789ABCDEF"));
+    CHECK(!sources::lastfm::valid_key("0123456789abcdef0123456789abcde"));    // 31 characters.
+    CHECK(!sources::lastfm::valid_key("0123456789abcdef0123456789abcdeg"));   // Not hex.
+    CHECK(!sources::lastfm::valid_key("0123456789abcdef0123456789ab&x=1"));  // Cannot add a parameter.
+    CHECK(!sources::lastfm::valid_key(""));
+    CHECK_EQ(sources::lastfm::key_query("  0123456789abcdef0123456789abcdef\n"),
+             std::string("api_key=0123456789abcdef0123456789abcdef"));
+    CHECK_EQ(sources::lastfm::key_query("not a key"), std::string());
+
+    const LocalAlbum local{"Daft Punk", "Discovery (Deluxe)", 3, "", ""};
+    const std::string url = sources::lastfm::album_url(local);
+    CHECK(url.starts_with("https://ws.audioscrobbler.com/2.0/?method=album.getinfo&format=json"));
+    CHECK(url.find("&artist=Daft%20Punk&album=Discovery") != std::string::npos);  // Qualifier dropped.
+    CHECK(url.find("api_key") == std::string::npos);                              // The key is added by the client.
+    CHECK_EQ(sources::lastfm::album_url(LocalAlbum{"", "Discovery", 3, "", ""}), std::string());
+    CHECK(sources::min_interval_ms("ws.audioscrobbler.com") > 0);
+
+    const auto album = sources::lastfm::parse_album(fixture("lastfm_album.json"), 4);
+    CHECK(album.has_value());
+    CHECK_EQ(album->source, std::string("lastfm"));
+    CHECK_EQ(album->title, std::string("Discovery"));
+    CHECK_EQ(album->artist, std::string("Daft Punk"));
+    CHECK_EQ(album->id, std::string("Daft Punk - Discovery"));  // Not the MBID: only MusicBrainz IDs are written.
+    CHECK(album->date.empty());
+    CHECK_EQ(album->tracks.size(), size_t{3});  // The nameless one is dropped.
+    CHECK_EQ(album->track_count, 3);
+    CHECK_EQ(album->disc_count, 1);
+    CHECK_EQ(album->tracks[0].title, std::string("One More Time"));
+    CHECK_EQ(album->tracks[0].number, 1);
+    CHECK_EQ(album->tracks[0].disc_tracks, 3);
+    CHECK_EQ(album->tracks[0].length_ms, 320000);
+    CHECK(album->tracks[0].artist.empty());  // Same as the album artist: not repeated.
+    CHECK_EQ(album->tracks[2].length_ms, 0);
+    CHECK_EQ(album->tracks[2].artist, std::string("Daft Punk feat. Someone"));
+    // Not genres: ownership, the artist's name, a year. Three at most.
+    CHECK_EQ(album->genres.size(), size_t{3});
+    CHECK_EQ(album->genres[0], std::string("Electronic"));
+    CHECK_EQ(album->genres[1], std::string("French House"));
+    CHECK_EQ(album->genres[2], std::string("House"));
+    CHECK_EQ(album->art.size(), size_t{2});
+    CHECK_EQ(album->art[0].url, std::string("https://lastfm.example/i/u/300x300/aaaa.png"));
+    CHECK_EQ(album->art[0].width, 300);
+    CHECK_EQ(album->art[0].thumb_url, std::string("https://lastfm.example/i/u/174s/aaaa.png"));
+    CHECK_EQ(album->art[1].url, std::string("https://lastfm.example/i/u/aaaa.png"));
+    CHECK_EQ(album->art[1].width, 0);  // "mega": the decoded size decides.
+    CHECK_EQ(album->art[1].source_rank, 4);
+    CHECK(match_score(local, *album) >= kAutoAcceptScore);
+
+    // A lone track and a lone tag are objects; "mega" repeating "extralarge" is no larger picture.
+    const auto lone = sources::lastfm::parse_album(fixture("lastfm_lone.json"), 4);
+    CHECK(lone.has_value());
+    CHECK_EQ(lone->artist, std::string("Someone"));  // "artist" as an object.
+    CHECK_EQ(lone->tracks.size(), size_t{1});
+    CHECK_EQ(lone->tracks[0].length_ms, 181000);
+    CHECK_EQ(lone->genres.size(), size_t{1});
+    CHECK_EQ(lone->genres[0], std::string("Ambient"));
+    CHECK_EQ(lone->art.size(), size_t{1});
+    CHECK_EQ(lone->art[0].thumb_url, lone->art[0].url);
+
+    // Errors arrive as objects, with or without an HTTP error status.
+    const auto missing = json::parse(R"({"error":6,"message":"Album not found"})");
+    CHECK(missing.value.has_value());
+    CHECK_EQ(sources::lastfm::error_code(*missing.value), 6);
+    CHECK(!sources::lastfm::parse_album(*missing.value, 4).has_value());
+    const auto refused = json::parse(R"({"error":10,"message":"Invalid API key"})");
+    CHECK_EQ(sources::lastfm::error_code(*refused.value), 10);
+    CHECK_EQ(sources::lastfm::error_code(fixture("lastfm_album.json")), 0);
+    CHECK(!sources::lastfm::parse_album(json::parse(R"({"album":{"name":"","artist":"x"}})").value.value(), 4));
+    CHECK(!sources::lastfm::parse_album(json::parse("[]").value.value(), 4));
+}
+
 void test_discogs() {
     // Fixtures are written by hand from the documented response shape, not recorded: the API
     // answers 401 without a token, and none is kept in this repository.
@@ -526,7 +601,8 @@ int main() {
         {"json_basic", test_json_basic},   {"json_errors", test_json_errors}, {"text", test_text},
         {"field_policy", test_field_policy}, {"art_policy", test_art_policy}, {"sources", test_sources},
         {"tagging", test_tagging},          {"map_tracks", test_map_tracks},
-        {"discogs", test_discogs},          {"plan_writes", test_plan_writes},
+        {"discogs", test_discogs},          {"lastfm", test_lastfm},
+        {"plan_writes", test_plan_writes},
         {"retagged", test_retagged},
     };
     for (const auto& [name, fn] : tests) {

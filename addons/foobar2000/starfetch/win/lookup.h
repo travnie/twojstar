@@ -15,13 +15,17 @@ struct ReleaseMatch {
     std::vector<int> tracks;  // Release track index per local file.
 };
 
-enum class Source { MusicBrainz, ITunes, Deezer, Discogs };
+enum class Source { MusicBrainz, ITunes, Deezer, Discogs, LastFm };
 
-// The sources to try, in order: the keyless three, then Discogs when the client holds its token.
+// Display name of a source.
+const char* source_name(Source source);
+
+// The sources to try, in order: the keyless three, then Discogs and Last.fm for each key the
+// client holds.
 std::vector<Source> sources_to_try(const HttpClient& http);
 
-// Search hits of one source, unranked and without track lists. iTunes, Deezer and Discogs
-// hits carry their cover art candidates.
+// Search hits of one source, unranked and mostly without track lists (Last.fm answers with the
+// complete album). iTunes, Deezer, Discogs and Last.fm hits carry their cover art candidates.
 std::vector<ReleaseCandidate> search_releases(HttpClient& http, const LocalAlbum& album, Source source,
                                               std::vector<std::string>& notes);
 
@@ -29,7 +33,7 @@ std::vector<ReleaseCandidate> search_releases(HttpClient& http, const LocalAlbum
 std::optional<ReleaseCandidate> release_details(HttpClient& http, const ReleaseCandidate& hit,
                                                 std::vector<std::string>& notes);
 
-// MusicBrainz (by ID from the tags, else search), then iTunes, Deezer and Discogs. A candidate
+// MusicBrainz (by ID from the tags, else search), then iTunes, Deezer, Discogs and Last.fm. A candidate
 // counts only when its title and artist match and every local file maps to one of its tracks.
 bool find_release(HttpClient& http, const LocalAlbum& album, const std::vector<LocalTrack>& local, ReleaseMatch& out,
                   std::vector<std::string>& notes);
