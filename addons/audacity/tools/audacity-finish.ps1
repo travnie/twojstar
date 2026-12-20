@@ -67,7 +67,7 @@ if ($withCover) {
   $ffprobe = Get-Command ffprobe -ErrorAction SilentlyContinue
   if ($ffprobe) {
     $probe = & $ffprobe.Source -v error -select_streams v -show_entries 'stream=index:stream_disposition=attached_pic' -of json $srcItem.FullName | ConvertFrom-Json
-    $streams = if ($probe.PSObject.Properties['streams']) { @($probe.streams) } else { @() }
+    $streams = if ($probe -and $probe.PSObject.Properties['streams']) { @($probe.streams) } else { @() }
     $cover = $streams | Where-Object { $_.disposition.attached_pic -eq 1 } | Select-Object -First 1
   } else {
     Write-Warning 'ffprobe not found; cover art skipped.'
