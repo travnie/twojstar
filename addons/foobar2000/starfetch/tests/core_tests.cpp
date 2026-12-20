@@ -317,12 +317,20 @@ void test_lastfm() {
     CHECK_EQ(album->artist, std::string("Daft Punk"));
     CHECK_EQ(album->id, std::string("Daft Punk - Discovery"));  // Not the MBID: only MusicBrainz IDs are written.
     CHECK(album->date.empty());
-    CHECK_EQ(album->tracks.size(), size_t{3});  // The nameless one is dropped.
+    CHECK_EQ(album->tracks.size(), size_t{3});  // The nameless one (rank 1) is dropped.
     CHECK_EQ(album->track_count, 3);
     CHECK_EQ(album->disc_count, 1);
     CHECK_EQ(album->tracks[0].title, std::string("One More Time"));
-    CHECK_EQ(album->tracks[0].number, 1);
+    CHECK_EQ(album->tracks[0].number, 2);  // Its rank: dropping rank 1 does not renumber the rest.
+    CHECK_EQ(album->tracks[1].number, 3);
+    CHECK_EQ(album->tracks[2].number, 4);  // No rank: its position in the list.
+    CHECK_EQ(album->tracks[0].disc, 1);
     CHECK_EQ(album->tracks[0].disc_tracks, 3);
+    // Local files map by title, and by disc 1 plus track number when the title is blank.
+    CHECK_EQ(map_tracks({{"Aerodynamic", 0, 3, 212000}, {"One More Time", 0, 2, 320000}}, album->tracks),
+             (std::vector<int>{1, 0}));
+    CHECK_EQ(map_tracks({{"", 1, 3, 212000}}, album->tracks), (std::vector<int>{1}));
+    CHECK(map_tracks({{"", 2, 3, 212000}}, album->tracks).empty());  // Disc 2 does not exist.
     CHECK_EQ(album->tracks[0].length_ms, 320000);
     CHECK(album->tracks[0].artist.empty());  // Same as the album artist: not repeated.
     CHECK_EQ(album->tracks[2].length_ms, 0);

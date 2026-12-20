@@ -719,13 +719,18 @@ std::optional<ReleaseCandidate> parse_album(const json::Value& root, int source_
         }
     }
     if (const json::Value* tracks = album->get("tracks")) {
+        int position = 0;
         for (const json::Value* t : each(tracks->get("track"))) {
+            ++position;
             TrackInfo track;
             track.title = text::trim(t->text("name"));
-            if (track.title.empty()) continue;
+            if (track.title.empty()) continue;  // Its number stays taken: the others keep theirs.
             if (const std::string by = name_of(t->get("artist")); by != c.artist) track.artist = by;
             track.length_ms = std::max(0, int_of(*t, "duration")) * 1000;
-            track.number = static_cast<int>(c.tracks.size()) + 1;
+            // The rank is the track number; the position in the list stands in when it is missing.
+            const json::Value* rank = t->path({"@attr", "rank"});
+            const int number = rank ? std::atoi(rank->as_text().c_str()) : 0;
+            track.number = number > 0 ? number : position;
             c.tracks.push_back(std::move(track));
         }
     }

@@ -16,11 +16,11 @@
     "playcount": "50000000",
     "tracks": {
       "track": [
+        {"name": "", "duration": "10", "@attr": {"rank": "1"}, "artist": {"name": "Daft Punk"}},
         {"name": "One More Time", "url": "https://www.last.fm/music/Daft+Punk/_/One+More+Time", "duration": "320",
-         "@attr": {"rank": "1"}, "artist": {"name": "Daft Punk", "mbid": "", "url": ""}},
-        {"name": "Aerodynamic", "duration": "212", "@attr": {"rank": "2"}, "artist": {"name": "Daft Punk"}},
-        {"name": "Digital Love", "duration": "0", "@attr": {"rank": "3"}, "artist": {"name": "Daft Punk feat. Someone"}},
-        {"name": "", "duration": "10", "@attr": {"rank": "4"}, "artist": {"name": "Daft Punk"}}
+         "@attr": {"rank": "2"}, "artist": {"name": "Daft Punk", "mbid": "", "url": ""}},
+        {"name": "Aerodynamic", "duration": "212", "@attr": {"rank": "3"}, "artist": {"name": "Daft Punk"}},
+        {"name": "Digital Love", "duration": "0", "artist": {"name": "Daft Punk feat. Someone"}}
       ]
     },
     "toptags": {
