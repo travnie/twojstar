@@ -84,9 +84,9 @@ The package has been verified on Windows 11: Feedboard installs, appears in the 
 Requirements:
 
 - Windows 11
-- Visual Studio 2022+ with **WinUI application development**
-- .NET 8
-- Windows App SDK 2.7.0 (see project references)
+- Visual Studio 2026 with **WinUI application development**
+- .NET 10 (SDK pinned in `global.json`)
+- Windows App SDK 2.7.2 (see project references)
 - a package-signing certificate whose subject exactly matches `CN=Feedboard Development`, or a corresponding local manifest publisher override
 
 The CI workflow is the reference packaging path because it creates the temporary sideload signing certificate, package, installer bundle, and provenance attestations together.

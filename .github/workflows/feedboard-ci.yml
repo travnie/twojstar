@@ -39,7 +39,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Check core storage in an isolated temp directory
         run: dotnet run --project feedboard/tests/Feedboard.Core.Tests --configuration Release
@@ -84,7 +84,7 @@ jobs:
           # from the publish directory. The secondary packaged app still loads
           # App.xaml/MainWindow.xaml through package-root ms-appx URIs, so stage
           # their generated XBF files at the root of the final MSIX.
-          $settingsObj = Join-Path $env:GITHUB_WORKSPACE "feedboard\src\Feedboard.Settings\obj\Release\net8.0-windows10.0.19041.0\win-x64"
+          $settingsObj = Join-Path $env:GITHUB_WORKSPACE "feedboard\src\Feedboard.Settings\obj\Release\net10.0-windows10.0.19041.0\win-x64"
           foreach ($name in @("App.xbf", "MainWindow.xbf")) {
             $source = Join-Path $settingsObj $name
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {

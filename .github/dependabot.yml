@@ -106,3 +106,10 @@ updates:
       timezone: "Europe/Warsaw"
     groups:
       dotnet: { patterns: ["*"] }
+
+  - package-ecosystem: "dotnet-sdk"
+    directory: "/feedboard"
+    schedule:
+      interval: "weekly"
+      time: "21:37"
+      timezone: "Europe/Warsaw"
