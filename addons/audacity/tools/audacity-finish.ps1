@@ -8,7 +8,8 @@
   from the original file (-Source), and writes "<source name><Suffix>.<export extension>"
   next to the source. Audio is copied, never re-encoded. Needs ffmpeg on PATH.
 
-  Cover art is carried over for mp3, flac, m4a and mp4. Other containers keep their tags
+  Cover art is carried over for mp3, flac, m4a and mp4, and needs ffprobe too (shipped with
+  ffmpeg); without it only audio and tags are copied. Other containers keep their tags
   only (wav, ogg and opus have no portable attached-picture stream) and a warning is printed.
 
 .EXAMPLE
@@ -41,8 +42,25 @@ if (-not $Output) {
   $Output = Join-Path $srcItem.DirectoryName ($srcItem.BaseName + $Suffix + $procItem.Extension)
 }
 $outFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+
+# Walk the path and follow any link (junction, symlink) so aliases of one file compare equal.
+function Resolve-RealPath([string]$Path) {
+  $cur = [System.IO.Path]::GetPathRoot($Path)
+  foreach ($part in $Path.Substring($cur.Length).Split([char[]]@('\', '/'), [StringSplitOptions]::RemoveEmptyEntries)) {
+    $cur = Join-Path $cur $part
+    $item = Get-Item -LiteralPath $cur -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkTarget) {
+      $target = $item.ResolveLinkTarget($true)
+      if ($target) { $cur = $target.FullName }
+    }
+  }
+  $cur
+}
+$outReal = Resolve-RealPath $outFull
 foreach ($inPath in $srcItem.FullName, $procItem.FullName) {
-  if ($outFull -ieq $inPath) { throw "Output would overwrite an input: $outFull" }
+  if (($outFull -ieq $inPath) -or ($outReal -ieq (Resolve-RealPath $inPath))) {
+    throw "Output would overwrite an input: $outFull"
+  }
 }
 if (Test-Path -LiteralPath $outFull -PathType Container) { throw "Output is a directory: $outFull" }
 if ([System.IO.Path]::GetExtension($outFull) -ine $procItem.Extension) {
@@ -81,7 +99,8 @@ $ffArgs += @('-y', $tmp)
 try {
   & $ffmpeg.Source @ffArgs
   if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed (exit $LASTEXITCODE)." }
-  Move-Item -LiteralPath $tmp -Destination $outFull -Force
+  # Without -Force this fails if a concurrent run created the output after the check above.
+  Move-Item -LiteralPath $tmp -Destination $outFull -Force:$Force
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
 }
