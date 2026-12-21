@@ -576,11 +576,12 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-13. **QOI decode fallback.** Try a lazy bounded QOI decoder in the existing
-    image preview on native decode failure. Smallest demonstrated gap;
-    compare a direct JS decoder vs jSquash QOI for validation, bundle/worker
-    cost and pixel accuracy. See [image decoder evaluation](#image-decoder-evaluation-2026-12-21).
-    Keep native JPEG XL first; do not adopt the JXL WASM decoder yet.
+13. **QOI decode fallback.** Selected: strict dependency-free JS decoder;
+    lazy disposable worker on native failure. See the
+    [QOI decoder evaluation](#qoi-decoder-evaluation-2026-12-21).
+    Gate: preview cancellation, hosted/portable CSP, color-space handling,
+    bounded RGBA output, top-level and archive entries. Native JPEG XL first;
+    no JXL WASM adoption yet.
 14. **Optional AES export.** Keep the bounded fflate writer for normal ZIPs;
     evaluate an explicit zip.js AES-256 export profile using the same validated
     selection, sink, progress and cancellation path.
@@ -690,3 +691,66 @@ worker, explicit error, cleanup on preview change, native-first path. Evaluate
 small JS decoder against jSquash to avoid WASM glue when it adds no value.
 Native JPEG XL remains the default; revisit WASM fallback on browsers where
 native decode is absent and color-fidelity gates pass.
+
+
+### QOI decoder evaluation (2026-12-21)
+
+Decision: strict JS, not jSquash WASM. Temporary prototypes; no runtime
+dependency added. [QOI 1.0 specification](https://qoiformat.org/qoi-specification.pdf).
+
+Chromium 158.0.8127.0 (headless, single process, 390×844); esbuild 0.28.2
+minified classic blob workers. JS decoder derived from the format spec;
+jSquash QOI 1.1.0 with manually compiled embedded WASM. Both preflight:
+48 MiB input, 16 Mi pixels (64 MiB RGBA), magic, nonzero dimensions,
+channels 3/4, colorspace 0/1, exact end marker. JS additionally bounds
+every chunk read, rejects run overflow and requires exact chunk consumption.
+Transfer input/output buffers; no image upload.
+
+| Metric | Strict JS | jSquash WASM |
+| --- | ---: | ---: |
+| Complete minified worker | 1,721 B | 38,527 B |
+| gzip -n | 925 B | 17,037 B |
+| Cold worker to 128×96 RGBA (median 9) | 8.6 ms | 12.7 ms |
+| Alpha 128×96 | 0.4 ms | 0.3 ms |
+| RGB gradient 1920×1080 | 41.5 ms | 24.4 ms |
+| RGBA noise 1024×1024 | 29.3 ms | 12.8 ms |
+| Solid RGB 4096×3072 | 49.7 ms | 47.7 ms |
+| Exact RGBA fixtures | 5/5 | 5/5 |
+| Malformed fixtures rejected | 13/13 | 7/13 |
+
+Warm rows: median of seven worker-side decodes after one warm-up per
+fixture; excludes transfer, hash and drawing. Cold row includes worker
+creation, compile/init, decode and transfer; excludes fixture fetch/hash.
+Single host, synthetic inputs, no memory profiling or real Android timing.
+
+Fixture recipe (FFmpeg 7.1.6 QOI encoder + independent RGBA decode):
+- RGB: per-pixel R = floor(255*x/(w-1)), G = floor(255*y/(h-1)),
+  B alternates 0/180 in 12×12 tiles; alpha fixture uses A = 2*x.
+- Noise: NumPy 2.3.5 default_rng(20261221), uniform uint8 RGBA.
+- Solid: RGBA (34,120,204,255). Encoded as RGB.
+- Hand-built 8×1 stream: RUN, RGB, DIFF, LUMA, RGBA, RUN, INDEX;
+  wraparound and transparent color. For each fixture compare dimensions
+  and SHA-256 of every RGBA byte against FFmpeg's output.
+- Invalid: short header, bad magic, zero/overflow dimensions, invalid
+  channels/color space, bad end marker; valid-header/end-marker files with
+  missing chunks, truncated RGB/RGBA/LUMA, overflowing run, extra chunk.
+  jSquash accepted those last six despite the shared preflight.
+
+CSP probe using the Worker policy from `src/index.ts`: JS passed with
+ordinary hosted CSP; WASM compile blocked. With the portable policy's
+wasm-unsafe-eval directive, both passed. The blob-worker WASM probe also
+needed a valid synthetic URL base for Emscripten glue; no external fetch.
+
+Portable Docbench UI smoke (temporary DOM prototype, not shipped):
+real Files picker, native decode error replaced by local JS canvas;
+128×96 RGBA, inline preview 390×844 and 1280×800, mobile preview dialog,
+no new horizontal overflow, clear/close, malformed-file error. Both
+disposable worker probes terminated on simulated replacement without
+delivering stale output. Raw RGBA equality is not display color fidelity.
+
+Integration: native-first; one bounded JS decoder, one existing preview
+adapter for inline/dialog/archive views. Localize status, handle linear
+RGB correctly (color space 1), keep image dimensions safe for canvas,
+limit memory and abort on preview changes. No CSP relaxation, package
+addition, WebMCP write tool or mandatory WASM. Keep strict malformed
+fixtures and real browser tests. Retain the original bytes untouched.
