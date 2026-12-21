@@ -43,20 +43,20 @@ let zipPackAck = null;
 let zipPackRunning = false;
 
 async function writeEncryptedZip({ items, password }) {
-  const { BlobReader, ZipWriter } = globalThis.zip;
-  let sequence = 0;
-  let totalRead = 0;
-  const stream = new WritableStream({
-    write(bytes) {
-      const copy = bytes.slice();
-      const seq = ++sequence;
-      return new Promise((resolve) => {
-        zipPackAck = { seq, resolve };
-        postMessage({ kind: "chunk", seq, bytes: copy }, [copy.buffer]);
-      });
-    },
-  });
   try {
+    const { BlobReader, ZipWriter } = globalThis.zip;
+    let sequence = 0;
+    let totalRead = 0;
+    const stream = new WritableStream({
+      write(bytes) {
+        const copy = bytes.slice();
+        const seq = ++sequence;
+        return new Promise((resolve) => {
+          zipPackAck = { seq, resolve };
+          postMessage({ kind: "chunk", seq, bytes: copy }, [copy.buffer]);
+        });
+      },
+    });
     const writer = new ZipWriter(stream, {
       useWebWorkers: false, useCompressionStream: false, bufferedWrite: false,
       zip64: false, encryptionStrength: 3, zipCrypto: false,

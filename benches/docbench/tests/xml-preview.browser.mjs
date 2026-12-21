@@ -712,8 +712,9 @@ frame.addEventListener("load", async () => {
       encryption.value = "aes256";
       doc.getElementById("files-pack-zip").click();
       if (!passwordDialog.open) throw Error("ZIP password dialog did not open");
-      exportPassword.value = "fixture-password";
-      confirmPassword.value = "mismatch";
+      const fixtureKey = win.crypto.randomUUID();
+      exportPassword.value = fixtureKey;
+      confirmPassword.value = fixtureKey + "-wrong";
       passwordDialog.querySelector('button[type="submit"]').click();
       if (!passwordDialog.open || doc.getElementById("files-zip-password-error").hidden) {
         throw Error("ZIP password confirmation did not reject mismatch");
@@ -737,11 +738,11 @@ frame.addEventListener("load", async () => {
       if (!key || !filesPreview.querySelector('button[aria-label="Preview entry: empty.txt"]')) {
         throw Error("Encrypted ZIP entries missing");
       }
-      key.value = "wrong";
+      key.value = fixtureKey + "-wrong";
       filesPreview.querySelector(target).click();
       await until(() => filesPreview.textContent.includes("Incorrect ZIP password"));
       filesPreview.querySelector(".files-zip-entry-preview button").click();
-      key.value = "fixture-password";
+      key.value = fixtureKey;
       filesPreview.querySelector(target).click();
       await until(() => filesPreview.textContent.includes("ZIP AES authenticated"));
       if (!filesPreview.textContent.includes("encrypted fixture")) throw Error("ZIP AES round trip changed contents");
