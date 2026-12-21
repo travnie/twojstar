@@ -576,15 +576,17 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-13. **ZIP writer comparison / optional AES export.** Keep the bounded fflate
-    writer for normal ZIPs; evaluate an explicit zip.js AES-256 export profile
-    using the same validated selection, sink, progress and cancellation path.
+13. **QOI decode fallback.** Try a lazy bounded QOI decoder in the existing
+    image preview on native decode failure. Smallest demonstrated gap;
+    compare a direct JS decoder vs jSquash QOI for validation, bundle/worker
+    cost and pixel accuracy. See [image decoder evaluation](#image-decoder-evaluation-2026-12-21).
+    Keep native JPEG XL first; do not adopt the JXL WASM decoder yet.
+14. **Optional AES export.** Keep the bounded fflate writer for normal ZIPs;
+    evaluate an explicit zip.js AES-256 export profile using the same validated
+    selection, sink, progress and cancellation path.
     See [ZIP writer evaluation](#zip-writer-evaluation-2026-12-21).
-    Block adoption until real encrypted exports under hosted CSP and portable
-    builds, native save and download fallback, and abort/error cleanup pass.
-14. **Image decode fallback.** Test jSquash JXL/QOI and native image decode
-    using identical fixtures, preserve ICC/orientation where available. No
-    broad image engine adoption without a real gap and mobile/portable proof.
+    Gate: encrypted export under hosted CSP and portable builds, native save and
+    download fallback, and abort/error cleanup.
 15. **Deep media inspection.** Compare Mediabunny against MediaInfo.js and
     music-metadata for useful missing fields; keep one metadata adapter.
 
@@ -654,3 +656,37 @@ sink, memory and output caps, cancellation/error paths, password handling
 (no persistence/telemetry), hosted CSP, and real-device mobile validation.
 Do not expose a WebMCP write tool before the user-visible workflow exists;
 never return passwords or raw file bytes via tool responses.
+
+
+### Image decoder evaluation (2026-12-21)
+
+Temporary prototype only; no package added to Docbench. jSquash JXL 1.3.0 /
+QOI 1.1.0 (package Apache-2.0; QOI codec MIT), esbuild IIFE, manually compiled
+WASM modules. Decoder WASM sizes: JXL 849,240 B, QOI 14,866 B; glue excluded.
+The initial IIFE failed on Emscripten's `import.meta.url`; explicit browser
+URL substitution and manual WASM init worked in the portable browser probe.
+Production packaging/CSP and transitive JXL license review still required.
+
+Fixture: deterministic 32×24 RGB gradient, ffmpeg lossless JXL and QOI
+encodes; ffmpeg decodes both back to the exact 2,304 reference RGB bytes.
+Chromium 158, 390×844, current portable Docbench imported each actual file.
+Native `createImageBitmap` + canvas versus jSquash ImageData:
+
+| Format | Native | jSquash | Decoder WASM |
+| --- | --- | --- | ---: |
+| JXL | 32×24; exact reference | 32×24; 4 RGB byte differences, max delta 1 | 849,240 B |
+| QOI | Unsupported; Docbench shows fallback note | 32×24; exact reference | 14,866 B |
+
+Both WASM decoders rejected the truncated 8-byte fixture. This is a tiny
+decode smoke, not proof of color-profile, alpha, animated, large-image or
+malformed-input coverage. The JXL byte delta is observed, root cause not
+established; do not promise lossless pixel fidelity for that decoder.
+Native support varies by browser; this is one Chromium build, not Android
+device proof.
+
+Decision: prioritize QOI only. Before allocating decoded pixels, check header
+dimensions, channels and byte/pixel budget; cap decoded output; disposable
+worker, explicit error, cleanup on preview change, native-first path. Evaluate
+small JS decoder against jSquash to avoid WASM glue when it adds no value.
+Native JPEG XL remains the default; revisit WASM fallback on browsers where
+native decode is absent and color-fidelity gates pass.
