@@ -165,6 +165,8 @@ https://stream.laut.fm/gta-classics
 http://orion.shoutca.st:8750/
 #EXTINF:-1 tvg-logo="https://www.google.com/s2/favicons?domain=54house.fm&sz=256",54 House FM
 https://54house.fm:9013/stream
+#EXTINF:-1 tvg-logo="https://bartek.lol/radio/logo.png",Radio Bartek
+https://radio-bartek.taild44c6c.ts.net/radiobartek.mp3
 #EXTINF:-1 tvg-logo="https://www.google.com/s2/favicons?domain=radioparadise.com&sz=256",Radio Paradise - Main
 #EXTALB:Radio Paradise
 http://stream-uk1.radioparadise.com/aac-320
