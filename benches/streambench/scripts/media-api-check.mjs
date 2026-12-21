@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { isPrivateHost, radioParadiseChannel, rewriteHlsManifest } from "../src/media-api.ts";
+import {
+  decodeIcyMetadata,
+  isPrivateHost,
+  parseStreamArtwork,
+  parseStreamTitle,
+  radioParadiseChannel,
+  rewriteHlsManifest,
+} from "../src/media-api.ts";
 import { rewriteSignedHlsManifest } from "../src/signed-media-api.ts";
 
 assert.equal(isPrivateHost("127.0.0.1"), true);
@@ -52,5 +59,14 @@ assert.equal(signedVariant.searchParams.get("source"), sourceUrl.href);
 assert.equal(signedVariant.searchParams.get("parent"), authorizationParent.href);
 assert.equal(signedVariant.searchParams.get("sig"), signature);
 assert.match(signedLines[2], new RegExp(`sig=${signature}`));
+
+const icy = "StreamTitle='Guns N' Roses - Don't Cry';StreamUrl='https://radio.example/artwork/ab.jpg';";
+assert.deepEqual(parseStreamTitle(icy), { artist: "Guns N' Roses", title: "Don't Cry" });
+assert.equal(parseStreamArtwork(icy), "https://radio.example/artwork/ab.jpg");
+assert.equal(parseStreamArtwork("StreamTitle='x';StreamUrl='https://radio.example/';"), "");
+assert.equal(parseStreamArtwork("StreamTitle='x';StreamUrl='http://127.0.0.1/a.jpg';"), "");
+assert.equal(parseStreamArtwork("StreamTitle='x';"), "");
+assert.equal(decodeIcyMetadata(new TextEncoder().encode("Trentem\u00f8ller")), "Trentem\u00f8ller");
+assert.equal(decodeIcyMetadata(new Uint8Array([0x5a, 0xf6])), "Z\u00f6");
 
 console.log("media API checks passed");
