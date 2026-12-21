@@ -80,7 +80,7 @@ Existing SPA that must keep working standalone: pick the mode from an explicit s
 - `structuredContent` = small, model-visible state; `content` = one-line narration; `_meta` = big or widget-only hydration data (not shown to the model).
 - UI-initiated `tools/call` for refresh/filter/toggle — no remount, no model rerun. Reads idempotent; writes carry `destructiveHint` + confirmation.
 - Standalone fallback: if no host bridge, apply state locally so the view works in a plain browser during dev.
-- Host-specific extras beyond MCP Apps: check openai/mcp-extensions `docs/spec.md` and add only what the target host supports.
+- Host-specific entrypoints, navigation, mentions, forms and annotations: see [OpenAI MCP Extensions](openai-extensions.md) and its host matrix.
 
 ## Use elicitation instead when
 
