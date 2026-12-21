@@ -90,7 +90,7 @@ test("success closes the sheet and activates the workspace mode", async () => {
   assert.equal(sheet.closed, true);
   assert.equal(doc.dispatched.length, 2);
   assert.equal(doc.dispatched[1].type, "docbench:activate-workspace");
-  assert.deepEqual(doc.dispatched[1].detail, { mode: "pdf" });
+  assert.deepEqual(doc.dispatched[1].detail, { mode: "pdf", focus: true });
 });
 
 test("success without a sheet still activates the workspace", async () => {

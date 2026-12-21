@@ -34,7 +34,7 @@ export async function dispatchToTool(action, file, { doc, sheet = null, setStatu
     }
     if (sheet?.open) sheet.close();
     doc.dispatchEvent(new CustomEvent("docbench:activate-workspace", {
-      detail: { mode: action.mode },
+      detail: { mode: action.mode, focus: true },
     }));
     return true;
   } catch (error) {
