@@ -1,4 +1,5 @@
 // Browser-local ZIP writer. Source File slices stay bounded.
+import { validDestinationPath } from "./zip-extract.mjs";
 export const ZIP_PACK_LIMITS = Object.freeze({
   maxEntries: 100,
   maxSourceBytes: 512 * 1024 * 1024,
@@ -44,21 +45,17 @@ function abortIfRequested(signal) {
 }
 
 function pathSegments(raw) {
-  if (typeof raw !== "string" || !raw || raw.startsWith("/")
-    || raw.includes("\\") || /^[a-z]:/iu.test(raw)
+  if (!validDestinationPath(raw) || raw.includes("\\")
     || new TextEncoder().encode(raw).length > ZIP_PACK_LIMITS.maxPathBytes) {
-    throw new Error("Unsafe ZIP path.");
+    throw new Error("Unsafe ZIP path: " + raw);
   }
-  const segments = raw.split("/");
-  for (const segment of segments) {
-    if (!segment || segment === "." || segment === ".."
-      || /[\x00-\x1f\x7f<>:"|?*]/u.test(segment)
-      || /[. ]$/u.test(segment)
-      || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/iu.test(segment)) {
-      throw new Error("Unsafe ZIP path: " + raw);
-    }
-  }
-  return segments;
+  return raw.split("/");
+}
+
+// Match the archive tree and extraction destination identity; preserve spelling
+// in the output, using the existing suffix rule only for colliding filenames.
+function zipPackPathKey(path) {
+  return path.normalize("NFC").toLowerCase();
 }
 
 export function planZipEntries(entries, { maxSourceBytes = ZIP_PACK_LIMITS.maxSourceBytes } = {}) {
@@ -83,7 +80,7 @@ export function planZipEntries(entries, { maxSourceBytes = ZIP_PACK_LIMITS.maxSo
     const parts = pathSegments(directory ? rawPath.replace(/\/$/u, "") : rawPath);
     for (let i = 1; i < parts.length + (directory ? 1 : 0); i += 1) {
       const folder = parts.slice(0, i).join("/");
-      const key = folder.toLowerCase();
+      const key = zipPackPathKey(folder);
       if (used.has(key) || (folders.has(key) && folders.get(key) !== folder)) {
         throw new Error("Conflicting ZIP folder path: " + folder);
       }
@@ -91,7 +88,7 @@ export function planZipEntries(entries, { maxSourceBytes = ZIP_PACK_LIMITS.maxSo
     }
     if (directory) {
       const path = parts.join("/") + "/";
-      const key = path.normalize("NFC").toLowerCase();
+      const key = zipPackPathKey(path);
       if (size !== 0 || explicitFolders.has(key)) throw new Error("Invalid or duplicate ZIP directory.");
       explicitFolders.add(key);
       planned.push(Object.freeze({ id: entry.id, path, file, size, directory: true }));
@@ -104,19 +101,19 @@ export function planZipEntries(entries, { maxSourceBytes = ZIP_PACK_LIMITS.maxSo
     const ext = dot > 0 ? filename.slice(dot) : "";
     let candidate = parts.join("/");
     let suffix = 2;
-    if (folders.has(candidate.toLowerCase())) {
+    if (folders.has(zipPackPathKey(candidate))) {
       throw new Error("Conflicting ZIP file and folder path: " + candidate);
     }
-    while (used.has(candidate.toLowerCase())) {
+    while (used.has(zipPackPathKey(candidate))) {
       candidate = (parent ? parent + "/" : "") + stem + " (" + suffix++ + ")" + ext;
-      if (folders.has(candidate.toLowerCase())) {
+      if (folders.has(zipPackPathKey(candidate))) {
         throw new Error("Conflicting ZIP file and folder path: " + candidate);
       }
       if (new TextEncoder().encode(candidate).length > ZIP_PACK_LIMITS.maxPathBytes) {
         throw new Error("ZIP path exceeds length limit.");
       }
     }
-    used.add(candidate.toLowerCase());
+    used.add(zipPackPathKey(candidate));
     totalBytes += size;
     if (totalBytes > maxSourceBytes) throw new Error("Selected files exceed ZIP size limit.");
     planned.push(Object.freeze({ id: entry.id, path: candidate, file, size }));
