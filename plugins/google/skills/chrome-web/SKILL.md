@@ -1,6 +1,6 @@
 ---
 name: "chrome-web"
-description: "Chrome extensions (MV3, chrome.*/browser.* APIs, side panel, content/user scripts, Web Store publishing) and modern web platform (Baseline, CSS/JS APIs, Core Web Vitals, built-in AI). Checks live developer.chrome.com and web.dev via Google Developer MCP."
+description: "Chrome extensions (MV3, Chrome APIs, side panel, content scripts, Web Store), modern web platform (Baseline, CSS/JS, Core Web Vitals, built-in AI, WebMCP, Media Session) and browser verification. Checks live Chrome and web.dev docs via Google Developer MCP."
 license: Complete terms in LICENSE.txt
 ---
 
@@ -35,6 +35,10 @@ Before writing extension code read `references/extensions.md` (≈20 runtime tra
 - Default target **Baseline Widely available** without fallback. **Newly available** → feature-detect + fallback per the guide. Limited → only with explicit user OK.
 - Project has its own browser policy (Electron/Tauri, "Safari 17.4+", "no polyfills") → follow it; when the user states one, suggest writing it to `CLAUDE.md`/`AGENTS.md`.
 - Prefer platform over deps: `<dialog>`/`popover`, anchor positioning, `:has()`, container queries, View Transitions, `content-visibility`, `fetchpriority`, `scheduler.yield()`.
+
+- Website tools and lifecycle → [WebMCP](references/webmcp.md).
+- Playback controls and metadata → [Media Session](references/media-session.md).
+- Interactive frontend journeys → [Browser verification](references/browser-testing.md).
 
 ## Verify
 
