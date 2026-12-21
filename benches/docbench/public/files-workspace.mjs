@@ -1399,7 +1399,9 @@ async function decodeQoiPreview(file, target, image, note, isCurrent, signal) {
     if (typeof source === "string" && source) {
       workerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     }
-    worker = new Worker(workerUrl || "/qoi-worker.mjs", { type: "module", name: "docbench-qoi" });
+    worker = workerUrl
+      ? new Worker(workerUrl, { name: "docbench-qoi" })
+      : new Worker("/qoi-worker.mjs", { type: "module", name: "docbench-qoi" });
     const output = await new Promise((resolve, reject) => {
       onAbort = () => reject(new DOMException("QOI preview canceled.", "AbortError"));
       controller.signal.addEventListener("abort", onAbort, { once: true });

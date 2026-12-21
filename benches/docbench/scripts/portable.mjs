@@ -168,7 +168,7 @@ const [qoiDecoder, qoiWorker] = await Promise.all([
   readFile("public/qoi-decode.mjs", "utf8"),
   readFile("public/qoi-worker.mjs", "utf8"),
 ]);
-const inlineQoiWorker = [qoiDecoder,
+const inlineQoiWorker = [withoutExports(qoiDecoder),
   qoiWorker.replace('import { decodeQoi, qoiDisplayPixels } from "./qoi-decode.mjs";', ""),
 ].join("\n");
 assertUniqueDeclarations(inlineQoiWorker, "docbench-qoi-worker");
