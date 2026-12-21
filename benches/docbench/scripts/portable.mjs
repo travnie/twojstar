@@ -164,7 +164,17 @@ const assertUniqueDeclarations = (source, label) => {
     seen.add(name);
   }
 };
+const [qoiDecoder, qoiWorker] = await Promise.all([
+  readFile("public/qoi-decode.mjs", "utf8"),
+  readFile("public/qoi-worker.mjs", "utf8"),
+]);
+const inlineQoiWorker = [qoiDecoder,
+  qoiWorker.replace('import { decodeQoi, qoiDisplayPixels } from "./qoi-decode.mjs";', ""),
+].join("\n");
+assertUniqueDeclarations(inlineQoiWorker, "docbench-qoi-worker");
+
 const filesController = filesWorkspace
+  .replace('import { readQoiHeader } from "./qoi-decode.mjs";', "")
   .replace('import { inspectLocalFile } from "./file-signatures.mjs";', "")
   .replace('import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";', "")
   .replace('import { readZipIndex } from "./zip-index.mjs";', "")
@@ -249,6 +259,8 @@ const filesWorkspacePortable = [
   `globalThis.__docbenchArchiveWorkerSource = ${JSON.stringify(inlineArchiveWorker)};`,
   `globalThis.__docbenchArchiveWasmBase64 = ${JSON.stringify(archiveWasm.toString("base64"))};`,
   `globalThis.__docbenchMetadataWorkers = ${JSON.stringify(metadataWorkers)};`,
+  `globalThis.__docbenchQoiWorkerSource = ${JSON.stringify(inlineQoiWorker)};`,
+  withoutExports(qoiDecoder),
   withoutExports(fileSignatures),
   withoutExports(fileMetadata),
   withoutExports(archiveEngine),

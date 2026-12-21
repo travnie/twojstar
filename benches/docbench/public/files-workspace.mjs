@@ -1,4 +1,5 @@
 import { inspectLocalFile } from "./file-signatures.mjs";
+import { readQoiHeader } from "./qoi-decode.mjs";
 import { metadataKind, inspectEmbeddedMetadata } from "./file-metadata.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";
@@ -282,8 +283,11 @@ function closeAudioDock() {
 }
 
 const diagnosticsWorkers = new Map();
+const qoiJobs = new Map();
 
 function releasePreview(target = preview) {
+  qoiJobs.get(target)?.abort();
+  qoiJobs.delete(target);
   gzipReads.get(target)?.abort();
   gzipReads.delete(target);
   const diagnostics = diagnosticsWorkers.get(target);
@@ -1372,7 +1376,71 @@ function playAudioDock() {
   }
 }
 
-function mediaPreview(file, format, target, isCurrent) {
+async function decodeQoiPreview(file, target, image, note, isCurrent, signal) {
+  if (!isCurrent() || !target.contains(image) || signal?.aborted) return;
+  const controller = new AbortController();
+  qoiJobs.get(target)?.abort();
+  qoiJobs.set(target, controller);
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const current = () => isCurrent() && !controller.signal.aborted && target.contains(image);
+  let worker;
+  let workerUrl;
+  let timeout;
+  let onAbort;
+  try {
+    image.hidden = true;
+    note.textContent = "Decoding QOI locally…";
+    note.setAttribute("role", "status");
+    const buffer = await file.arrayBuffer();
+    if (!current()) return;
+    const expected = readQoiHeader(new Uint8Array(buffer));
+    const source = globalThis.__docbenchQoiWorkerSource;
+    if (typeof source === "string" && source) {
+      workerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    }
+    worker = new Worker(workerUrl || "/qoi-worker.mjs", { type: "module", name: "docbench-qoi" });
+    const output = await new Promise((resolve, reject) => {
+      onAbort = () => reject(new DOMException("QOI preview canceled.", "AbortError"));
+      controller.signal.addEventListener("abort", onAbort, { once: true });
+      worker.onmessage = ({ data }) => resolve(data);
+      worker.onerror = () => reject(new Error("QOI worker unavailable."));
+      timeout = setTimeout(() => reject(new Error("QOI preview timed out.")), 30_000);
+      worker.postMessage(buffer, [buffer]);
+    });
+    if (!current()) return;
+    if (output?.error || output?.width !== expected.width || output?.height !== expected.height
+      || !(output.pixels instanceof Uint8ClampedArray)
+      || output.pixels.length !== expected.width * expected.height * 4) {
+      throw new Error("Invalid QOI output.");
+    }
+    const canvas = document.createElement("canvas");
+    canvas.className = "files-media";
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", image.alt);
+    canvas.width = expected.width;
+    canvas.height = expected.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas unavailable.");
+    context.putImageData(new ImageData(output.pixels, canvas.width, canvas.height), 0, 0);
+    image.replaceWith(canvas);
+    note.textContent = "QOI decoded locally. The original file is unchanged.";
+  } catch {
+    if (current()) {
+      image.remove();
+      note.textContent = "QOI preview unavailable: invalid, oversized or unsupported image.";
+    }
+  } finally {
+    worker?.terminate();
+    if (workerUrl) URL.revokeObjectURL(workerUrl);
+    clearTimeout(timeout);
+    if (onAbort) controller.signal.removeEventListener("abort", onAbort);
+    signal?.removeEventListener("abort", abort);
+    if (qoiJobs.get(target) === controller) qoiJobs.delete(target);
+  }
+}
+
+function mediaPreview(file, format, target, isCurrent, signal) {
   // Passive MIME + concrete media element. Never embed SVG or active documents.
   const blob = file.slice(0, file.size, MEDIA_MIME[format]);
   const url = URL.createObjectURL(blob);
@@ -1388,7 +1456,9 @@ function mediaPreview(file, format, target, isCurrent) {
     image.className = "files-media";
     image.alt = `Preview of ${file.name || "local image"}`;
     image.decoding = "async";
-    image.addEventListener("error", onError, { once: true });
+    image.addEventListener("error", format === "qoi"
+      ? () => void decodeQoiPreview(file, target, image, fallback, isCurrent, signal)
+      : onError, { once: true });
     image.src = url;
     target.append(image, fallback);
     return;
@@ -1633,7 +1703,16 @@ async function renderFileContent(file, info, target, isCurrent, signal = null, a
     if (file.size > MAX_IMAGE_BYTES) {
       emptyPreview(`Image preview disabled above ${formatBytes(MAX_IMAGE_BYTES)} to protect browser memory.`, target);
     } else {
-      mediaPreview(file, info.format, target, isCurrent);
+      if (info.format === "qoi") {
+        try {
+          readQoiHeader(new Uint8Array(await file.slice(0, 14).arrayBuffer()), file.size);
+        } catch {
+          if (isCurrent()) emptyPreview("QOI preview unavailable: invalid, oversized or unsupported image.", target);
+          return;
+        }
+        if (!isCurrent() || signal?.aborted) return;
+      }
+      mediaPreview(file, info.format, target, isCurrent, signal);
     }
     return;
   }

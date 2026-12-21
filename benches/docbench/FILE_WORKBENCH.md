@@ -574,14 +574,14 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     (not the truncated preview) preserves text EOL; 8 MiB preview cap.
     Browser WebMCP does not dispatch these actions yet.
 
+13. **QOI decode fallback.** Strict dependency-free JS decoder, lazy worker
+    on native failure. 48 MiB input, 16 Mi pixels, 8,192 px per side; linear
+    RGB converted for display. Inline, modal and archive previews share
+    cancellation. See the [QOI decoder evaluation](#qoi-decoder-evaluation-2026-12-21).
+    Native JPEG XL first; no JXL WASM adoption.
+
 ### Proposed order
 
-13. **QOI decode fallback.** Selected: strict dependency-free JS decoder;
-    lazy disposable worker on native failure. See the
-    [QOI decoder evaluation](#qoi-decoder-evaluation-2026-12-21).
-    Gate: preview cancellation, hosted/portable CSP, color-space handling,
-    bounded RGBA output, top-level and archive entries. Native JPEG XL first;
-    no JXL WASM adoption yet.
 14. **Optional AES export.** Keep the bounded fflate writer for normal ZIPs;
     evaluate an explicit zip.js AES-256 export profile using the same validated
     selection, sink, progress and cancellation path.
