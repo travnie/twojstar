@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
+import { qoiAllOps, qoiFixture } from "./qoi-fixture.mjs";
 import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
 import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fixture.mjs";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
@@ -637,6 +638,60 @@ frame.addEventListener("load", async () => {
     if ((await hashTool.execute({ id: originalId })).ok || (await duplicateTool.execute()).ok) {
       throw Error("Tool accepted removed files or insufficient input");
     }
+
+    document.documentElement.dataset.stage = "qoi-preview";
+    const qoiBytes = Uint8Array.from(${JSON.stringify([...qoiAllOps])});
+    win.DocBenchFiles.importFile(new win.File([qoiBytes], "image.qoi"));
+    await until(() => filesPreview.querySelector("canvas"));
+    const qoiCanvas = filesPreview.querySelector("canvas");
+    // Pixel zero is opaque black; RGB chunk at pixel one must survive the canvas.
+    const decodedQoi = qoiCanvas.getContext("2d").getImageData(1, 0, 1, 1).data;
+    if (qoiCanvas.width !== 8 || qoiCanvas.height !== 1 || String(decodedQoi) !== "255,0,254,255") {
+      throw Error("QOI worker did not render the expected image");
+    }
+    doc.getElementById("files-preview-open").click();
+    const qoiDialog = doc.getElementById("files-preview-dialog");
+    for (let i = 0; i < 100 && !qoiDialog.querySelector("canvas"); i++) await wait(50);
+    if (!qoiDialog.querySelector("canvas")) throw Error("QOI modal worker did not render");
+    doc.getElementById("files-dialog-close").click();
+    if (qoiDialog.open) throw Error("QOI modal failed to close");
+    doc.getElementById("files-clear").click();
+    const originalWorker = win.Worker;
+    let qoiStarted = false, qoiTerminated = false;
+    try {
+      win.Worker = class extends originalWorker {
+        constructor(url, options) {
+          super(url, options);
+          this.qoi = options?.name === "docbench-qoi";
+        }
+        postMessage(...args) {
+          if (this.qoi) qoiStarted = true;
+          else super.postMessage(...args);
+        }
+        terminate() {
+          if (this.qoi) qoiTerminated = true;
+          super.terminate();
+        }
+      };
+      win.DocBenchFiles.importFile(new win.File([qoiBytes], "cancel.qoi"));
+      for (let i = 0; i < 100 && !qoiStarted; i++) await wait(50);
+      if (!qoiStarted) throw Error("QOI cancellation fixture did not start");
+      doc.getElementById("files-clear").click();
+      for (let i = 0; i < 20 && !qoiTerminated; i++) await wait(50);
+      if (!qoiTerminated || filesPreview.querySelector("canvas")) throw Error("QOI worker was not disposed");
+    } finally { win.Worker = originalWorker; }
+    const badQoi = Uint8Array.from(${JSON.stringify([...qoiFixture(2, 2, [0xc0])])});
+    win.DocBenchFiles.importFile(new win.File([badQoi], "bad.qoi"));
+    await until(() => filesPreview.textContent.includes("QOI preview unavailable"));
+    if (filesPreview.querySelector("canvas")) throw Error("Malformed QOI was rendered");
+    doc.getElementById("files-clear").click();
+    const qoiArchive = win.fflate.zipSync({ "image.qoi": qoiBytes });
+    win.DocBenchFiles.importFile(new win.File([qoiArchive], "qoi.zip"));
+    await until(() => filesPreview.querySelector('button[aria-label="Preview entry: image.qoi"]'));
+    filesPreview.querySelector('button[aria-label="Preview entry: image.qoi"]').click();
+    await until(() => filesPreview.querySelector("canvas"));
+    doc.getElementById("files-clear").click();
+    if (filesPreview.querySelector("canvas")) throw Error("QOI preview survived clearing its archive");
 
     document.documentElement.dataset.stage = "archive-specialist-handoff";
     doc.getElementById("document-tab").click();
