@@ -1,5 +1,5 @@
 // Browser-local ZIP writer. Source File slices stay bounded.
-import { validDestinationPath } from "./zip-extract.mjs";
+import { validDestinationPath, createZipAesWorker } from "./zip-extract.mjs";
 export const ZIP_PACK_LIMITS = Object.freeze({
   maxEntries: 100,
   maxSourceBytes: 512 * 1024 * 1024,
@@ -229,5 +229,119 @@ export async function packZip(entries, {
     archive?.terminate?.();
     try { await sink.abort(); } catch { /* Preserve original error. */ }
     throw error;
+  }
+}
+
+// AES uses the same validated plan and sink contract as plain ZIP. Never load
+// the AES runtime or initialize a worker for ordinary archives.
+export async function packZipAes(entries, {
+  password,
+  sink,
+  signal,
+  profile = "smart",
+  maxSourceBytes = ZIP_PACK_LIMITS.maxSourceBytes,
+  maxOutputBytes = ZIP_PACK_LIMITS.maxStreamBytes,
+  onProgress = () => {},
+  workerFactory = createZipAesWorker,
+} = {}) {
+  if (typeof sink?.write !== "function" || typeof sink.close !== "function"
+    || typeof sink.abort !== "function") throw new TypeError("ZIP output sink required.");
+  let worker;
+  let release;
+  let cleanup;
+  let outputBytes = 0;
+  let pendingWrite = Promise.resolve();
+  let stopped = false;
+  const stopWorker = () => {
+    stopped = true;
+    worker?.terminate();
+    worker = undefined;
+  };
+  try {
+    const plan = planZipEntries(entries, { maxSourceBytes });
+    zipCompressionFor("", profile);
+    if (typeof password !== "string" || !password.length || password.length > 1024) {
+      throw new Error("Enter a ZIP password (up to 1024 characters).");
+    }
+    abortIfRequested(signal);
+    ({ worker, release } = workerFactory());
+    await new Promise((resolve, reject) => {
+      const abort = () => reject(new DOMException("ZIP packing canceled.", "AbortError"));
+      let timer;
+      const resetTimer = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => reject(new Error("ZIP AES writer timed out.")), 60_000);
+      };
+      cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+      };
+      signal?.addEventListener("abort", abort, { once: true });
+      resetTimer();
+      let expectedSeq = 1;
+      let writing = false;
+      worker.onmessage = ({ data }) => {
+        if (stopped) return;
+        resetTimer();
+        if (data?.kind === "chunk") {
+          if (writing || data.seq !== expectedSeq || !(data.bytes instanceof Uint8Array)
+            || outputBytes + data.bytes.byteLength > maxOutputBytes) {
+            reject(new Error("ZIP exceeds output size limit or received invalid data."));
+            return;
+          }
+          writing = true;
+          outputBytes += data.bytes.byteLength;
+          pendingWrite = Promise.resolve().then(() => sink.write(data.bytes));
+          pendingWrite.then(() => {
+            writing = false;
+            if (stopped || signal?.aborted) return;
+            try {
+              worker.postMessage({ kind: "ack", seq: expectedSeq++ });
+              resetTimer();
+            } catch (error) { reject(error); }
+          }, reject);
+        } else if (data?.kind === "progress") {
+          if (!Number.isFinite(data.bytesDone) || data.bytesDone < 0 || data.bytesDone > plan.totalBytes
+            || !Number.isInteger(data.filesDone) || data.filesDone < 0 || data.filesDone > plan.items.length) {
+            reject(new Error("Invalid ZIP AES progress."));
+            return;
+          }
+          try {
+            onProgress({ filesDone: data.filesDone, filesTotal: plan.items.length,
+              bytesDone: data.bytesDone, bytesTotal: plan.totalBytes });
+          } catch (error) { reject(error); }
+        } else if (data?.kind === "done" && !writing && outputBytes > 0) {
+          resolve();
+        } else {
+          reject(new Error("ZIP AES writer failed."));
+        }
+      };
+      worker.onerror = () => reject(new Error("ZIP AES worker failed."));
+      worker.onmessageerror = () => reject(new Error("Invalid ZIP AES worker response."));
+      worker.postMessage({
+        kind: "pack", password,
+        items: plan.items.map((item) => ({
+          path: item.path, file: item.file, size: item.size, directory: Boolean(item.directory),
+          level: zipCompressionFor(item.path, item.directory ? "store" : profile).level ?? 0,
+          lastModDate: zipMtime(item.file),
+        })),
+      });
+    });
+    abortIfRequested(signal);
+    stopped = true;
+    onProgress({ phase: "committing", filesDone: plan.items.length, filesTotal: plan.items.length,
+      bytesDone: plan.totalBytes, bytesTotal: plan.totalBytes });
+    const output = await sink.close();
+    return { output, outputBytes, sourceBytes: plan.totalBytes, files: plan.items.length };
+  } catch (error) {
+    stopWorker();
+    // Do not abort the sink while its final write is still in flight.
+    try { await pendingWrite; } catch { /* Preserve original error. */ }
+    try { await sink.abort(); } catch { /* Preserve original error. */ }
+    throw error;
+  } finally {
+    cleanup?.();
+    stopWorker();
+    release?.();
   }
 }

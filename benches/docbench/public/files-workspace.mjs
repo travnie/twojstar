@@ -12,7 +12,7 @@ import { createFileStore, adjacentVisibleId, createFileIngress, childFolders, im
 import { isTextFile, resolveFileTool } from "./file-routing.mjs";
 import { dispatchToTool } from "./tool-dispatch.mjs";
 import { countDocumentStats } from "./token-counter-core.mjs";
-import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";
+import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip, packZipAes } from "./zip-pack.mjs";
 import { sha256File, findDuplicateGroups } from "./file-hash.mjs";
 import { createPar2 } from "./par2-create.mjs";
 import { createPar2Workspace, isPar2FileName, par2BaseName, par2WorkspaceCapabilities } from "./par2-workspace.mjs";
@@ -60,6 +60,12 @@ const viewGrid = getNode("#files-view-grid");
 const selectVisible = getNode("#files-select-visible");
 const packZipButton = getNode("#files-pack-zip");
 const compressionSelect = getNode("#files-zip-compression");
+const encryptionSelect = getNode("#files-zip-encryption");
+const zipPasswordDialog = getNode("#files-zip-password-dialog");
+const zipPasswordForm = getNode("#files-zip-password-form");
+const zipExportPassword = getNode("#files-zip-export-password");
+const zipExportConfirm = getNode("#files-zip-export-confirm");
+const zipPasswordError = getNode("#files-zip-password-error");
 const cancelZipButton = getNode("#files-zip-cancel");
 const zipProgress = getNode("#files-zip-progress");
 const zipStatus = getNode("#files-zip-status");
@@ -749,6 +755,7 @@ function renderList() {
   selectVisible.disabled = !entries.length;
   packZipButton.disabled = selectedCount === 0 || Boolean(zipController);
   compressionSelect.disabled = Boolean(zipController);
+  encryptionSelect.disabled = Boolean(zipController);
   par2CreateButton.disabled = selectedCount === 0 || Boolean(zipController) || Boolean(par2JobController);
   par2RedundancySelect.disabled = Boolean(par2JobController);
   duplicatesButton.disabled = dupController ? false
@@ -1928,7 +1935,7 @@ window.addEventListener("bench:languagechange", () => {
   if (zipStatusSource) setZipStatus(zipStatusSource);
 });
 
-async function packSelectedZip() {
+async function packSelectedZip(password = "") {
   if (zipController) return;
   let selected;
   try {
@@ -1943,7 +1950,7 @@ async function packSelectedZip() {
     setZipStatus("This browser supports ZIP downloads up to 56 MiB of source files.");
     return;
   }
-  if (!globalThis.fflate?.ZipDeflate || !globalThis.fflate?.ZipPassThrough) {
+  if (!password && (!globalThis.fflate?.ZipDeflate || !globalThis.fflate?.ZipPassThrough)) {
     setZipStatus("Local ZIP compression is unavailable.");
     return;
   }
@@ -1954,6 +1961,7 @@ async function packSelectedZip() {
   zipProgress.hidden = false;
   zipProgress.value = 0;
   setZipStatus("Preparing ZIP…");
+  const filename = password ? "docbench-files-encrypted.zip" : "docbench-files.zip";
   renderList();
   try {
     let sink;
@@ -1961,7 +1969,7 @@ async function packSelectedZip() {
       let handle;
       try {
         handle = await globalThis.showSaveFilePicker({
-          suggestedName: "docbench-files.zip",
+          suggestedName: filename,
           types: [{ description: "ZIP archive", accept: { "application/zip": [".zip"] } }],
         });
       } catch (error) {
@@ -1971,7 +1979,10 @@ async function packSelectedZip() {
         }
         throw error;
       }
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        setZipStatus("ZIP export canceled.");
+        return;
+      }
       const writable = await handle.createWritable();
       sink = {
         write: (bytes) => writable.write(bytes),
@@ -1981,8 +1992,9 @@ async function packSelectedZip() {
     } else {
       sink = createMemoryZipSink();
     }
-    const result = await packZip(selected.items, {
-      zipApi: globalThis.fflate, sink, signal: controller.signal,
+    const writer = password ? packZipAes : packZip;
+    const result = await writer(selected.items, {
+      password, zipApi: globalThis.fflate, sink, signal: controller.signal,
       profile: compressionSelect.value,
       maxSourceBytes: nativeSave ? ZIP_PACK_LIMITS.maxSourceBytes : ZIP_PACK_LIMITS.maxMemorySourceBytes,
       maxOutputBytes: nativeSave ? ZIP_PACK_LIMITS.maxStreamBytes : ZIP_PACK_LIMITS.maxMemoryBytes,
@@ -2001,7 +2013,7 @@ async function packSelectedZip() {
       const url = URL.createObjectURL(result.output);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "docbench-files.zip";
+      link.download = filename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
     }
@@ -2019,7 +2031,39 @@ async function packSelectedZip() {
   }
 }
 
-packZipButton.addEventListener("click", () => void packSelectedZip());
+function clearZipPassword() {
+  zipExportPassword.value = "";
+  zipExportConfirm.value = "";
+  zipPasswordError.hidden = true;
+  zipPasswordError.textContent = "";
+}
+
+packZipButton.addEventListener("click", () => {
+  if (zipController) return;
+  if (encryptionSelect.value === "aes256") {
+    clearZipPassword();
+    zipPasswordDialog.showModal();
+    zipExportPassword.focus();
+  } else {
+    void packSelectedZip();
+  }
+});
+zipPasswordForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const password = zipExportPassword.value;
+  if (!password || password !== zipExportConfirm.value || password.length > 1024) {
+    zipPasswordError.textContent = "Passwords must match and contain 1–1024 characters.";
+    zipPasswordError.hidden = false;
+    zipExportConfirm.focus();
+    return;
+  }
+  clearZipPassword();
+  zipPasswordDialog.close();
+  void packSelectedZip(password);
+});
+getNode("#files-zip-password-cancel").addEventListener("click", () => zipPasswordDialog.close());
+zipPasswordDialog.addEventListener("close", clearZipPassword);
+window.addEventListener("pagehide", clearZipPassword);
 cancelZipButton.addEventListener("click", () => {
   if (!zipFinalizing) zipController?.abort();
 });

@@ -5,7 +5,7 @@ import { readZipIndex } from "../public/zip-index.mjs";
 import { createZipTree } from "../public/zip-tree.mjs";
 import { planZipExtraction } from "../public/zip-extract.mjs";
 import { ZIP_PACK_LIMITS, ZIP_PACK_PROFILES, zipCompressionFor,
-  planZipEntries, createMemoryZipSink, packZip } from "../public/zip-pack.mjs";
+  planZipEntries, createMemoryZipSink, packZip, packZipAes } from "../public/zip-pack.mjs";
 
 const zipApi = { Zip, ZipDeflate, ZipPassThrough };
 const source = (path, content, id = path) => {
@@ -249,4 +249,62 @@ test("ZIP preserves explicit empty directories and zero-byte files", async () =>
   assert.equal(index.entries.find(entry => entry.name === "empty.txt").directory, false);
   assert.equal(index.entries.find(entry => entry.name === "folder/").directory, true);
   assert.throws(() => planZipEntries([entries[0], entries[0]]), /duplicate ZIP directory/i);
+});
+
+test("AES output shares ZIP path planning and acknowledges persisted chunks", async () => {
+  const sink = createMemoryZipSink();
+  let stopped = 0;
+  let released = 0;
+  let sent;
+  const worker = {
+    postMessage(message) {
+      if (message.kind === "pack") {
+        sent = message;
+        queueMicrotask(() => this.onmessage({ data: {
+          kind: "chunk", seq: 1, bytes: Uint8Array.of(1, 2, 3),
+        } }));
+      } else {
+        assert.deepEqual(message, { kind: "ack", seq: 1 });
+        queueMicrotask(() => this.onmessage({ data: { kind: "done" } }));
+      }
+    },
+    terminate() { stopped++; },
+  };
+  const result = await packZipAes([source("a.txt", "a"), source("A.txt", "b")], {
+    password: "fixture-password",
+    sink,
+    workerFactory: () => ({ worker, release: () => released++ }),
+  });
+  assert.equal(sent.password, "fixture-password");
+  assert.deepEqual(sent.items.map(item => item.path), ["a.txt", "A (2).txt"]);
+  assert.deepEqual(sent.items.map(item => item.level), [6, 6]);
+  assert.equal(result.output.size, 3);
+  assert.equal(stopped, 1);
+  assert.equal(released, 1);
+});
+
+test("AES output aborts the sink on invalid paths, output limit or cancellation", async () => {
+  for (const reason of ["path", "size", "cancel"]) {
+    const controller = new AbortController();
+    let aborted = false;
+    let closed = false;
+    let stopped = false;
+    const worker = {
+      postMessage() {
+        queueMicrotask(() => {
+          if (reason === "cancel") controller.abort();
+          else this.onmessage({ data: { kind: "chunk", seq: 1, bytes: Uint8Array.of(1, 2) } });
+        });
+      },
+      terminate() { stopped = true; },
+    };
+    await assert.rejects(packZipAes([source(reason === "path" ? "../a.txt" : "a.txt", "a")], {
+      password: "fixture-password", signal: controller.signal, maxOutputBytes: 1,
+      sink: { write: async () => {}, close: async () => { closed = true; },
+        abort: async () => { aborted = true; } },
+      workerFactory: () => ({ worker }),
+    }), reason === "path" ? /Unsafe ZIP path/ : reason === "size" ? /output size limit/ : { name: "AbortError" });
+    assert.ok(aborted && !closed);
+    assert.equal(stopped, reason !== "path");
+  }
 });

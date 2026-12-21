@@ -153,7 +153,7 @@ async function locateData(blob, entry, directoryOffset, signal) {
   return start;
 }
 
-function createZipAesWorker() {
+export function createZipAesWorker() {
   return { worker: new Worker("/zip-aes-worker.js"), release() {} };
 }
 

@@ -37,8 +37,71 @@ function wrapAesPayload(payload, { aes, crc32, originalSize }) {
   return new Blob([local.buffer, payload, central.buffer, end.buffer]);
 }
 
+// Single writer per disposable worker. Acknowledged chunks bound queued output
+// and preserve backpressure from the caller's native or in-memory sink.
+let zipPackAck = null;
+let zipPackRunning = false;
+
+async function writeEncryptedZip({ items, password }) {
+  const { BlobReader, ZipWriter } = globalThis.zip;
+  let sequence = 0;
+  let totalRead = 0;
+  const stream = new WritableStream({
+    write(bytes) {
+      const copy = bytes.slice();
+      const seq = ++sequence;
+      return new Promise((resolve) => {
+        zipPackAck = { seq, resolve };
+        postMessage({ kind: "chunk", seq, bytes: copy }, [copy.buffer]);
+      });
+    },
+  });
+  try {
+    const writer = new ZipWriter(stream, {
+      useWebWorkers: false, useCompressionStream: false, bufferedWrite: false,
+      zip64: false, encryptionStrength: 3, zipCrypto: false,
+    });
+    for (const [index, item] of items.entries()) {
+      if (!(item.file instanceof Blob) || item.file.size !== item.size) {
+        throw new Error("Source changed during ZIP packing.");
+      }
+      const before = totalRead;
+      const options = {
+        level: item.level, lastModDate: item.lastModDate,
+        directory: item.directory,
+        password: item.directory ? undefined : password,
+        onprogress: (bytes) => postMessage({
+          kind: "progress", filesDone: index, bytesDone: before + Math.min(bytes, item.size),
+        }),
+      };
+      await writer.add(item.path, item.directory ? undefined : new BlobReader(item.file), options);
+      totalRead += item.size;
+      postMessage({ kind: "progress", filesDone: index + 1, bytesDone: totalRead });
+    }
+    await writer.close();
+    postMessage({ kind: "done" });
+  } catch {
+    // Do not surface library error strings containing user-supplied values.
+    postMessage({ kind: "error" });
+  }
+}
+
 globalThis.addEventListener("message", async (event) => {
   if (event.origin !== "") return;
+  if (event.data?.kind === "ack") {
+    if (zipPackAck?.seq === event.data.seq) {
+      const { resolve } = zipPackAck;
+      zipPackAck = null;
+      resolve();
+    }
+    return;
+  }
+  if (event.data?.kind === "pack") {
+    if (zipPackRunning) return;
+    zipPackRunning = true;
+    await writeEncryptedZip(event.data);
+    return;
+  }
   const { payload, entry, password } = event.data;
   const { BlobReader, ZipReader, ERR_INVALID_PASSWORD } = globalThis.zip;
   const reader = new ZipReader(new BlobReader(wrapAesPayload(payload, entry)), { useWebWorkers: false });
