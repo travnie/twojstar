@@ -33,6 +33,11 @@ connection reuse or registered App bindings in the target host.
 
 ## Surfaces
 
+[Code Mode](skills/mcp-dev/references/code-mode.md) covers client-side
+composition and server-side tradeoffs.
+[OpenAI MCP Extensions](skills/mcp-dev/references/openai-extensions.md) covers
+host support, navigation, forms, mentions and annotations.
+
 - **claude.ai chat / Cowork:** skills + the nine remote MCPs. The sandbox runs `mcp_probe.py` against public URLs.
 - **Claude Code:** same, plus `claude plugin validate`, Inspector, local servers, MCPB packing.
 - **Codex / ChatGPT:** `.codex-plugin/plugin.json` overlay; skills are provider-neutral where it matters.
