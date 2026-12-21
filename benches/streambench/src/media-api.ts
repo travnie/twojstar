@@ -141,7 +141,8 @@ export function parseStreamTitle(value: unknown): StreamTitle {
 // Many stations put their homepage in StreamUrl; only an image link counts as a cover.
 export function parseStreamArtwork(value: unknown): string {
   const text = String(value || "").replace(/\0+$/g, "");
-  const match = text.match(/StreamUrl='([\s\S]*?)'(?:;|$)/i);
+  // Anchored to a field boundary, so a title mentioning StreamUrl= is not taken for one.
+  const match = text.match(/(?:^|';)StreamUrl='([\s\S]*?)'(?:;|$)/i);
   const url = safeRemoteUrl(match?.[1]);
   return url && /\.(?:jpe?g|png|webp)$/i.test(url.pathname) ? url.href : "";
 }

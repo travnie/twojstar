@@ -59,7 +59,8 @@ export function hasErrorName(error: unknown, name: string): boolean {
 }
 
 export function isPrivateHost(hostname: unknown): boolean {
-  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  // "localhost." resolves like "localhost".
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
 
   const ipv4Private = (value: string): boolean | null => {
