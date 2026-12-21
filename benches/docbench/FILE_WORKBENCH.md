@@ -568,16 +568,25 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     explicit opt-in, never cover bytes) via `workspace-inspect.mjs`. Results are
     typed and bounded; no raw file content crosses the boundary.
 
+12. **Archive entries into specialist tools.** Shipped in #726. ZIP, TAR,
+    TAR.GZ, ISO 9660, 7z and RAR entry previews reuse the Files toolbar's
+    dispatch adapter for PDF, DOCX and text. The full extracted File
+    (not the truncated preview) preserves text EOL; 8 MiB preview cap.
+    Browser WebMCP does not dispatch these actions yet.
+
 ### Proposed order
 
-12. **Archive entries into specialist tools.** The archive entry preview
-    (ZIP, TAR, TAR.GZ, 7z, RAR) gets the same "Open in ..." action as the
-    top-level Files toolbar, via one shared dispatch helper: PDF entries open
-    in PDF tools, DOCX entries convert, text entries open in the editor. The
-    full extracted `File` is passed (EOL fidelity), never the truncated
-    preview source. The 8 MiB entry preview budget stays the cap; larger
-    entries are extracted first. Replacement prompts, cancel, Back and
-    stale-result guards behave as for top-level files. No WebMCP surface yet.
+13. **ZIP writer comparison / optional AES export.** Keep the bounded fflate
+    writer for normal ZIPs; evaluate an explicit zip.js AES-256 export profile
+    using the same validated selection, sink, progress and cancellation path.
+    See [ZIP writer evaluation](#zip-writer-evaluation-2026-12-21).
+    Block adoption until real encrypted exports under hosted CSP and portable
+    builds, native save and download fallback, and abort/error cleanup pass.
+14. **Image decode fallback.** Test jSquash JXL/QOI and native image decode
+    using identical fixtures, preserve ICC/orientation where available. No
+    broad image engine adoption without a real gap and mobile/portable proof.
+15. **Deep media inspection.** Compare Mediabunny against MediaInfo.js and
+    music-metadata for useful missing fields; keep one metadata adapter.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
@@ -612,3 +621,36 @@ and why it wins.
   (BSD-3-Clause) in a disposable worker. Authenticated compressed bytes only;
   existing bounded DEFLATE and CRC-32 pipeline. Chrome fixtures for ZIP64,
   AES, wrong password and invalid tag. Hosted and portable nested previews.
+
+### ZIP writer evaluation (2026-12-21)
+
+Pinned workspace versions: fflate 0.8.3 (MIT), zip.js 2.27.0 (BSD-3-Clause).
+The latter is already vendored for AES reading. Raw minified bundles in this
+build: 33 KiB vs 170 KiB; adding the writer need not add a package, but must
+not eagerly load the AES runtime or initialize workers for ordinary ZIPs.
+
+Fixture: UTF-8 `café.txt` = `"Docbench compare ".repeat(400)`, zero-byte
+`empty.txt`, `notes.txt` = `"second file"`. Level 6; existing Smart profile
+for fflate. One small correctness smoke, not a compression benchmark.
+
+| Writer | Output | Result |
+| --- | ---: | --- |
+| Docbench fflate | 419 B | zip.js reader: all three payloads match |
+| zip.js normal | 474 B | zip.js round-trip; Docbench tree and text preview pass |
+| zip.js forced ZIP64 | 694 B | Same; Docbench CRC-32 verified |
+| zip.js AES-256 | 624 B | Correct password: all three payloads match, Docbench AES authentication. Wrong password rejected by both. |
+
+zip.js writer exercised in Chromium 158, 390×844, with the vendored UMD
+runtime and `useWebWorkers: false`; candidate ZIPs imported through the
+portable Files picker. fflate round-trip in Node 24 with the real
+`packZip` adapter. Separate portable Chromium 390×844 / 1280×800 test:
+NFC/NFD filename selection → Pack selected ZIP → download → reopen both
+entries and verify distinct contents (#763).
+
+Decision: retain fflate; zip.js is the strongest candidate for **opt-in
+encrypted ZIP output**, not a blanket replacement. Forced ZIP64 is a small
+header interoperability smoke, not a >4 GiB writer test. Next gate: streaming
+sink, memory and output caps, cancellation/error paths, password handling
+(no persistence/telemetry), hosted CSP, and real-device mobile validation.
+Do not expose a WebMCP write tool before the user-visible workflow exists;
+never return passwords or raw file bytes via tool responses.
