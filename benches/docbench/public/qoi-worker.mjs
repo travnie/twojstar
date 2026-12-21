@@ -1,6 +1,8 @@
 import { decodeQoi, qoiDisplayPixels } from "./qoi-decode.mjs";
 
-globalThis.addEventListener("message", ({ data: input }) => {
+globalThis.addEventListener("message", (event) => {
+  if (event.origin !== "") return;
+  const input = event.data;
   try {
     const decoded = decodeQoi(new Uint8Array(input));
     const pixels = qoiDisplayPixels(decoded);
