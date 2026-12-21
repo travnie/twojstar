@@ -129,8 +129,8 @@ async function radioParadiseMetadata(channel: number): Promise<TrackMetadata> {
 
 export function parseStreamTitle(value: unknown): StreamTitle {
   const text = String(value || "").replace(/\0+$/g, "").trim();
-  // Lazy up to the closing "';" so apostrophes inside titles survive.
-  const match = text.match(/StreamTitle='([\s\S]*?)';/i);
+  // Lazy up to "';" (or a closing quote at the end) so apostrophes inside titles survive.
+  const match = text.match(/StreamTitle='([\s\S]*?)'(?:;|$)/i);
   const combined = (match?.[1] || "").trim();
   const separator = combined.indexOf(" - ");
   return separator > 0
@@ -140,7 +140,8 @@ export function parseStreamTitle(value: unknown): StreamTitle {
 
 // Many stations put their homepage in StreamUrl; only an image link counts as a cover.
 export function parseStreamArtwork(value: unknown): string {
-  const match = String(value || "").match(/StreamUrl='([\s\S]*?)';/i);
+  const text = String(value || "").replace(/\0+$/g, "");
+  const match = text.match(/StreamUrl='([\s\S]*?)'(?:;|$)/i);
   const url = safeRemoteUrl(match?.[1]);
   return url && /\.(?:jpe?g|png|webp)$/i.test(url.pathname) ? url.href : "";
 }

@@ -66,6 +66,8 @@ assert.equal(parseStreamArtwork(icy), "https://radio.example/artwork/ab.jpg");
 assert.equal(parseStreamArtwork("StreamTitle='x';StreamUrl='https://radio.example/';"), "");
 assert.equal(parseStreamArtwork("StreamTitle='x';StreamUrl='http://127.0.0.1/a.jpg';"), "");
 assert.equal(parseStreamArtwork("StreamTitle='x';"), "");
+assert.deepEqual(parseStreamTitle("StreamTitle='A - It''s'\0\0"), { artist: "A", title: "It''s" });
+assert.equal(parseStreamArtwork("StreamUrl='https://radio.example/a.png'\0"), "https://radio.example/a.png");
 assert.equal(decodeIcyMetadata(new TextEncoder().encode("Trentem\u00f8ller")), "Trentem\u00f8ller");
 assert.equal(decodeIcyMetadata(new Uint8Array([0x5a, 0xf6])), "Z\u00f6");
 
