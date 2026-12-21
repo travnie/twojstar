@@ -22,6 +22,12 @@ Gemini implementation and deeper Cloud workflows → [Google Dev Kit](../google-
 
 ## Surfaces
 
+[WebMCP](skills/chrome-web/references/webmcp.md),
+[browser verification](skills/chrome-web/references/browser-testing.md),
+[Media Session](skills/chrome-web/references/media-session.md) and
+[Android regression evidence](skills/android-compose/references/testing.md#emulator-or-device-regression-evidence)
+extend the existing Chrome and Android workflows.
+
 - **claude.ai chat / Cowork:** skills + the remote MCPs (each connected separately). Use Playwright Chromium for extension load tests when available.
 - **Claude Code / Codex:** same, plus `npx modern-web-guidance@latest` for Google's curated web guides. Developer Knowledge MCP search works without authorization (`answer_query` needs a key); an optional API key (`X-Goog-Api-Key`) belongs in the client's MCP config, never in this plugin. The four Cloud MCPs still need Google OAuth.
 

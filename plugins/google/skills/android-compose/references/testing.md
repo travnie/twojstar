@@ -14,6 +14,27 @@ Choose the smallest useful layer:
 
 Keep external services deterministic using fakes. Inspect screenshot diffs before accepting baselines. Discover actual tasks and execute the relevant suite; compile-only and dry-run results are not passed tests. Add coverage only when requested or required by the repository. Document repeatable commands in the existing project documentation rather than creating parallel instructions.
 
+## Emulator or device regression evidence
+
+1. Identify the running emulator or authorized device, app ID, build variant
+   and OS. Record baseline and candidate builds for comparisons. Use the
+   project's Gradle wrapper and the selected device from [Android CLI](cli.md).
+2. Reproduce a short journey. Capture the UI hierarchy and screenshot at the
+   first broken step, plus timestamped logcat for the app. Use a test account
+   or fixture where possible and omit credentials and unrelated device data.
+3. Choose the smallest performance capture. Frame timing or `gfxinfo` can
+   confirm jank. Use Perfetto for system scheduling, rendering or startup.
+   Use Simpleperf CPU sampling for sustained hot paths when the app/device
+   supports it. Use Android Studio Memory Profiler for suspected retention.
+4. Repeat on the same device, scenario and build type after the change.
+   Record whether the journey and measured symptom improved. Treat emulator
+   timing as a reproducible signal and verify device-specific claims on the
+   relevant physical hardware.
+
+[Test Android Apps](https://github.com/openai/plugins/tree/main/plugins/test-android-apps) ·
+[Perfetto](https://developer.android.com/tools/perfetto) ·
+[Android system tracing](https://developer.android.com/topic/performance/tracing)
+
 Docs: https://developer.android.com/training/testing and https://developer.android.com/studio/preview/compose-screenshot-testing .
 
 Source (reviewed snapshot): https://github.com/android/skills/tree/6daa53ef27fa2aa87827d183a85c06cedceca833/testing/testing-setup
