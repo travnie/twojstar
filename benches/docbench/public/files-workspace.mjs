@@ -920,9 +920,9 @@ async function showArchiveContents(file, format, revision, target, prepared = nu
     };
     reportStatus("Opening in specialist tool…");
     try {
-      const opened = await dispatchToTool(action, file, { doc: document, sheet: inspectorSheet, setStatus: reportStatus });
-      // Archives can be previewed in the modal dialog; don't leave it over the new workspace.
-      if (opened && dialog.open) dialog.close();
+      // Close the originating modal before activating the next workspace.
+      const sheet = dialog.contains(button) ? dialog : inspectorSheet;
+      await dispatchToTool(action, file, { doc: document, sheet, setStatus: reportStatus });
     } finally {
       openingTool = false;
       // The user may have moved to another entry meanwhile; refresh whichever button is live.
@@ -2239,6 +2239,8 @@ dialog.addEventListener("close", () => {
   dialogPosition.textContent = "";
   const focusTarget = dialogFocusReturn;
   dialogFocusReturn = null;
+  // A specialist handoff has already moved focus to its visible mode tab.
+  if (filesPanel.hidden) return;
   if (focusTarget instanceof HTMLElement && focusTarget.isConnected
     && !focusTarget.disabled && !focusTarget.closest("[hidden]")) focusTarget.focus();
   else if (!previewButton.disabled) previewButton.focus();

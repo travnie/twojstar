@@ -738,7 +738,7 @@
 
   document.addEventListener("docbench:activate-workspace", (event) => {
     const tab = modeTabs.find((item) => item.dataset.mode === event.detail?.mode);
-    if (tab) activateModeTab(tab);
+    if (tab) activateModeTab(tab, event.detail?.focus === true);
   });
 
   modeTabs.forEach((tab) => {

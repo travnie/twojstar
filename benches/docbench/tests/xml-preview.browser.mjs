@@ -638,6 +638,49 @@ frame.addEventListener("load", async () => {
       throw Error("Tool accepted removed files or insufficient input");
     }
 
+    document.documentElement.dataset.stage = "archive-specialist-handoff";
+    doc.getElementById("document-tab").click();
+    editor.value = "unsaved work";
+    editor.dispatchEvent(new win.Event("input", { bubbles: true }));
+    const archiveText = "first\\r\\nsecond\\r\\n";
+    const handoffZip = win.fflate.zipSync({ "source.txt": win.fflate.strToU8(archiveText) });
+    win.DocBenchFiles.importFile(new win.File([handoffZip], "handoff.zip"));
+    await until(() => filesPreview.querySelector('button[aria-label="Preview entry: source.txt"]'));
+    doc.getElementById("files-preview-open").click();
+    const modal = doc.getElementById("files-preview-dialog");
+    const modalBody = doc.getElementById("files-dialog-body");
+    const modalReady = async (find, stage) => {
+      for (let i = 0; i < 100; i++) {
+        const value = find();
+        if (value) return value;
+        await wait(50);
+      }
+      throw Error("Archive handoff UI did not settle: " + stage + " · " + modalBody.textContent.slice(0, 300));
+    };
+    (await modalReady(() => modalBody.querySelector('button[aria-label="Preview entry: source.txt"]'), "entry")).click();
+    const openEditor = await modalReady(() => [...modalBody.querySelectorAll("button")]
+      .find(button => button.textContent === "Open in text editor" && !button.disabled), "editor button");
+    const previousConfirm = win.confirm;
+    try {
+      win.confirm = () => false;
+      openEditor.click();
+      await modalReady(() => modalBody.querySelector('.files-zip-entry-preview [role="status"]')?.textContent === "File opening was canceled.", "cancel");
+      if (!modal.open || editor.value !== "unsaved work") throw Error("Canceled handoff replaced the document or dismissed the preview");
+      win.confirm = () => true;
+      let modalAtActivation = null;
+      doc.addEventListener("docbench:activate-workspace", () => { modalAtActivation = modal.open; }, { once: true });
+      openEditor.click();
+      await modalReady(() => !documentWorkspace.hidden && !modal.open, "activate");
+      await wait(50); // Allow the dialog close event to run and restore/release focus.
+      if (modalAtActivation !== false || editor.value !== "first\\nsecond\\n"
+        || doc.getElementById("eol-select").value !== "CRLF"
+        || doc.activeElement !== doc.getElementById("document-tab")) {
+        throw Error("Archive handoff lost EOL, modal order or keyboard focus");
+      }
+    } finally {
+      win.confirm = previousConfirm;
+    }
+
     delete document.documentElement.dataset.stage;
     document.documentElement.dataset.result = "passed";
   } catch (error) {
