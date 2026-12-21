@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Zip, ZipDeflate, ZipPassThrough, unzipSync } from "fflate";
 import { readZipIndex } from "../public/zip-index.mjs";
+import { createZipTree } from "../public/zip-tree.mjs";
+import { planZipExtraction } from "../public/zip-extract.mjs";
 import { ZIP_PACK_LIMITS, ZIP_PACK_PROFILES, zipCompressionFor,
   planZipEntries, createMemoryZipSink, packZip } from "../public/zip-pack.mjs";
 
@@ -38,6 +40,34 @@ test("ZIP packs selected local files with folder paths and collision-safe names"
   assert.equal(index.count, 5);
   assert.ok(index.entries.every((entry) => entry.safe && !entry.encrypted));
   assert.equal(updates.at(-1).filesDone, 5);
+});
+
+test("ZIP round trips canonically equivalent Unicode filenames without hiding entries", async () => {
+  const composed = "caf\u00e9.txt";
+  const decomposed = "cafe\u0301.txt";
+  const files = [source(composed, "first", "a"), source(decomposed, "second", "b")];
+  const result = await packZip(files, { zipApi, sink: createMemoryZipSink() });
+  const index = await readZipIndex(result.output);
+  const names = [composed, "cafe\u0301 (2).txt"];
+  assert.deepEqual(index.entries.map(entry => entry.name), names);
+  assert.equal(createZipTree(index.entries).skipped, 0);
+  assert.equal(planZipExtraction(index.entries).entries.length, 2);
+  const decoded = unzipSync(new Uint8Array(await result.output.arrayBuffer()));
+  assert.equal(new TextDecoder().decode(decoded[names[0]]), "first");
+  assert.equal(new TextDecoder().decode(decoded[names[1]]), "second");
+});
+
+test("ZIP rejects folder aliases, invisible names and paths too deep for its reader", () => {
+  const nfc = "caf\u00e9";
+  const nfd = "cafe\u0301";
+  for (const files of [
+    [source(nfc + "/a.txt", "a"), source(nfd + "/b.txt", "b")],
+    [source(nfc, "a"), source(nfd + "/b.txt", "b")],
+    [source(nfc + "/a.txt", "a"), source(nfd, "b")],
+  ]) assert.throws(() => planZipEntries(files), /Conflicting ZIP/);
+  for (const name of ["bad\u202ename.txt", "bad\u200bname.txt", "a/".repeat(20) + "b.txt"]) {
+    assert.throws(() => planZipEntries([source(name, "data")]), /Unsafe ZIP path/);
+  }
 });
 
 test("ZIP compression profiles produce valid stored/DEFLATE output", async () => {

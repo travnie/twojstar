@@ -29,7 +29,7 @@ function abortIfRequested(signal) {
   if (signal?.aborted) throw new DOMException("ZIP extraction canceled.", "AbortError");
 }
 
-function validDestinationPath(path) {
+export function validDestinationPath(path) {
   if (typeof path !== "string" || !path || path.startsWith("/") || path.startsWith("\\")
     || /^[a-z]:/iu.test(path) || path.length > 2048) return false;
   const segments = path.replaceAll("\\", "/").split("/");

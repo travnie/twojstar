@@ -267,7 +267,9 @@ const filesWorkspacePortable = [
   withoutExports(fileRouting),
   withoutExports(toolDispatch),
   withoutExports(tokenCounterCore),
-  withoutExports(zipPack.replaceAll("abortIfRequested", "zipPackAbortIfRequested")),
+  withoutExports(zipPack
+    .replace('import { validDestinationPath } from "./zip-extract.mjs";', "")
+    .replaceAll("abortIfRequested", "zipPackAbortIfRequested")),
   withoutExports(fileHash),
   withoutExports(gf16),
   // Top-level helper names are prefixed per module: the bundle shares one scope.
