@@ -129,12 +129,30 @@ async function radioParadiseMetadata(channel: number): Promise<TrackMetadata> {
 
 export function parseStreamTitle(value: unknown): StreamTitle {
   const text = String(value || "").replace(/\0+$/g, "").trim();
-  const match = text.match(/StreamTitle='([^']*)'/i);
+  // Lazy up to "';" (or a closing quote at the end) so apostrophes inside titles survive.
+  const match = text.match(/StreamTitle='([\s\S]*?)'(?:;|$)/i);
   const combined = (match?.[1] || "").trim();
   const separator = combined.indexOf(" - ");
   return separator > 0
     ? { artist: combined.slice(0, separator).trim(), title: combined.slice(separator + 3).trim() }
     : { artist: "", title: combined };
+}
+
+// Many stations put their homepage in StreamUrl; only an image link counts as a cover.
+export function parseStreamArtwork(value: unknown): string {
+  const text = String(value || "").replace(/\0+$/g, "");
+  // Anchored to a field boundary, so a title mentioning StreamUrl= is not taken for one.
+  const match = text.match(/(?:^|';)StreamUrl='([\s\S]*?)'(?:;|$)/i);
+  const url = safeRemoteUrl(match?.[1]);
+  return url && /\.(?:jpe?g|png|webp)$/i.test(url.pathname) ? url.href : "";
+}
+
+export function decodeIcyMetadata(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+  } catch {
+    return new TextDecoder("latin1").decode(bytes);
+  }
 }
 
 async function icyMetadata(request: Request, target: URL): Promise<TrackMetadata> {
@@ -183,7 +201,7 @@ async function icyMetadata(request: Request, target: URL): Promise<TrackMetadata
       bytes = next;
     }
     void reader.cancel();
-    const metadata = new TextDecoder("latin1").decode(bytes.slice(interval + 1, Math.min(required, bytes.byteLength)));
+    const metadata = decodeIcyMetadata(bytes.slice(interval + 1, Math.min(required, bytes.byteLength)));
     const parsed = parseStreamTitle(metadata);
     return {
       provider: "icy",
@@ -191,7 +209,7 @@ async function icyMetadata(request: Request, target: URL): Promise<TrackMetadata
       title: parsed.title,
       artist: parsed.artist,
       album: "",
-      artwork: "",
+      artwork: parseStreamArtwork(metadata),
       refreshAfter: 20,
     };
   } finally {
