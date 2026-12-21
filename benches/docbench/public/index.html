@@ -382,6 +382,12 @@
               <option value="maximum">Maximum</option>
             </select>
           </label>
+          <label class="files-zip-profile">Encryption
+            <select id="files-zip-encryption" aria-label="ZIP encryption">
+              <option value="none" selected>None</option>
+              <option value="aes256">AES-256</option>
+            </select>
+          </label>
           <button id="files-par2-create" class="button compact" type="button" disabled>Create PAR2</button>
           <label class="files-zip-profile">Redundancy
             <select id="files-par2-redundancy" aria-label="PAR2 redundancy">
@@ -497,6 +503,24 @@
         <button id="files-audio-close" class="button compact" type="button">Close player</button>
       </div>
     </section>
+
+    <dialog id="files-zip-password-dialog" class="files-zip-password-dialog" aria-labelledby="files-zip-password-title">
+      <form id="files-zip-password-form" method="dialog" autocomplete="off">
+        <h2 id="files-zip-password-title">Encrypt ZIP with AES-256</h2>
+        <p class="files-note">File contents are encrypted. File names remain visible. Keep your password safe; DocBench does not store it.</p>
+        <label>ZIP password
+          <input id="files-zip-export-password" type="password" maxlength="1024" required autocomplete="new-password">
+        </label>
+        <label>Confirm password
+          <input id="files-zip-export-confirm" type="password" maxlength="1024" required autocomplete="new-password">
+        </label>
+        <p id="files-zip-password-error" class="files-note files-error" role="status" hidden></p>
+        <div class="files-zip-password-actions">
+          <button id="files-zip-password-cancel" class="button compact" type="button">Cancel</button>
+          <button class="button compact primary" type="submit">Pack encrypted ZIP</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="files-preview-dialog" class="files-preview-dialog" aria-labelledby="files-dialog-name">
       <div class="files-dialog-header">

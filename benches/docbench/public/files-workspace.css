@@ -626,6 +626,32 @@
 }
 .files-list-grid .files-row { align-items: start; }
 .files-list-grid .files-item { min-height: 110px; }
+.files-zip-password-dialog {
+  width: min(440px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.files-zip-password-dialog::backdrop { background: rgb(0 0 0 / 77%); }
+.files-zip-password-dialog form { display: grid; gap: 12px; }
+.files-zip-password-dialog h2, .files-zip-password-dialog p { margin: 0; }
+.files-zip-password-dialog h2 { font-size: 1.15rem; }
+.files-zip-password-dialog label { display: grid; gap: 5px; font-size: .86rem; }
+.files-zip-password-dialog input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.files-zip-password-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
 .files-preview-dialog {
   width: min(94vw, 1060px);
   max-height: 90vh;

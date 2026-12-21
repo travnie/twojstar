@@ -693,6 +693,64 @@ frame.addEventListener("load", async () => {
     doc.getElementById("files-clear").click();
     if (filesPreview.querySelector("canvas")) throw Error("QOI preview survived clearing its archive");
 
+    document.documentElement.dataset.stage = "zip-aes-export";
+    win.DocBenchFiles.importFile(new win.File(["encrypted fixture"], "secret.txt"));
+    win.DocBenchFiles.importFile(new win.File([], "empty.txt"));
+    doc.getElementById("files-select-visible").click();
+    const encryption = doc.getElementById("files-zip-encryption");
+    const passwordDialog = doc.getElementById("files-zip-password-dialog");
+    const exportPassword = doc.getElementById("files-zip-export-password");
+    const confirmPassword = doc.getElementById("files-zip-export-confirm");
+    const oldAnchorClick = win.HTMLAnchorElement.prototype.click;
+    let encryptedZip;
+    try {
+      win.HTMLAnchorElement.prototype.click = function () {
+        if (this.download === "docbench-files-encrypted.zip") {
+          encryptedZip = win.fetch(this.href).then(response => response.blob());
+        } else oldAnchorClick.call(this);
+      };
+      encryption.value = "aes256";
+      doc.getElementById("files-pack-zip").click();
+      if (!passwordDialog.open) throw Error("ZIP password dialog did not open");
+      exportPassword.value = "fixture-password";
+      confirmPassword.value = "mismatch";
+      passwordDialog.querySelector('button[type="submit"]').click();
+      if (!passwordDialog.open || doc.getElementById("files-zip-password-error").hidden) {
+        throw Error("ZIP password confirmation did not reject mismatch");
+      }
+      confirmPassword.value = exportPassword.value;
+      passwordDialog.querySelector('button[type="submit"]').click();
+      if (passwordDialog.open || exportPassword.value || confirmPassword.value) {
+        throw Error("ZIP password fields were retained after submit");
+      }
+      const zipStatus = doc.getElementById("files-zip-status");
+      for (let i = 0; i < 200 && !zipStatus.textContent.includes("ZIP saved"); i++) await wait(50);
+      if (!encryptedZip || !zipStatus.textContent.includes("ZIP saved")) {
+        throw Error("Encrypted ZIP export failed: " + zipStatus.textContent);
+      }
+      const blob = await encryptedZip;
+      doc.getElementById("files-clear").click();
+      win.DocBenchFiles.importFile(new win.File([blob], "encrypted.zip"));
+      const target = 'button[aria-label="Preview entry: secret.txt"]';
+      await until(() => filesPreview.querySelector(target));
+      const key = filesPreview.querySelector('input[type="password"]');
+      if (!key || !filesPreview.querySelector('button[aria-label="Preview entry: empty.txt"]')) {
+        throw Error("Encrypted ZIP entries missing");
+      }
+      key.value = "wrong";
+      filesPreview.querySelector(target).click();
+      await until(() => filesPreview.textContent.includes("Incorrect ZIP password"));
+      filesPreview.querySelector(".files-zip-entry-preview button").click();
+      key.value = "fixture-password";
+      filesPreview.querySelector(target).click();
+      await until(() => filesPreview.textContent.includes("ZIP AES authenticated"));
+      if (!filesPreview.textContent.includes("encrypted fixture")) throw Error("ZIP AES round trip changed contents");
+    } finally {
+      win.HTMLAnchorElement.prototype.click = oldAnchorClick;
+      encryption.value = "none";
+      doc.getElementById("files-clear").click();
+    }
+
     document.documentElement.dataset.stage = "archive-specialist-handoff";
     doc.getElementById("document-tab").click();
     editor.value = "unsaved work";

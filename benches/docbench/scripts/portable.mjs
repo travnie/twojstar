@@ -187,7 +187,7 @@ const filesController = filesWorkspace
   .replace('import { isTextFile, resolveFileTool } from "./file-routing.mjs";', "")
   .replace('import { dispatchToTool } from "./tool-dispatch.mjs";', "")
   .replace('import { countDocumentStats } from "./token-counter-core.mjs";', "")
-  .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip } from "./zip-pack.mjs";', "")
+  .replace('import { ZIP_PACK_LIMITS, planZipEntries, createMemoryZipSink, packZip, packZipAes } from "./zip-pack.mjs";', "")
   .replace('import { sha256File, findDuplicateGroups } from "./file-hash.mjs";', "")
   .replace('import { createPar2 } from "./par2-create.mjs";', "")
   .replace('import { createPar2Workspace, isPar2FileName, par2BaseName, par2WorkspaceCapabilities } from "./par2-workspace.mjs";', "")
@@ -280,7 +280,7 @@ const filesWorkspacePortable = [
   withoutExports(toolDispatch),
   withoutExports(tokenCounterCore),
   withoutExports(zipPack
-    .replace('import { validDestinationPath } from "./zip-extract.mjs";', "")
+    .replace('import { validDestinationPath, createZipAesWorker } from "./zip-extract.mjs";', "")
     .replaceAll("abortIfRequested", "zipPackAbortIfRequested")),
   withoutExports(fileHash),
   withoutExports(gf16),

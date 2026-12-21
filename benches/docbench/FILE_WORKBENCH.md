@@ -580,14 +580,15 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     cancellation. See the [QOI decoder evaluation](#qoi-decoder-evaluation-2026-12-21).
     Native JPEG XL first; no JXL WASM adoption.
 
+14. **Optional AES export.** Keep the bounded fflate writer for normal ZIPs;
+    optional AES-256 output via the existing zip.js worker, same validated
+    selection, compression profiles, sinks, progress and cancellation.
+    Hosted and portable; native streaming save or bounded download fallback.
+    File contents encrypted; names visible, no stored password or ZIP64 output.
+    See [ZIP writer evaluation](#zip-writer-evaluation-2026-12-21).
+
 ### Proposed order
 
-14. **Optional AES export.** Keep the bounded fflate writer for normal ZIPs;
-    evaluate an explicit zip.js AES-256 export profile using the same validated
-    selection, sink, progress and cancellation path.
-    See [ZIP writer evaluation](#zip-writer-evaluation-2026-12-21).
-    Gate: encrypted export under hosted CSP and portable builds, native save and
-    download fallback, and abort/error cleanup.
 15. **Deep media inspection.** Compare Mediabunny against MediaInfo.js and
     music-metadata for useful missing fields; keep one metadata adapter.
 
