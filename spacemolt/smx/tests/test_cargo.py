@@ -23,7 +23,8 @@ class FakeBackend:
 
     def json(self, args, *, timeout=None):
         self.json_calls.append(args)
-        return BackendResult(self.code, "official error\n" if self.code else "", ""), self.payload
+        streams = ("official error\n", "retry warning\n") if self.code else ("", "")
+        return BackendResult(self.code, *streams), self.payload
 
 
 def payload(text=BROKEN, **extra):
@@ -50,6 +51,11 @@ class CargoTests(unittest.TestCase):
             _, out, _ = run(FakeBackend(body), ["cargo"])
             self.assertEqual(out, body["result"] + "\n")
 
+    def test_overloaded_hold_has_no_negative_space(self):
+        body = {"result": BROKEN, "structuredContent": {"ship": {"cargo_used": 120, "cargo_capacity": 100}}}
+        _, out, _ = run(FakeBackend(body), ["cargo"])
+        self.assertIn("120/100 used, 0 available.", out)
+
     def test_notifications_are_kept(self):
         rows = [
             {"msg_type": "chat_message", "data": {"sender": "Musek", "content": "hi\x1b"}},
@@ -62,8 +68,8 @@ class CargoTests(unittest.TestCase):
 
     def test_failure_keeps_exit_code_and_message(self):
         code, out, err = run(FakeBackend({"error": {"code": "x"}}, code=1), ["cargo"])
-        self.assertEqual((code, out), (1, ""))
-        self.assertIn("official error", err)
+        self.assertEqual((code, out), (1, "official error\n"))
+        self.assertIn("retry warning", err)
 
     def test_explicit_and_json_forms_stay_passthrough(self):
         for argv in (["get_cargo"], ["cargo", "--json"]):

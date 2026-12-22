@@ -1203,14 +1203,14 @@ def _cargo_header(payload: dict[str, Any], text: str) -> str:
     used, capacity = ship.get("cargo_used"), ship.get("cargo_capacity")
     if type(used) is not int or type(capacity) is not int:
         return text
-    return CARGO_HEADER_RE.sub(f"Cargo: {used}/{capacity} used, {capacity - used} available.", text, count=1)
+    return CARGO_HEADER_RE.sub(f"Cargo: {used}/{capacity} used, {max(capacity - used, 0)} available.", text, count=1)
 
 
 def _cargo_text(backend: Backend) -> BackendResult:
     """Text `cargo` with the header taken from the same response's ship block."""
     result, payload = backend.json(["get_cargo"])
     if result.returncode != 0 or (isinstance(payload, dict) and payload.get("error")):
-        return BackendResult(result.returncode or 1, "", result.stderr or result.stdout)
+        return BackendResult(result.returncode or 1, result.stdout, result.stderr)
     text = payload.get("result") if isinstance(payload, dict) else None
     if not isinstance(text, str):
         return result
