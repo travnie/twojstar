@@ -18,7 +18,7 @@ Google developer platforms with live docs. Replaces the `android` plugin (uninst
 | Skill `chrome-web` | Manifest V3 extensions (runtime traps, permissions, side panel, userScripts), Chrome Web Store publishing, Baseline-aware web platform APIs. `scripts/check_mv3.py` static check + headless Chromium load test |
 | Skill `google-developer-knowledge` | Focused document retrieval over the no-auth MCP, REST fallback, and on-demand upstream skill discovery |
 
-Gemini implementation and deeper Cloud workflows → [Google Dev Kit](../google-dev-kit/README.md). If not installed, use the relevant live upstream skill via `google-developer-knowledge`.
+Gemini implementation and deeper Cloud workflows → the relevant live upstream skill via `google-developer-knowledge`.
 
 ## Surfaces
 

@@ -22,7 +22,8 @@ TARGET = ROOT / ".claude-plugin/marketplace.json"
 # Claude Code disallows names beginning with "claude-". Preserve the display name.
 CLAUDE_NAMES: dict[str, str] = {}
 # Append-only history of Claude plugin ids, so existing installs migrate instead of breaking.
-RENAMES = {"devkit-claude": "allin", "claudin": "allin", "szwajcar": "allin", "github-ops": "github"}
+RENAMES = {"devkit-claude": "allin", "claudin": "allin", "szwajcar": "allin", "github-ops": "github",
+           "openai-dev-kit": "allin", "google-dev-kit": "google", "desktop-commander": None}
 
 
 LISTING_URLS = {
