@@ -64,6 +64,11 @@ User-agent: DuckDuckBot
 User-agent: DuckAssistBot
 User-agent: YandexBot
 User-agent: YandexFavicons
+User-agent: QwantBot
+User-agent: SeznamBot
+User-agent: MojeekBot
+User-agent: SeekportBot
+User-agent: search.marginalia.nu
 User-agent: CCBot
 User-agent: SemanticScholarBot
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
