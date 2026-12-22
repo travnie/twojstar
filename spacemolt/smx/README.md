@@ -92,7 +92,7 @@ smx spacemolt_shipping/reclaim shipment_id=...  # Explicit recovery mutation
 
 1. **Live v2 wins.** Official v2 CLI/OpenAPI and live game state outrank local cards.
 2. **No second auth/API stack.** `smx` composes official commands instead of reimplementing mechanics, retries or response models.
-   JSON that `smx` composes or parses (`nearby`, `missions`, `sell-all`, `--fields`, ...) omits the response's `session` block, whose ID is a bearer token. Passthrough output, including `--json`, is the official client's, unchanged.
+   JSON that `smx` composes or parses (`nearby`, `missions`, `sell-all`, `--fields`, ...) omits the response's `session` block, whose ID is a bearer token. Passthrough output, including `--json`, is the official client's, unchanged. One exception: plain `smx cargo` (also under `watch`) rewrites the server-rendered capacity header, which reads `0/0`, from the same response's `ship` block, and prints notifications in compact form; `smx get_cargo` stays raw.
 3. **No fuzzy auto-execution.** Unknown commands may get suggestions, never automatic correction.
 4. **Live knowledge first.** `smx guide TOPIC` queries the official server before using a bundled card. `--live` requires the server; `--offline` forces a local snapshot. The upstream guide index remains dynamic.
 5. **MCP roles stay separate.** Docs MCP is for development; the full v2 preset is for gameplay.
@@ -232,7 +232,7 @@ smx backend status
 smx doctor --online
 smx backend check
 smx backend update
-smx backend update --version 1.5.151
+smx backend update --version 1.5.166
 smx backend rollback
 ```
 
@@ -240,7 +240,7 @@ Managed updates only use official `SpaceMolt/client-v2` releases. Before replaci
 
 Each update keeps the replaced binary next to the managed one. `rollback` swaps the two, so running it twice undoes it. `update --version X` installs that exact official release, including downgrades; plain `update` only moves forward.
 
-`status` and `check` distinguish the last **binary-tested** backend (v1.5.93) from the latest **source-reviewed** upstream release (v1.5.151). `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
+`status` and `check` show the last **binary-tested** backend and the latest **source-reviewed** upstream release. `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
 
 In a terminal, a command that needs the missing backend offers to install it. Non-interactive callers get an error instead and never trigger a download.
 

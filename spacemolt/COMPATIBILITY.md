@@ -1,5 +1,14 @@
 # SpaceMolt compatibility audit
 
+## Upstream follow-up (2026-12-22)
+
+- Official game server v0.820.1 (published changelog); official client-v2 v1.5.166 (mirrored release binary).
+- Server `result` text for `get_cargo` reads `Cargo: 0/0 used, 0 available.` while the same response's `ship.cargo_used`/`cargo_capacity` are right; the official CLI prints the text verbatim. SMX 0.3.8 corrects that header for `smx cargo` and `smx watch cargo`; `get_cargo` and `--json` stay raw.
+- Changelog since v0.800.1 (2026-12-17: gate power and defenses, harvester drones, pirate treaties, wrecked gate ends) needs no SMX command change; reached through passthrough. Jettison risk note now says docked jettison destroys items.
+- Contract check clean against the live OpenAPI; every path `watch` accepts is a read.
+- Binary-tested and source-reviewed baseline 1.5.166. Review basis: shipped bundle output code, live OpenAPI and changelog; no tag-to-tag source diff.
+- Smoke: read-only commands on an already logged-in pilot (`status`, `cargo`, `nearby`, `missions`, `route`, `survive`, `autodock` preview, `sell-all --dry-run`, `watch`, `inbox --peek`, `guide --live`). No game mutation.
+
 ## Upstream follow-up (2026-12-13)
 
 - Official game server v0.783.1 (published changelog); official client-v2 v1.5.151 (release and generated OpenAPI). Client changes since v1.5.135: spec syncs, plus array/object arguments sent as JSON (v1.5.150).
