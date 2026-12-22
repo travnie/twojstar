@@ -21,7 +21,7 @@ Desktop render settings are process-local in this proof. Closing the companion r
 
 ## Run
 
-From `intent-keyboard/` with Java 17 available:
+From `intent-keyboard/` with Java 17 or newer available:
 
 ```sh
 gradle :platforms:desktop:run

@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
@@ -15,9 +16,16 @@ kotlin {
         }
         minSdk = libs.versions.androidMinSdk.get().toInt()
         withHostTest { }
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
 
-    jvm("desktop")
+    // Bytecode stays 17 whatever JDK runs Gradle: the distZip must start on Java 17.
+    jvm("desktop") {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xjdk-release=17")
+        }
+    }
 
     val xcframeworkName = "IntentKeyboardCore"
     val xcframework = XCFramework(xcframeworkName)
