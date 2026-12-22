@@ -10,7 +10,7 @@
     "pretest": "node build-skills.js"
   },
   "devDependencies": {
-    "wrangler": "4.175.0",
-    "js-yaml": "5.6.0"
+    "wrangler": "4.176.0",
+    "js-yaml": "5.6.1"
   }
 }
