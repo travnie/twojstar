@@ -427,8 +427,9 @@ test("weather discovery routes do not require storage", async () => {
       assert.match(body, /Content-Signal: ai-train=yes, search=yes, ai-input=yes/);
       assert.match(body, /User-agent: OAI-SearchBot/);
       assert.match(body, /User-agent: Claude-SearchBot/);
-      assert.match(body, /User-agent: Claude-Agent/);
-      assert.match(body, /User-agent: Claude-Web/);
+      assert.match(body, /^User-agent: Claude-Agent$/m);
+      assert.match(body, /^User-agent: Claude-Web$/m);
+      assert.match(body, /^User-agent: Google-Agent$/m);
       assert.match(body, /User-agent: PerplexityBot/);
     }
     if (path === "/webmcp.js") {
