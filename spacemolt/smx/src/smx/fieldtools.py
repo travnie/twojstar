@@ -33,7 +33,7 @@ HIGH_SIGNAL = re.compile(r"(?:^|[^a-z])(complete|completed|completion|failed|fai
 RISK_NOTES = {
     "attack": ["Starts a fight. Check police_level and escape options first."],
     "buy": ["auto_list=true may create a buy order and charge a listing fee for the unfilled part."],
-    "jettison": ["Dumps cargo into space. Mid-flight cargo is lost."],
+    "jettison": ["Dumps cargo into space; docked, it is destroyed. Mid-flight cargo is lost."],
     "jump": ["Spends fuel and time. Run `smx route` first."],
     "scrap_ship": ["Permanently destroys a stored ship."],
     "self_destruct": ["Destroys the active ship and leaves a wreck."],

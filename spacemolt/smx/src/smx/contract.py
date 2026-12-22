@@ -29,7 +29,12 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
             "player.id", "player.username", "player.credits",
         ),
     },
-    "spacemolt/get_cargo": {"response": ("cargo[].item_id", "cargo[].item_name", "cargo[].quantity")},
+    "spacemolt/get_cargo": {
+        "response": (
+            "cargo[].item_id", "cargo[].item_name", "cargo[].quantity",
+            "ship.cargo_used", "ship.cargo_capacity",
+        ),
+    },
     "spacemolt/get_notifications": {
         "request": ("clear", "limit"),
         "response": (

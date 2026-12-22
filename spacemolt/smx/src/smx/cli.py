@@ -979,7 +979,7 @@ def cmd_watch(backend: Backend, argv: list[str]) -> int:
                 if rc != 0:
                     return rc
             else:
-                result = backend.run(official_args)
+                result = _cargo_text(backend) if command_args == ["cargo"] else backend.run(official_args)
                 if result.stdout:
                     sys.stdout.write(result.stdout)
                     if not result.stdout.endswith("\n"):
@@ -1191,12 +1191,49 @@ Environment:
     )
 
 
+# Server renders `result` as "Cargo: 0/0 used, 0 available." on every ship; the official CLI prints it verbatim.
+CARGO_HEADER_RE = re.compile(r"^Cargo: \d+/\d+ used, \d+ available\.", re.MULTILINE)
+
+
+def _cargo_header(payload: dict[str, Any], text: str) -> str:
+    content = unwrap_payload(payload)
+    ship = content.get("ship") if isinstance(content, dict) else None
+    if not isinstance(ship, dict):
+        return text
+    used, capacity = ship.get("cargo_used"), ship.get("cargo_capacity")
+    if type(used) is not int or type(capacity) is not int:
+        return text
+    return CARGO_HEADER_RE.sub(f"Cargo: {used}/{capacity} used, {capacity - used} available.", text, count=1)
+
+
+def _cargo_text(backend: Backend) -> BackendResult:
+    """Text `cargo` with the header taken from the same response's ship block."""
+    result, payload = backend.json(["get_cargo"])
+    if result.returncode != 0 or (isinstance(payload, dict) and payload.get("error")):
+        return BackendResult(result.returncode or 1, "", result.stderr or result.stdout)
+    text = payload.get("result") if isinstance(payload, dict) else None
+    if not isinstance(text, str):
+        return result
+    # JSON mode skips the official notification printing; keep every event.
+    lines = []
+    for row in payload.get("notifications") or []:
+        if not isinstance(row, dict):
+            continue
+        data = row.get("data")
+        message = data.get("message") if isinstance(data, dict) else None
+        if not isinstance(message, str) or not message:
+            message = json.dumps(data, ensure_ascii=False)
+        lines.append(f"[{clean(str(row.get('msg_type') or row.get('type') or 'unknown'))}] {clean(message)}")
+    lines.append(_cargo_header(payload, text))
+    return BackendResult(0, "\n".join(lines) + "\n", result.stderr)
+
+
 def _passthrough(backend: Backend, argv: list[str], fields: list[str] | None = None) -> int:
     command = normalize_command(argv[0])
     command = ALIASES.get(command, command)
     if fields:
         return _project_backend_payload(backend, [command, *argv[1:]], fields)
-    result = backend.run([command, *argv[1:]])
+    result = _cargo_text(backend) if argv == ["cargo"] else backend.run([command, *argv[1:]])
     if result.stdout:
         sys.stdout.write(result.stdout)
     if result.stderr:
