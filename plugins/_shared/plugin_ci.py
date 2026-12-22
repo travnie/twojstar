@@ -22,11 +22,8 @@ PLUGINS = {
     "claudesign": ("plugins/claudesign", "shared"),
     "allin": ("plugins/allin", "shared"),
     "cloudflare": ("plugins/cloudflare", "shared"),
-    "desktop-commander": ("plugins/desktop-commander", "shared"),
     "github": ("plugins/github", "shared"),
     "google": ("plugins/google", "shared"),
-    "google-dev-kit": ("plugins/google-dev-kit", "google"),
-    "openai-dev-kit": ("plugins/openai-dev-kit", "openai"),
     "spacemolt": ("plugins/spacemolt", "spacemolt"),
 }
 
@@ -35,14 +32,11 @@ PACKAGE_SCRIPTS = {
     "claudesign": "plugins/_shared/package_plugin.py",
     "allin": "plugins/_shared/package_plugin.py",
     "cloudflare": "plugins/_shared/package_plugin.py",
-    "desktop-commander": "plugins/_shared/package_plugin.py",
     "github": "plugins/_shared/package_plugin.py",
     "google": "plugins/_shared/package_plugin.py",
-    "google-dev-kit": "plugins/google-dev-kit/scripts/package_plugin.py",
-    "openai-dev-kit": "plugins/openai-dev-kit/scripts/package_plugin.py",
     "spacemolt": "spacemolt/scripts/package_plugin.py",
 }
-SHARED_PACKAGES = {"claudesign", "allin", "cloudflare", "desktop-commander", "github", "google"}
+SHARED_PACKAGES = {"claudesign", "allin", "cloudflare", "github", "google"}
 COMMON_CHANGES = {
     ".github/workflows/plugin-packages.yml",
     ".agents/plugins/marketplace.json",
@@ -72,8 +66,6 @@ def changed_packages(paths: set[str]) -> list[str]:
     if paths & {"spacemolt/scripts/package_plugin.py", "spacemolt/scripts/test_plugin_package.py",
                  "plugins/_shared/host_overlays.py"}:
         chosen.add("spacemolt")
-    if "plugins/_shared/host_overlays.py" in paths:
-        chosen.update({"google-dev-kit", "openai-dev-kit"})
     return sorted(chosen)
 
 
@@ -159,8 +151,6 @@ def build(plugin: str, upload_root: Path) -> None:
     source, kind = PLUGINS[plugin]
     requirements = {
         "shared": "plugins/_shared/requirements.txt",
-        "google": "plugins/google-dev-kit/requirements.txt",
-        "openai": "plugins/openai-dev-kit/requirements.txt",
     }.get(kind)
     if requirements:
         run(sys.executable, "-m", "pip", "install", "-r", requirements)
@@ -169,13 +159,8 @@ def build(plugin: str, upload_root: Path) -> None:
         run(sys.executable, "-m", "unittest", "discover", "-s", "plugins/_shared", "-p", "test_app_bindings.py", "-v")
     if plugin == "allin":
         run(sys.executable, "-m", "unittest", "discover", "-s", "plugins/allin/tests", "-v")
-    if kind == "google":
-        run(sys.executable, "-m", "unittest", "discover", "-s", "plugins/google-dev-kit/tests", "-v")
     if kind == "spacemolt":
         run(sys.executable, "-m", "unittest", "discover", "-s", "spacemolt/scripts", "-p", "test_plugin_package.py", "-v")
-    if kind == "openai":
-        run(sys.executable, "plugins/openai-dev-kit/skills/chatgpt-plugin-builder/scripts/validate_plugin.py", source)
-        run(sys.executable, "-m", "unittest", "discover", "-s", "plugins/openai-dev-kit/tests", "-v")
 
     with tempfile.TemporaryDirectory() as tmp:
         zip_path = Path(tmp) / (plugin + ".zip")

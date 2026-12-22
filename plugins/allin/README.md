@@ -20,7 +20,7 @@ Install it and ask: "how do Claude Code hooks block a tool call?", "does Cowork 
 | `mdn-docs` — `https://mcp.mdn.mozilla.net/` | MDN Web Docs (HTML, CSS, JS, Web APIs, HTTP) and browser compatibility data; experimental at Mozilla |
 | `google-developer` — `https://developerknowledge.googleapis.com/mcp` | Google developer docs: Android, Chrome, Firebase, Flutter, Gemini API, Cloud. Tools: `search_documents`, `get_documents`. `answer_query` needs an API key or OAuth, so anonymous use is search + get |
 
-`openai-docs` uses the same official endpoint as OpenAI Dev Kit. Verify
+`openai-docs` is OpenAI's official docs endpoint. Verify
 connection reuse or registered App bindings in the target host.
 
 ## Building something
@@ -54,9 +54,7 @@ OpenAI Dev Kit consolidation (Nov 2026): focused API/Codex workflows in
 `docs-lookup/references/`; OpenAI scaffolds and validator in
 `plugin-dev/scripts/`; build and MCP Apps reference notes in
 `plugin-dev/references/openai-kit/`. Existing four skill IDs and seven endpoints
-stay unchanged. AllIn is authoritative for fixes and new features. The
-standalone OpenAI Dev Kit is a frozen compatibility package pending retirement;
-do not duplicate changes there.
+stay unchanged. The standalone OpenAI Dev Kit is retired.
 
 ## twojstar package
 

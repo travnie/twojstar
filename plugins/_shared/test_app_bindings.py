@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = runpy.run_path(str(ROOT / "plugins/_shared/package_plugin.py"))
-SOURCES = ("cloudflare", "desktop-commander", "github")
+SOURCES = ("cloudflare", "github")
 MULTI_SERVER = ("google",)
 SKILLS_ONLY = ("claudesign",)
 

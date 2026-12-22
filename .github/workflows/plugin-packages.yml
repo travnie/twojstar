@@ -32,11 +32,8 @@ on:
           - claudesign
           - allin
           - cloudflare
-          - desktop-commander
           - github
           - google
-          - google-dev-kit
-          - openai-dev-kit
           - spacemolt
 
 concurrency:
