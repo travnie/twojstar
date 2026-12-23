@@ -577,8 +577,10 @@ frame.addEventListener("load", async () => {
     }
     // FFmpeg 7.1.6: anullsrc=r=8000:cl=mono, 0.25 s; libopus / wavpack,
     // title=Café 测试, replaygain_track_gain=-6.5 dB. No external files.
-    for (const [name, data, container, codec] of [
+    for (const [name, data, container, codec, duration = "0.25 s"] of [
       ["metadata.opus", "T2dnUwACAAAAAAAAAAD0Z5msAAAAANkKdIkBE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAPRnmawBAAAAGIGhegF0T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAwAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1cxIAAAB0aXRsZT1DYWbDqSDmtYvor5UdAAAAcmVwbGF5Z2Fpbl90cmFja19nYWluPS02LjUgZEJPZ2dTAAQYMAAAAAAAAPRnmawCAAAARdOwHA0DAwMDAwMDAwMDAwMDmP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+", "Ogg", "opus"],
+      // Two seconds, FFmpeg -page_duration 100000: >13 Ogg pages.
+      ["metadata-many-pages.opus", "T2dnUwACAAAAAAAAAACvJOnRAAAAALD8IY0BE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAK8k6dEBAAAAO6dA0gF0T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAwAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1cxIAAAB0aXRsZT1DYWbDqSDmtYvor5UdAAAAcmVwbGF5Z2Fpbl90cmFja19nYWluPS02LjUgZEJPZ2dTAADAEgAAAAAAAK8k6dECAAAAC11jVwUHBgYGBggL5jsjq2AICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAACAJQAAAAAAAK8k6dEDAAAAZzt/RQUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MAAEA4AAAAAAAAryTp0QQAAAA7JykKBQYGBgYGCAissw7GCAissw7GCAissw7GCAissw7GCAissw7GT2dnUwAAAEsAAAAAAACvJOnRBQAAAMOZQykFBgYGBgYICKyzDsYICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAADAXQAAAAAAAK8k6dEGAAAAOFqNLQUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MAAIBwAAAAAAAAryTp0QcAAADtpl2ZBQYGBgYGCAissw7GCAissw7GCAissw7GCAissw7GCAissw7GT2dnUwAAQIMAAAAAAACvJOnRCAAAAOl2Bw8FBgYGBgYICKyzDsYICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAAAAlgAAAAAAAK8k6dEJAAAATNlB+QUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MAAMCoAAAAAAAAryTp0QoAAAAUf2A8BQYGBgYGCAissw7GCAissw7GCAissw7GCAissw7GCAissw7GT2dnUwAAgLsAAAAAAACvJOnRCwAAAN9RXxkFBgYGBgYICKyzDsYICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAABAzgAAAAAAAK8k6dEMAAAAAsiAkwUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MAAADhAAAAAAAAryTp0Q0AAABgv8eVBQYGBgYGCAissw7GCAissw7GCAissw7GCAissw7GCAissw7GT2dnUwAAwPMAAAAAAACvJOnRDgAAAEJ25/AFBgYGBgYICKyzDsYICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAACABgEAAAAAAK8k6dEPAAAA26LiCAUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MAAEAZAQAAAAAAryTp0RAAAACSMbG4BQYGBgYGCAissw7GCAissw7GCAissw7GCAissw7GCAissw7GT2dnUwAAACwBAAAAAACvJOnREQAAACbuxEwFBgYGBgYICKyzDsYICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAADAPgEAAAAAAK8k6dESAAAABCfkKQUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MAAIBRAQAAAAAAryTp0RMAAABEsMUrBQYGBgYGCAissw7GCAissw7GCAissw7GCAissw7GCAissw7GT2dnUwAAQGQBAAAAAACvJOnRFAAAALvJfKUFBgYGBgYICKyzDsYICKyzDsYICKyzDsYICKyzDsYICKyzDsZPZ2dTAAAAdwEAAAAAAK8k6dEVAAAAcOdDgAUGBgYGBggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MABDh4AQAAAAAAryTp0RYAAACWCk6MAQYICKyzDsY=", "Ogg", "opus", "2.00 s"],
       ["metadata.wv", "d3Zway4AAAAQBAAA0AcAAAAAAADQBwAABBiAAL+FH3oCAAMABAAFAwAAAAAAAIoCAAD/Bz0AQVBFVEFHRVjQBwAAewAAAAMAAAAAAACgAAAAAAAAAAAMAAAAAAAAAHRpdGxlAENhZsOpIOa1i+ivlQcAAAAAAAAAcmVwbGF5Z2Fpbl90cmFja19nYWluAC02LjUgZEIMAAAAAAAAAGVuY29kZXIATGF2ZjYxLjcuMTAzQVBFVEFHRVjQBwAAewAAAAMAAAAAAACAAAAAAAAAAAA=", "WavPack", "WavPack"],
     ]) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
@@ -590,7 +592,7 @@ frame.addEventListener("load", async () => {
         [row.querySelector("dt").textContent, row.querySelector("dd").textContent]));
       if (values.Container !== container || values.Title !== "Café 测试"
         || !values["Audio 1"]?.includes(codec) || values["ReplayGain track"] !== "-6.5 dB"
-        || values.Duration !== "0.25 s") {
+        || values.Duration !== duration) {
         throw Error(name + " metadata mismatch: " + JSON.stringify(values));
       }
       const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);

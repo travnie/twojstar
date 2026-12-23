@@ -127,14 +127,14 @@ function readMediaRange(file) {
   };
 }
 
-async function readAudioDetails(file, range, includeCover) {
+async function readAudioDetails(file, range, includeCover, duration = false) {
   const { musicMetadataReader } = await import("/vendor/metadata-music.mjs");
   const source = new Blob([file], { type: file.type });
   // parseBlob's random-access tokenizer reads via Blob.slice. Charge every
   // requested range to the SAME budget as Mediabunny, without copying the file.
   Object.defineProperty(source, "slice", { value: range });
   return musicMetadataReader.parseBlob(source, {
-    duration: false,
+    duration,
     skipCovers: !includeCover,
     maxMemoryAllocation: MAX_COVER_BYTES,
     maxMetadataEntries: 256,
@@ -241,7 +241,10 @@ async function readMedia(file) {
     let additional = [];
     if (tracks.length === 1 && tracks[0].isAudioTrack()) {
       try {
-        const audio = await readAudioDetails(file, range, false);
+        // Ogg duration needs the final granule position; use the bounded tail
+        // lookup only when the primary reader did not report a duration.
+        const needsOggDuration = marker.startsWith("OggS") && !Number.isFinite(duration);
+        const audio = await readAudioDetails(file, range, false, needsOggDuration);
         if (!audio.format.hasAudio) throw new Error("No audio details.");
         if (!Number.isFinite(duration)) duration = audio.format.duration;
         additional = audioDetailFields(audio);
