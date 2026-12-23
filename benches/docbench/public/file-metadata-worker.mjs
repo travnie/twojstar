@@ -1,3 +1,5 @@
+import { videoDiagnosticFields } from "./video-diagnostics.mjs";
+
 const MAX_MEDIA_READ_BYTES = 24 * 1024 * 1024;
 const MAX_COVER_BYTES = 2 * 1024 * 1024;
 const MAX_TRACKS = 16;
@@ -222,7 +224,7 @@ async function readMedia(file) {
     };
   }
 
-  const { Input, ALL_FORMATS, CustomSource } = await import("/vendor/metadata-mediabunny.mjs");
+  const { Input, ALL_FORMATS, CustomSource, EncodedPacketSink } = await import("/vendor/metadata-mediabunny.mjs");
   const source = new CustomSource({
     getSize: () => file.size,
     read: async (start, end) => new Uint8Array(await range(start, end).arrayBuffer()),
@@ -278,6 +280,7 @@ async function readMedia(file) {
         additional = [["Additional audio details", "Unavailable (parser or read limit)"]];
       }
     }
+    const videoDetails = fields(await videoDiagnosticFields(tracks.slice(0, MAX_TRACKS), EncodedPacketSink));
     return {
       fields: [
         ...fields([
@@ -296,6 +299,7 @@ async function readMedia(file) {
           ...trackFields,
         ]),
         ...additional,
+        ...videoDetails,
       ],
       cover: pickCover(metadata.images || []),
       truncated: tracks.length > MAX_TRACKS,

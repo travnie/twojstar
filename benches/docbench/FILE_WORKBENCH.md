@@ -593,10 +593,16 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     Hosted and portable; WebMCP reuses the visible metadata adapter. No WASM
     or CSP change, no tag writes. See the [media evaluation](#media-inspection-evaluation-2026-12-23).
 
+16. **Bounded video diagnostics.** Coded geometry, pixel aspect, flip,
+    sampled presentation-timestamp cadence and interval range, packet count
+    and container key flags. First four listed video tracks; local metadata
+    only, no decoder, WASM or new dependency. See the
+    [video timing evaluation](#video-timing-evaluation-2026-12-23).
+
 ### Proposed order
 
-No additional numbered slice selected. Revisit video diagnostics, playback
-and format-specific gaps only with real fixtures and a useful UI.
+Revisit audio waveform/channel diagnostics and playback or format-specific
+gaps with real fixtures and a useful UI.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
@@ -821,3 +827,40 @@ adapter output, artwork retained, no cover bytes in tool response. Desktop
 physical Android, Firefox and Safari not tested. Portable regression adds
 tiny Opus/WavPack fixtures, multi-page Opus duration, WavPack 5.1, plus existing WAV
 and JPEG inspection.
+
+
+### Video timing evaluation (2026-12-23)
+
+Mediabunny 1.66.8; compare existing `computeFrameRateMetrics` with
+`EncodedPacketSink` metadata-only reads against FFmpeg 7.1.6 and ffprobe.
+Synthetic black 32×24 AVC MP4 (B-frames) and VP9 WebM. No decoding.
+
+- 25 fps (8 AVC or 10 VP9 packets): 40 ms PTS gaps.
+- 30000/1001 fps AVC, SAR 2:1: 29.97 fps, 33.37 ms gaps,
+  coded 32×24 / display 64×24.
+- Irregular AVC (select n%5 = 0 or 1): 10 packets,
+  10.71 fps from PTS span, 40–160 ms gaps. Full-file ffprobe average
+  125/11 fps includes the last frame duration; distinct metrics.
+- One frame: library best guess 12,800 fps (track time resolution);
+  selected adapter reports insufficient timestamps.
+- 310-frame CFR AVC: a strict 256-packet decode prefix left a reorder
+  gap (24.71 fps, 40–160 ms); bounded lookahead sampled 259 packets
+  (25 fps, 40 ms). Library also probed 259.
+
+Decision: use sequential metadata-only packet reads with a hard cap, not
+an uncapped frame-rate heuristic. Target 256, at most 288 retrieved packets
+per video track; stop on a later presentation timestamp if possible.
+First four listed video tracks, shared 1.5 s soft sampling deadline and
+existing 24 MiB range / 10 s worker limits. Sort distinct timestamps;
+cadence = (distinct count − 1) / (last − first). Show min/max timestamp
+gaps, sample size and container-marked key count; no claim of full-file
+CFR/VFR, keyframe verification, corruption detection or playback support.
+Decode-order prefix may still omit reordered timestamps; identify it as a
+sample, never report cadence if the reorder lookahead or time cap is hit.
+No invented FPS on zero-span or single-frame input. Optional failures
+retain the primary metadata; the same UI and WebMCP fields are bounded.
+
+Hosted worker with production CSP and offline portable in Chromium;
+all six original media fixtures and shared adapter checked at 390×844.
+Unit tests: duplicates, zero/one PTS, reordered prefix, packet/time caps,
+track cap and independent parser failure. No physical-device coverage.

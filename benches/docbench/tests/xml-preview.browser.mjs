@@ -8,6 +8,7 @@ import { qoiAllOps, qoiFixture } from "./qoi-fixture.mjs";
 import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
 import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fixture.mjs";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
+import { videoFixtures } from "./video-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
   .replace("<body>", `<body><script>
@@ -601,6 +602,23 @@ frame.addEventListener("load", async () => {
       const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);
       if (!result.ok || result.fields.some(([label, value]) => values[label] !== value) || "cover" in result) {
         throw Error(name + " shared metadata adapter mismatch");
+      }
+    }
+    for (const { name, data, expected } of ${JSON.stringify(videoFixtures)}) {
+      const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
+      for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
+      if (readMetadata.hidden) throw Error(name + " video metadata action missing");
+      readMetadata.click();
+      for (let i = 0; i < 160 && readMetadata.disabled; i++) await wait(25);
+      const values = Object.fromEntries([...embedded.children].map(row =>
+        [row.querySelector("dt").textContent, row.querySelector("dd").textContent]));
+      for (const [label, value] of Object.entries(expected)) {
+        if (values[label] !== value) throw Error(name + " diagnostic mismatch: " + JSON.stringify(values));
+      }
+      const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);
+      if (!result.ok || result.fields.length !== Object.keys(values).length
+          || result.fields.some(([label, value]) => values[label] !== value)) {
+        throw Error(name + " video diagnostics adapter mismatch");
       }
     }
     win.DocBenchFiles.importFile(new win.File([decodeFixture("/9j/4AAQSkZJRgABAQAAAQABAAD/4QCARXhpZgAATU0AKgAAAAgAAgESAAMAAAABAAYAAIdpAAQAAAABAAAAJgAAAAAABJADAAIAAAAUAAAAXJARAAIAAAAHAAAAcKACAAMAAAACACAAAKADAAMAAAACABQAAAAAAAAyMDI1OjA3OjA2IDEwOjQ1OjEyACswMjowMAAA/9sAQwAIBgYHBgUIBwcHCQkICgwUDQwLCwwZEhMPFB0aHx4dGhwcICQuJyAiLCMcHCg3KSwwMTQ0NB8nOT04MjwuMzQy/9sAQwEJCQkMCwwYDQ0YMiEcITIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIy/8AAEQgAFAAgAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8A56iiivRPfCiiigAooooAKKKKAP/Z")], "metadata.jpg", { type: "image/jpeg" }));
