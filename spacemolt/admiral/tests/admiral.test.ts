@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ADMIRAL_UI_URI } from "../src/mcp-server.js";
-import { createAdmiralHttpServer } from "../src/server.js";
+import { createAdmiralHttpServer, decideBindAddress } from "../src/server.js";
 import { inspectSkillsCatalog, readSkillFileText } from "../src/skills-catalog.js";
 import { AdmiralEngine } from "../src/spacemolt-client.js";
 
@@ -319,6 +320,159 @@ test("HTTP + MCP Streamable HTTP server exposes UI resource, icons, SEP-2640 ski
     assert.equal("snapshot" in cmdSc, false);
     assert.equal("skills" in cmdSc, false);
   } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("decideBindAddress picks the bind host and fails closed without a token", () => {
+  // Default: loopback, no refusal.
+  assert.deepEqual(decideBindAddress({}), { host: "127.0.0.1", error: null });
+
+  // Explicit loopback HOST is fine without a token.
+  assert.deepEqual(decideBindAddress({ HOST: "127.0.0.1" }), { host: "127.0.0.1", error: null });
+  assert.deepEqual(decideBindAddress({ HOST: "::1" }), { host: "::1", error: null });
+  assert.deepEqual(decideBindAddress({ HOST: "localhost" }), { host: "localhost", error: null });
+
+  // Cloud Run (K_SERVICE) binds 0.0.0.0 and requires the token.
+  const cloudRunNoToken = decideBindAddress({ K_SERVICE: "admiral" });
+  assert.equal(cloudRunNoToken.host, "0.0.0.0");
+  assert.ok(cloudRunNoToken.error);
+  assert.deepEqual(decideBindAddress({ K_SERVICE: "admiral", ADMIRAL_TOKEN: "secret" }), {
+    host: "0.0.0.0",
+    error: null,
+  });
+
+  // Explicit non-loopback HOST without a token is refused; HOST wins over K_SERVICE.
+  const explicitNoToken = decideBindAddress({ HOST: "0.0.0.0" });
+  assert.equal(explicitNoToken.host, "0.0.0.0");
+  assert.ok(explicitNoToken.error);
+  assert.deepEqual(decideBindAddress({ HOST: "0.0.0.0", ADMIRAL_TOKEN: "secret" }), {
+    host: "0.0.0.0",
+    error: null,
+  });
+  assert.equal(decideBindAddress({ HOST: "192.168.0.5", K_SERVICE: "admiral" }).host, "192.168.0.5");
+  assert.ok(decideBindAddress({ HOST: "192.168.0.5", K_SERVICE: "admiral" }).error);
+});
+
+test("HTTP server enforces ADMIRAL_TOKEN (Bearer/Basic) and rejects foreign Host without a token", async () => {
+  const savedToken = process.env.ADMIRAL_TOKEN;
+  const engine = new AdmiralEngine();
+  const server = createAdmiralHttpServer(engine);
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+
+  // node:http so the Host header can be set explicitly (fetch forbids it).
+  const rawGet = (headers: Record<string, string>) =>
+    new Promise<{ status: number; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port: (server.address() as AddressInfo).port,
+          path: "/.well-known/ard.json",
+          method: "GET",
+          headers,
+        },
+        (res) => {
+          res.resume();
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers }));
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+
+  try {
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+    const TOKEN = "test-admiral-token";
+
+    process.env.ADMIRAL_TOKEN = TOKEN;
+
+    // Missing credentials: 401 with WWW-Authenticate.
+    const missing = await fetch(`${base}/.well-known/ard.json`);
+    assert.equal(missing.status, 401);
+    assert.equal(missing.headers.get("www-authenticate"), 'Basic realm="Admiral", charset="UTF-8"');
+
+    // Wrong Bearer token: 401.
+    const wrongBearer = await fetch(`${base}/.well-known/ard.json`, {
+      headers: { authorization: "Bearer wrong-token" },
+    });
+    assert.equal(wrongBearer.status, 401);
+
+    // Correct Bearer token: 200.
+    const goodBearer = await fetch(`${base}/.well-known/ard.json`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    assert.equal(goodBearer.status, 200);
+
+    // Correct Basic auth (token as password, any user name): 200.
+    const goodBasic = await fetch(`${base}/.well-known/ard.json`, {
+      headers: { authorization: `Basic ${Buffer.from(`browser:${TOKEN}`).toString("base64")}` },
+    });
+    assert.equal(goodBasic.status, 200);
+
+    // Wrong Basic password: 401.
+    const wrongBasic = await fetch(`${base}/.well-known/ard.json`, {
+      headers: { authorization: `Basic ${Buffer.from("browser:wrong-token").toString("base64")}` },
+    });
+    assert.equal(wrongBasic.status, 401);
+
+    // 401 happens before the handler runs: engine state unchanged.
+    const unauthorizedPost = await fetch(`${base}/api/admiral/captains/select`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ captainId: "cap-nebula-2" }),
+    });
+    assert.equal(unauthorizedPost.status, 401);
+    assert.equal(engine.getActiveCaptain().id, "cap-solarian-1");
+
+    // The token is never accepted in the URL.
+    const urlToken = await fetch(`${base}/.well-known/ard.json?token=${TOKEN}`);
+    assert.equal(urlToken.status, 401);
+
+    // Preflight (OPTIONS) works without credentials and allows Authorization.
+    const preflight = await fetch(`${base}/api/admiral/command`, {
+      method: "OPTIONS",
+      headers: { origin: base, "access-control-request-method": "POST" },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), base);
+    assert.ok(preflight.headers.get("access-control-allow-headers")?.includes("Authorization"));
+
+    // A 401 for an allowed cross-origin request keeps its CORS headers.
+    const crossOrigin401 = await fetch(`${base}/.well-known/ard.json`, {
+      headers: { origin: base },
+    });
+    assert.equal(crossOrigin401.status, 401);
+    assert.equal(crossOrigin401.headers.get("access-control-allow-origin"), base);
+
+    // With the token set, a non-loopback Host is served when auth passes (Cloud Run).
+    const cloudRunHost = await rawGet({ host: "admiral.example.run.app", authorization: `Bearer ${TOKEN}` });
+    assert.equal(cloudRunHost.status, 200);
+
+    // Without a token, a foreign Host is rejected (DNS rebinding); loopback passes.
+    delete process.env.ADMIRAL_TOKEN;
+
+    const foreignHost = await rawGet({ host: "evil.example" });
+    assert.equal(foreignHost.status, 403);
+
+    const loopbackHost = await rawGet({ host: `127.0.0.1:${port}` });
+    assert.equal(loopbackHost.status, 200);
+
+    const localhostHost = await rawGet({ host: `localhost:${port}` });
+    assert.equal(localhostHost.status, 200);
+
+    const ipv6Host = await rawGet({ host: `[::1]:${port}` });
+    assert.equal(ipv6Host.status, 200);
+
+    // No token and no credentials needed on a loopback Host.
+    const noAuthLoopback = await fetch(`${base}/.well-known/ard.json`);
+    assert.equal(noAuthLoopback.status, 200);
+  } finally {
+    if (savedToken === undefined) delete process.env.ADMIRAL_TOKEN;
+    else process.env.ADMIRAL_TOKEN = savedToken;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
