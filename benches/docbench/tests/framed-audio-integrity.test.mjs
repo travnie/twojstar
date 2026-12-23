@@ -58,6 +58,15 @@ test("ID3 extents: malformed, truncated and large leading tags are not decoded a
   });
 });
 
+test("AAC ADTS sync and an ID3 tag alone do not identify MP3", async () => {
+  const adts = Uint8Array.from([0xff, 0xf1, 0x50, 0x80, 0x02, 0x1f, 0xfc, 0, 0, 0]);
+  assert.deepEqual(await inspect(adts), {});
+  const id3 = fixture("cbr.mp3").subarray(0, 63);
+  assert.deepEqual(await inspect(id3, adts), {
+    "ID3v2 bounds": "1 leading tag · 63 bytes skipped; contents not checked",
+  });
+});
+
 test("MP3 prefix has a hard frame cap; free-format bitrate is explicitly unsupported", async () => {
   const data = fixture("cbr.mp3").subarray(271, 479);
   const result = await inspect(...Array.from({ length: 257 }, () => data));
