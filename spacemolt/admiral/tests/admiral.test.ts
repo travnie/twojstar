@@ -13,6 +13,10 @@ import { AdmiralEngine } from "../src/spacemolt-client.js";
 
 const ADMIRAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+// A developer's exported settings must not change what the tests see.
+delete process.env.ADMIRAL_TOKEN;
+delete process.env.ADMIRAL_ALLOWED_ORIGINS;
+
 test("Multi-host plugin manifests and icon assets match Anthropic, OpenAI/Codex, and Gemini/Antigravity schemas", async () => {
   const readJson = async (rel: string) =>
     JSON.parse(await readFile(path.join(ADMIRAL_ROOT, rel), "utf8")) as Record<string, unknown>;
@@ -452,6 +456,15 @@ test("HTTP server enforces ADMIRAL_TOKEN (Bearer/Basic) and rejects foreign Host
     // With the token set, a non-loopback Host is served when auth passes (Cloud Run).
     const cloudRunHost = await rawGet({ host: "admiral.example.run.app", authorization: `Bearer ${TOKEN}` });
     assert.equal(cloudRunHost.status, 200);
+    assert.equal(cloudRunHost.headers.vary, "Origin");
+
+    // On a public Host a loopback Origin is foreign.
+    const localPage = await rawGet({
+      host: "admiral.example.run.app",
+      origin: "http://localhost:5173",
+      authorization: `Bearer ${TOKEN}`,
+    });
+    assert.equal(localPage.status, 403);
 
     // Without a token, a foreign Host is rejected (DNS rebinding); loopback passes.
     delete process.env.ADMIRAL_TOKEN;

@@ -181,7 +181,8 @@ function resolveRequestOrigin(req: IncomingMessage): string | null | false {
     const originPort = url.port || (url.protocol === "https:" ? "443" : "80");
     if (port ? port === originPort : url.port === "") return trimmed;
   }
-  if (LOOPBACK_HOSTNAMES.has(url.hostname.toLowerCase())) return trimmed;
+  // Only on a loopback Host: a hosted instance must not trust pages from the visitor's machine.
+  if (LOOPBACK_HOSTNAMES.has(hostname) && LOOPBACK_HOSTNAMES.has(url.hostname.toLowerCase())) return trimmed;
   return false;
 }
 
@@ -212,6 +213,9 @@ export function createAdmiralHttpServer(engine = new AdmiralEngine()): http.Serv
       const url = new URL(req.url || "/", `http://${host}`);
       const method = (req.method || "GET").toUpperCase();
 
+      // Every response depends on Origin, including ones without it (cacheable assets).
+      res.setHeader("Vary", "Origin");
+
       const requestOrigin = resolveRequestOrigin(req);
       if (requestOrigin === false) {
         // Reject before reading the body or running any handler, for every method.
@@ -233,7 +237,6 @@ export function createAdmiralHttpServer(engine = new AdmiralEngine()): http.Serv
           // An allowed cross-origin request keeps its CORS headers on the 401.
           if (requestOrigin !== null) {
             res.setHeader("Access-Control-Allow-Origin", requestOrigin);
-            res.setHeader("Vary", "Origin");
           }
           setCorsHeaders(res);
           res.statusCode = 401;
@@ -257,7 +260,6 @@ export function createAdmiralHttpServer(engine = new AdmiralEngine()): http.Serv
         // Set before routing so every response path (JSON, SSE via the MCP
         // transport, static files) inherits the reflected origin.
         res.setHeader("Access-Control-Allow-Origin", requestOrigin);
-        res.setHeader("Vary", "Origin");
       }
 
       if (method === "OPTIONS") {
