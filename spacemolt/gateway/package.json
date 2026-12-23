@@ -7,10 +7,15 @@
     "check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
     "test": "node --test tests/*.test.js",
-    "pretest": "node build-skills.js"
+    "pretest": "node build-skills.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "pretypecheck": "node build-skills.js"
   },
   "devDependencies": {
-    "wrangler": "4.176.0",
-    "js-yaml": "5.6.1"
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "26.6.12",
+    "js-yaml": "5.6.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.176.0"
   }
 }

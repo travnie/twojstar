@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import test from "node:test";
-import worker from "../worker.js";
+import worker from "../worker.ts";
 
 const env = {BRIDGE_TOKEN:"test-token"};
 const version = "2026-07-28";

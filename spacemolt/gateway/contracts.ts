@@ -1,5 +1,38 @@
 // Pure gateway contracts: command policy, daily allowlist, MCP tool schemas, response helpers.
-// No I/O here; worker.js owns sessions and game calls. Imported directly by tests.
+// No I/O here; worker.ts owns sessions and game calls. Imported directly by tests.
+
+// Untrusted JSON (game API, model output, request bodies): exactly what JSON.parse can
+// produce. Shape unknown until the runtime checks in this file narrow it.
+export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
+// Defensive-read view of an untrusted object. The gateway only reads these through
+// optional chains and typeof/Array.isArray guards, so viewing untrusted data as a
+// JsonObject changes no runtime behaviour; the guards do the real narrowing.
+export interface JsonObject { [key: string]: JsonValue }
+
+export interface BuyLimits { maxQuantity: number; maxCredits: number }
+// Only the vars buyLimits reads; the Worker Env carries them plus everything else.
+export interface BuyLimitEnv { BUY_SAFE_MAX_QUANTITY?: unknown; BUY_SAFE_MAX_CREDITS?: unknown }
+
+export interface Rejection {
+  error: string;
+  status: number;
+  total_cost?: number;
+  max_credits?: number;
+}
+
+export interface McpToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
+export interface McpTool {
+  name: string;
+  description: string;
+  annotations: McpToolAnnotations;
+  inputSchema: JsonObject;
+}
 
 export const GATEWAY_HARD_DENY = new Set(["self_destruct"]);
 
@@ -44,35 +77,36 @@ export const DEFENSIVE_BATTLE_ACTIONS = new Set(["retreat","stance","target","re
 export const DEFENSIVE_STANCES = new Set(["fire","evade","brace","flee"]);
 
 // Upstream refused the command itself (bad args, no fuel, ...): not retryable, report as 4xx.
-export function gameRejection(error) {
-  const match = /^(game_error|game_http_4(?!01|03|29)\d\d|command_not_allowed)(?::(.*))?$/s.exec(String(error?.message || ""));
+export function gameRejection(error: unknown): string | null {
+  const match = /^(game_error|game_http_4(?!01|03|29)\d\d|command_not_allowed)(?::(.*))?$/s.exec(String((error as {message?: unknown} | null)?.message || ""));
   if (!match) return null;
   const detail = String(match[2] || match[1]).trim();
   return /^[a-z0-9_]{1,64}$/i.test(detail) ? detail.toLowerCase() : "rejected";
 }
 
-export function sc(input) {
-  return input?.structuredContent ?? input?.data?.structuredContent ?? input?.result?.structuredContent ?? input;
+export function sc(input: JsonValue | undefined): JsonObject | null | undefined {
+  const obj = input as JsonObject | null;
+  return (obj?.structuredContent ?? ((obj?.data) as JsonObject | null)?.structuredContent ?? ((obj?.result) as JsonObject | null)?.structuredContent ?? input) as JsonObject | null | undefined;
 }
 
-export function currentLocation(input) {
+export function currentLocation(input: JsonValue): JsonObject {
   const status = sc(input);
-  return status?.location || status?.state?.location || status?.structuredContent?.location || {};
+  return (status?.location || ((status?.state) as JsonObject | null)?.location || ((status?.structuredContent) as JsonObject | null)?.location || {}) as JsonObject;
 }
 
-export function isDocked(input) {
+export function isDocked(input: JsonValue): boolean {
   const loc = currentLocation(input);
   if (typeof loc.docked === "boolean") return loc.docked;
   const status = sc(input);
-  const ship = status?.ship || status?.state?.ship || status?.structuredContent?.ship || {};
+  const ship = (status?.ship || ((status?.state) as JsonObject | null)?.ship || ((status?.structuredContent) as JsonObject | null)?.ship || {}) as JsonObject;
   if (typeof ship.docked === "boolean") return ship.docked;
   return Boolean(loc.docked_at || loc.dockedAt);
 }
 
-export function findDockTargets(root, excludeId) {
-  const seen = new Set();
-  const found = [];
-  function walk(node) {
+export function findDockTargets(root: JsonValue | undefined, excludeId: string | undefined): string[] {
+  const seen = new Set<JsonValue>();
+  const found: string[] = [];
+  function walk(node: JsonValue | undefined): void {
     if (node == null || typeof node !== "object" || seen.has(node)) return;
     seen.add(node);
     if (!Array.isArray(node)) {
@@ -84,13 +118,13 @@ export function findDockTargets(root, excludeId) {
         return;
       }
     }
-    for (const key of Object.keys(node)) walk(node[key]);
+    for (const key of Object.keys(node)) walk((node as JsonObject)[key]);
   }
   walk(root);
   return found;
 }
 
-export function mcpTools() {
+export function mcpTools(): McpTool[] {
   return [
     {
       name:"spacemolt_state",
@@ -128,7 +162,7 @@ export function mcpTools() {
   ];
 }
 
-export function isDefensiveBattleAction(action, payload) {
+export function isDefensiveBattleAction(action: string, payload: JsonObject | null | undefined): boolean {
   if (!DEFENSIVE_BATTLE_ACTIONS.has(action)) return false;
   if (action !== "stance") return true;
   // Grouped spacemolt_battle/stance takes `id`; the flat battle dispatcher takes `stance`.
@@ -136,20 +170,20 @@ export function isDefensiveBattleAction(action, payload) {
   return stances.length > 0 && stances.every((value) => DEFENSIVE_STANCES.has(String(value)));
 }
 
-export function buyLimits(env) {
+export function buyLimits(env: BuyLimitEnv | null | undefined): BuyLimits {
   return {
     maxQuantity:positiveInt(env?.BUY_SAFE_MAX_QUANTITY, BUY_DEFAULT_MAX_QUANTITY, 100_000),
     maxCredits:positiveInt(env?.BUY_SAFE_MAX_CREDITS, BUY_DEFAULT_MAX_CREDITS, 10_000_000)
   };
 }
 
-export function isCappedBuy(tool, payload, limits) {
+export function isCappedBuy(tool: string, payload: JsonObject | null | undefined, limits: BuyLimits): boolean {
   const qty = payload?.quantity;
   return tool === "spacemolt" && payload?.auto_list !== true &&
-    Number.isInteger(qty) && qty >= 1 && qty <= limits.maxQuantity;
+    Number.isInteger(qty) && (qty as number) >= 1 && (qty as number) <= limits.maxQuantity;
 }
 
-export function isSafeAction(tool, action, payload, env) {
+export function isSafeAction(tool: string, action: string, payload: JsonObject | null | undefined, env: BuyLimitEnv | null | undefined): boolean {
   if (action === "buy") return isCappedBuy(tool, payload, buyLimits(env));
   // get_notifications clears the queue unless clear:false is passed.
   if (action === "get_notifications") return payload?.clear === false;
@@ -159,7 +193,7 @@ export function isSafeAction(tool, action, payload, env) {
   return SAFE_ACTIONS.has(action);
 }
 
-export function commandRejection(tool, action, allowIrreversible, payload, env) {
+export function commandRejection(tool: string, action: string, allowIrreversible: unknown, payload: JsonObject | null | undefined, env: BuyLimitEnv | null | undefined): Rejection | null {
   action = String(action || "");
   // The flat battle dispatcher carries the real action in payload.action (e.g. self_destruct).
   const nested = action === "battle" ? String(payload?.action || "") : "";
@@ -173,7 +207,7 @@ export function commandRejection(tool, action, allowIrreversible, payload, env) 
 
 export const DAILY_HARD_DENY = new Set(["self_destruct","attack","hunt","jettison","abandon_mission","scrap_ship","refit_ship","buy_listed_ship","commission_ship","sell_ship_to_order","leave_faction","disband","transfer_ownership"]);
 
-export const DAILY_ALLOWED = {
+export const DAILY_ALLOWED: Record<string, string[]> = {
   spacemolt: [
     "get_status","get_state","get_player","get_location","get_queue","get_system","get_poi",
     "get_base","get_ship","get_cargo","get_skills","get_achievements","get_active_missions",
@@ -192,7 +226,7 @@ export const DAILY_ALLOWED = {
 
 // Why a planner decision is outside the daily allowlist; null when allowed. Specific so the
 // planner can correct the call instead of repeating it.
-export function dailyBlockReason(tool, action, args) {
+export function dailyBlockReason(tool: string, action: string, args: JsonObject | null | undefined): string | null {
   if (DAILY_HARD_DENY.has(action)) return `${action} is never allowed`;
   if (action === "captains_log_add" || action === "captains_log_delete") {
     return "the gateway writes the single [autopilot] log entry; put the next step in the finish reason";
@@ -207,9 +241,9 @@ export function dailyBlockReason(tool, action, args) {
   if (tool === "spacemolt_social" && action === "chat") {
     const ch = String(args?.target || "");
     if (["private","faction","local","system"].indexOf(ch) < 0) return "chat target must be private, faction, local or system";
-    if (typeof args?.content !== "string" || !args.content) return "chat needs non-empty string content";
-    if ([...args.content].length > 500) return "chat content exceeds 500 characters";
-    if (ch === "private" && (typeof args.target_id !== "string" || !args.target_id)) {
+    if (typeof args?.content !== "string" || !(args as JsonObject).content) return "chat needs non-empty string content";
+    if ([...(args as JsonObject).content as string].length > 500) return "chat content exceeds 500 characters";
+    if (ch === "private" && (typeof (args as JsonObject).target_id !== "string" || !(args as JsonObject).target_id)) {
       return "private chat needs target_id (one recipient player name or ID per message)";
     }
   }
@@ -217,9 +251,9 @@ export function dailyBlockReason(tool, action, args) {
     return "only defensive battle actions are allowed";
   }
   if ((action === "travel" || action === "jump") && (!args || !args.id)) return `${action} needs args.id`;
-  if (action === "complete_mission" && (typeof args?.id !== "string" || !args.id)) return "complete_mission needs args.id (the active mission_id)";
-  if (action === "find_route" && (typeof args?.id !== "string" || !args.id)) return "find_route needs args.id (system, POI or base id; search_systems finds ids)";
-  if (action === "accept_mission" && (typeof args?.id !== "string" || !args.id)) return "accept_mission needs args.id (a mission_id from get_missions)";
+  if (action === "complete_mission" && (typeof args?.id !== "string" || !(args as JsonObject).id)) return "complete_mission needs args.id (the active mission_id)";
+  if (action === "find_route" && (typeof args?.id !== "string" || !(args as JsonObject).id)) return "find_route needs args.id (system, POI or base id; search_systems finds ids)";
+  if (action === "accept_mission" && (typeof args?.id !== "string" || !(args as JsonObject).id)) return "accept_mission needs args.id (a mission_id from get_missions)";
   if ((action === "refuel" || action === "repair") && args?.quantity != null) {
     const qty = Number(args.quantity);
     if (!isFinite(qty) || qty < 0 || qty > 200) return `${action} quantity must be 0-200`;
@@ -236,26 +270,26 @@ const DAILY_READ_ACTIONS = new Set([
 ]);
 
 // Identity of a read call: key order in args must not matter.
-export function dailyReadKey(tool, action, args) {
-  const canon = (value) => {
+export function dailyReadKey(tool: string, action: string, args: JsonObject | null | undefined): string {
+  const canon = (value: JsonValue): JsonValue => {
     if (Array.isArray(value)) return value.map(canon);
     if (value && typeof value === "object") {
-      return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canon(value[key])]));
+      return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canon((value as JsonObject)[key])]));
     }
     return value;
   };
   return JSON.stringify([tool, action, canon(args || {})]);
 }
 
-export function isDailyRead(tool, action) {
+export function isDailyRead(tool: string, action: string): boolean {
   return action.startsWith("get_") || DAILY_READ_ACTIONS.has(action);
 }
 
-export function dailyAllowed(tool, action, args) {
+export function dailyAllowed(tool: string, action: string, args: JsonObject | null | undefined): boolean {
   return dailyBlockReason(tool, action, args) === null;
 }
 
-export function positiveInt(raw, fallback, max) {
+export function positiveInt(raw: unknown, fallback: number, max: number): number {
   const value = String(raw || "").trim();
   if (!/^\d+$/.test(value)) return fallback;
   const parsed = Number.parseInt(value, 10);
@@ -264,24 +298,24 @@ export function positiveInt(raw, fallback, max) {
 }
 
 // Actual fill above the credit cap (price moved after the estimate); null when within it.
-export function buyFillOverCap(result, env) {
+export function buyFillOverCap(result: JsonValue, env: BuyLimitEnv | null | undefined): {total_cost: number; max_credits: number} | null {
   const {maxCredits} = buyLimits(env);
-  const total = sc(result)?.details?.total_cost;
-  return Number.isFinite(total) && total > maxCredits ? {total_cost:total, max_credits:maxCredits} : null;
+  const total = ((sc(result)?.details) as JsonObject | null)?.total_cost;
+  return Number.isFinite(total) && (total as number) > maxCredits ? {total_cost:total as number, max_credits:maxCredits} : null;
 }
 
-export function buyEstimateRejection(estimate, env) {
+export function buyEstimateRejection(estimate: JsonValue, env: BuyLimitEnv | null | undefined): Rejection | null {
   const {maxCredits} = buyLimits(env);
   // Number.isFinite without coercion: null, "", false or [] must not read as 0 credits.
   const total = sc(estimate)?.total_cost;
   if (!Number.isFinite(total)) return {error:"buy_estimate_unavailable", status:409};
-  if (total > maxCredits) return {error:"buy_over_safe_limit", status:409, total_cost:total, max_credits:maxCredits};
+  if ((total as number) > maxCredits) return {error:"buy_over_safe_limit", status:409, total_cost:total as number, max_credits:maxCredits};
   return null;
 }
 
 // Planner reply -> one decision. Strips <think> and an outer code fence (fences inside
 // string values stay); a JSON array (model batching actions) yields its first object.
-export function parsePlannerDecision(text) {
+export function parsePlannerDecision(text: unknown): JsonObject {
   let cleaned = String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   let value = tryJson(cleaned);
   if (value === undefined) {
@@ -310,36 +344,39 @@ export function parsePlannerDecision(text) {
   return value;
 }
 
-function tryJson(text) {
-  try { return JSON.parse(text); } catch { return undefined; }
+function tryJson(text: string): JsonValue | undefined {
+  try { return JSON.parse(text) as JsonValue; } catch { return undefined; }
 }
 
 // Active mission count from a get_status result (live 0.65x: missions.active); also accepts
 // get_active_missions-like shapes. null when unknown, so the caller fails closed.
-export function activeMissionCount(status) {
+export function activeMissionCount(status: JsonValue): number | null {
   const root = sc(status);
-  for (const candidate of [root?.missions?.active, root?.active_missions, root?.active]) {
+  for (const candidate of [((root?.missions) as JsonObject | null)?.active, root?.active_missions, root?.active]) {
     if (Array.isArray(candidate)) return candidate.length;
   }
   return null;
 }
 
+export interface StationRoute { steps: string[]; targetPoi: string; targetSystem: string }
+
 // Station-bound route from a find_route result: only these jumps may run, so a trip never
 // ends in a system the autopilot did not choose a dock in. Fails closed (null) on any
 // missing/odd field. knownBases: base/station ids seen in this run's game data.
-export function stationRoute(result, requestedId, knownBases, maxJumps) {
+export function stationRoute(result: JsonValue, requestedId: JsonValue, knownBases: Set<string>, maxJumps: number): StationRoute | null {
   const root = sc(result);
   if (!root?.found || typeof root.target_poi !== "string" || !root.target_poi || !Array.isArray(root.route)) return null;
   if (!knownBases.has(String(requestedId))) return null;
   const total = root.total_jumps;
-  if (!Number.isInteger(total) || total < 0 || total > maxJumps || root.route.length !== total + 1) return null;
+  if (!Number.isInteger(total) || (total as number) < 0 || (total as number) > maxJumps || root.route.length !== (total as number) + 1) return null;
   const need = root.estimated_fuel, have = root.fuel_available, perJump = root.fuel_per_jump;
   if (![need, have, perJump].every(Number.isFinite)) return null;
   // Keep one jump of fuel spare on arrival.
-  if (need + perJump > have) return null;
-  const steps = [];
+  if ((need as number) + (perJump as number) > (have as number)) return null;
+  const steps: string[] = [];
   for (const step of root.route.slice(1)) {
-    const id = step?.via_wormhole ? step.entrance_poi : step?.system_id;
+    const s = step as JsonObject | null;
+    const id = s?.via_wormhole ? s.entrance_poi : s?.system_id;
     if (typeof id !== "string" || !id) return null;
     steps.push(id);
   }
@@ -347,15 +384,15 @@ export function stationRoute(result, requestedId, knownBases, maxJumps) {
 }
 
 // Station/base ids mentioned anywhere in a game result.
-export function baseIdsIn(value) {
-  const ids = new Set();
+export function baseIdsIn(value: JsonValue): Set<string> {
+  const ids = new Set<string>();
   const text = JSON.stringify(value ?? null);
   for (const m of text.matchAll(/"(?:base_id|home_base|issuing_base_id|docked_at)":"([^"]+)"/gu)) ids.add(m[1]);
   return ids;
 }
 
 // Age of Gremlin's newest entry vs maxAgeMs: true = recent, false = stale, null = unknown.
-export function planIsRecent(createdAt, nowMs, maxAgeMs) {
+export function planIsRecent(createdAt: JsonValue | undefined, nowMs: number, maxAgeMs: number): boolean | null {
   const raw = String(createdAt || "");
   if (!/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d)?/u.test(raw)) return null;
   const ms = Date.parse(raw.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/u.test(raw) ? "" : "Z"));
@@ -364,36 +401,40 @@ export function planIsRecent(createdAt, nowMs, maxAgeMs) {
 
 // Own log entries to delete: valid index and [autopilot] prefix, oldest (highest index) first
 // so deleting one keeps the lower indexes valid; at most max per run.
-export function autopilotDeleteOrder(entries, prefix, max) {
+export function autopilotDeleteOrder(entries: JsonValue, prefix: string, max: number): JsonObject[] {
   const tag = String(prefix).trim();
   return (Array.isArray(entries) ? entries : [])
-    .filter((e) => Number.isInteger(e?.index) && e.index >= 0 && String(e.entry ?? "").trim().startsWith(tag))
-    .sort((a, b) => b.index - a.index)
+    .filter((e): e is JsonObject => {
+      const entry = e as JsonObject | null;
+      const index = entry?.index;
+      return Number.isInteger(index) && (index as number) >= 0 && String(entry?.entry ?? "").trim().startsWith(tag);
+    })
+    .sort((a, b) => (b.index as number) - (a.index as number))
     .slice(0, max);
 }
 
 // --- Scout routine (autonomous mode): one jump to a new adjacent system, survey, mine a
 // little, dock. Pure pickers below; the worker drives the calls.
 
-function systemOf(result) {
+function systemOf(result: JsonValue): JsonObject {
   const root = sc(result);
-  return root?.system || root || {};
+  return (root?.system || root || {}) as JsonObject;
 }
 
 // Nearest adjacent system not yet scouted; when all are, the one scouted longest ago.
-export function pickScoutTarget(result, visited = []) {
-  const conns = (systemOf(result).connections || [])
-    .filter((c) => typeof c?.system_id === "string" && c.system_id)
+export function pickScoutTarget(result: JsonValue, visited: string[] = []): string | null {
+  const conns = ((systemOf(result).connections as JsonValue[] | null) || [])
+    .filter((c): c is JsonObject => typeof ((c as JsonObject | null)?.system_id) === "string" && Boolean((c as JsonObject).system_id))
     .sort((a, b) => (Number(a.distance) || 0) - (Number(b.distance) || 0));
-  const fresh = conns.find((c) => !visited.includes(c.system_id));
-  if (fresh) return fresh.system_id;
+  const fresh = conns.find((c) => !visited.includes(c.system_id as string));
+  if (fresh) return fresh.system_id as string;
   for (const id of visited) if (conns.some((c) => c.system_id === id)) return id;
   return null;
 }
 
 // One jump, with fuel for the way back plus one spare jump.
-export function scoutRouteOk(result, targetId) {
-  const r = sc(result) || {};
+export function scoutRouteOk(result: JsonValue, targetId: string): boolean {
+  const r = (sc(result) || {}) as JsonObject;
   const per = Number(r.fuel_per_jump);
   const need = Number(r.estimated_fuel);
   const have = Number(r.fuel_available);
@@ -404,18 +445,19 @@ export function scoutRouteOk(result, targetId) {
 }
 
 // Battles and pirate strongholds are no place for an explorer.
-export function systemUnsafe(result) {
-  const root = sc(result) || {};
+export function systemUnsafe(result: JsonValue): boolean {
+  const root = (sc(result) || {}) as JsonObject;
   return Boolean(root.active_battle || systemOf(result).is_stronghold);
 }
 
 // Ore belt with the fewest ships seen.
-export function pickBelt(result) {
-  const belts = (systemOf(result).pois || []).filter((p) => p?.type === "asteroid_belt" && p.id);
-  belts.sort((a, b) => (Number(a.ship_count) || 0) - (Number(b.ship_count) || 0));
+export function pickBelt(result: JsonValue): JsonValue {
+  const belts = ((systemOf(result).pois as JsonValue[] | null) || [])
+    .filter((p): p is JsonObject => ((p as JsonObject | null)?.type) === "asteroid_belt" && Boolean((p as JsonObject).id))
+    .sort((a, b) => (Number(a.ship_count) || 0) - (Number(b.ship_count) || 0));
   return belts[0]?.id || null;
 }
 
-export function pickStation(result) {
-  return (systemOf(result).pois || []).find((p) => p?.has_base && p.id)?.id || null;
+export function pickStation(result: JsonValue): JsonValue {
+  return ((((systemOf(result).pois as JsonValue[] | null) || []).find((p): p is JsonObject => Boolean((p as JsonObject | null)?.has_base) && Boolean((p as JsonObject).id)))?.id) || null;
 }

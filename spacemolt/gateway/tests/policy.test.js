@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {buyEstimateRejection, buyFillOverCap, commandRejection, dailyAllowed, findDockTargets, gameRejection, isDocked} from "../contracts.js";
+import {buyEstimateRejection, buyFillOverCap, commandRejection, dailyAllowed, findDockTargets, gameRejection, isDocked} from "../contracts.ts";
 
 // Security boundary of the gateway: which commands run without allow_irreversible.
 const reject = (tool, action, payload = {}, allow = false, env = {}) =>

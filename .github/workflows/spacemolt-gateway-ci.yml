@@ -46,6 +46,7 @@ jobs:
 
       - run: npm ci
       - run: npm test
+      - run: npm run typecheck
       # `wrangler deploy --dry-run`: config and bundle check with the pinned Wrangler; deploys stay on Workers Builds.
       - name: Wrangler dry run
         env:
