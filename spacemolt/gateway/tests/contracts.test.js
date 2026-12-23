@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {dailyAllowed, dailyBlockReason, isDailyRead, dailyReadKey, activeMissionCount, stationRoute, baseIdsIn, planIsRecent, autopilotDeleteOrder, pickScoutTarget, scoutRouteOk, systemUnsafe, pickBelt, pickStation, mcpTools, parsePlannerDecision} from "../contracts.js";
+import {dailyAllowed, dailyBlockReason, isDailyRead, dailyReadKey, activeMissionCount, stationRoute, baseIdsIn, planIsRecent, autopilotDeleteOrder, pickScoutTarget, scoutRouteOk, systemUnsafe, pickBelt, pickStation, mcpTools, parsePlannerDecision} from "../contracts.ts";
 
 test("daily chat respects official 500-character limit", () => {
   const allowed = (content) => dailyAllowed("spacemolt_social", "chat", {target:"local", content});

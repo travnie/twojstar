@@ -3,7 +3,7 @@
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/) [![Workers AI](https://img.shields.io/badge/Workers_AI-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers-ai/)
 
 > **Agent entry:** Cloudflare Worker entry and `wrangler.jsonc` own the authenticated Gremlin bridge and scheduled autopilot.
-> **Validate:** `cd spacemolt/gateway && npm ci && npm test && npm run check`; deploy only through the configured Workers Builds path.
+> **Validate:** `cd spacemolt/gateway && npm ci && npm test && npm run typecheck && npm run check`; deploy only through the configured Workers Builds path.
 > **Boundary:** KV state and **shared bearer-token authentication** are production-owned (not per-request signatures); gameplay guards forbid self-destruct. Market buys **without** `allow_irreversible=true` enforce a quantity cap and a best-effort preflight credit estimate; the override bypasses those caps. Follow [parent agent rules](../AGENTS.md) and official v2 contract.
 
 Source of truth for the deployed `spacemolt-gateway` Cloudflare Worker.
@@ -25,7 +25,7 @@ The existing authenticated /mcp endpoint serves SEP-2640 skills:
 
 Native discovery: server/discover (2026-07-28) or legacy initialize, then skills/list, skills/get and resources/read. Older tool-only hosts can call gremlin_skill with a listed URI (omit URI for the catalog). Same bearer token as gameplay; no public skill endpoint or change to command guards. Native activation/approval remains host-owned.
 
-Wrangler builds and npm test generate .cache/skills.js from both source directories, including SHA-256 digests and raw byte sizes. No runtime GitHub requests or credentials in skills. Ensure Workers Builds watches both spacemolt/gateway/ and plugins/spacemolt/skills/spacemolt/; changes to the latter need a gateway rebuild. Existing plugin packages remain optional compatibility adapters.
+Wrangler builds, npm test and npm run typecheck generate .cache/skills.js (plus its skills.d.ts types) from both source directories, including SHA-256 digests and raw byte sizes. No runtime GitHub requests or credentials in skills. Ensure Workers Builds watches both spacemolt/gateway/ and plugins/spacemolt/skills/spacemolt/; changes to the latter need a gateway rebuild. Existing plugin packages remain optional compatibility adapters.
 
 Spec: https://modelcontextprotocol.io/extensions/skills/overview
 

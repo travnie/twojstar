@@ -1,4 +1,5 @@
-import {mcpTools} from "./contracts.js";
+import {mcpTools} from "./contracts.ts";
+import type {JsonValue} from "./contracts.ts";
 import {files} from "./.cache/skills.js";
 
 const origin = "https://spacemolt.bartek.lol";
@@ -13,8 +14,18 @@ export const MCP_IDENTITY = {
   ...(icon ? {icons:[{src:origin + "/icon.svg", mimeType:"image/svg+xml", sizes:["any"]}]} : {}),
 };
 
-const json = schema => ({"application/json":{schema}});
-const operation = (operationId, summary, request, consequential = false) => ({
+interface OperationPost {
+  operationId: string;
+  summary: string;
+  security: JsonValue;
+  "x-openai-isConsequential"?: boolean;
+  requestBody?: JsonValue;
+  parameters?: JsonValue;
+  responses: Record<string, JsonValue>;
+}
+
+const json = (schema: JsonValue) => ({"application/json":{schema}});
+const operation = (operationId: string, summary: string, request?: JsonValue | null, consequential = false): {post: OperationPost} => ({
   post:{
     operationId, summary, security:[{bearerAuth:[]}],
     ...(consequential ? {"x-openai-isConsequential":true} : {}),
@@ -32,8 +43,9 @@ const operation = (operationId, summary, request, consequential = false) => ({
   },
 });
 
-function openapi(version) {
-  const command = mcpTools().find(tool => tool.name === "spacemolt_command");
+function openapi(version: string) {
+  // mcpTools() hardcodes spacemolt_command, so the find cannot miss.
+  const command = mcpTools().find(tool => tool.name === "spacemolt_command")!;
   const message = {
     type:"object", required:["jsonrpc","method"], properties:{
       jsonrpc:{const:"2.0"}, method:{type:"string"}, params:{type:"object"}, id:{type:["string","integer"]},
@@ -60,7 +72,7 @@ function openapi(version) {
   };
 }
 
-export function discoveryDocuments(version, supportedProtocolVersions) {
+export function discoveryDocuments(version: string, supportedProtocolVersions: string[]) {
   const card = {
     ...MCP_IDENTITY, version, name:"lol.bartek/gremlin-spacemolt-gateway",
     $schema:"https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
@@ -77,7 +89,7 @@ export function discoveryDocuments(version, supportedProtocolVersions) {
     anchor:origin + "/v1/state", "service-desc":[{href:origin + "/openapi.json",type:"application/json"}],
     "service-doc":[{href:guide,type:"text/html"}],status:[{href:origin + "/health",type:"application/json"}],
   }]};
-  const docs = new Map([
+  const docs = new Map<string, [string, unknown]>([
     ["/icon.svg",["image/svg+xml",icon]],
     ["/mcp/server-card",["application/mcp-server-card+json",card]],
     ["/.well-known/mcp/server-card.json",["application/mcp-server-card+json",card]],
@@ -87,7 +99,7 @@ export function discoveryDocuments(version, supportedProtocolVersions) {
     ["/robots.txt",["text/plain","User-agent: *\nAllow: /.well-known/\nAllow: /openapi.json\nAllow: /mcp/server-card\nAllow: /icon.svg\nAllow: /llms.txt\nDisallow: /\n"]],
     ["/llms.txt",["text/plain","# " + card.title + "\n\n" + card.description + "\n\n- [MCP card](" + endpoint + "/server-card)\n- [OpenAPI](" + origin + "/openapi.json)\n"]],
   ]);
-  return (path, method) => {
+  return (path: string, method: string): Response | null => {
     const doc = docs.get(path);
     if (!doc || !["GET","HEAD"].includes(method)) return null;
     const [type,data] = doc;
