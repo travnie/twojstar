@@ -47,7 +47,15 @@ deadline; no full-file CFR/VFR verdict or decoding. Single-audio-track
 files get additional codec profile, reported bitrate, lossless bit depth, tag
 format, composer and ReplayGain where present; AIFF (technical fields only)
 and WavPack metadata use the supplementary reader. No playback promise for
-additional codecs. Covers up to 2 MiB, first 16 media tracks, one shared
+additional codecs. For Ogg, check page CRCs, sequence discontinuities, missing
+final EOS flags (only after a complete CRC-valid scan), and invalid/truncated
+page boundaries. Scan at most 2 MiB / 256 pages. For little-endian RIFF/WAVE,
+check up to 256 top-level chunk headers, declared bounds, padding extent and
+simple PCM/float frame alignment; skip payloads and unknown chunks. Both have
+a 750 ms soft deadline, with the original 10 s worker deadline; no decoding,
+whole-file integrity guarantee or automatic repair. Findings survive metadata
+parser rejection. RF64/RIFX and nested WAVE chunk contents are not checked.
+Covers up to 2 MiB, first 16 media tracks, one shared
 24 MiB media read budget and 48 MiB image limit. No geocoding or metadata edits.
 [exifr source](https://github.com/MikeKovarik/exifr/tree/v7.1.3) ·
 [Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.8) ·

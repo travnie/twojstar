@@ -125,9 +125,11 @@ These are candidate *utilities*, not promises of shipped detection accuracy:
 - **Images:** EXIF/GPS privacy inspection, ICC/orientation, palette and
   histograms; side-by-side difference, perceptual duplicate candidates,
   visually lossless export comparisons and codec size/quality bake-offs.
-- **Audio:** codec/tag/cover-art inspector, waveform/spectrogram, clipping,
-  long-silence detection, channel/bitrate analysis, volume comparison and
-  optional local trim/convert without mandatory FFmpeg loading.
+- **Audio:** codec/tag/cover-art inspector, container/packet integrity,
+  waveform/spectrogram, clipping, long-silence detection, channel/bitrate
+  analysis, volume comparison, and optional local salvage/trim/convert.
+  Distinguish structural evidence from signal heuristics; never overwrite
+  originals or silently discard data.
 - **Video:** stream/track inventory, dimensions/rotation, duration, timecode,
   poster frames and metadata anomalies; avoid implying every codec can play
   merely because its container can be read.
@@ -599,10 +601,30 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     only, no decoder, WASM or new dependency. See the
     [video timing evaluation](#video-timing-evaluation-2026-12-23).
 
+17. **Ogg/WAVE structural checks.** Page CRC/sequence and boundary scan;
+    RIFF top-level bounds/chunk headers and simple PCM alignment. Bounded,
+    metadata-independent findings in the existing worker, including parser
+    rejection. See [audio integrity evaluation](#audio-integrity-evaluation-2026-12-23).
+
 ### Proposed order
 
-Revisit audio waveform/channel diagnostics and playback or format-specific
-gaps with real fixtures and a useful UI.
+- Audio signal diagnostics: compare bounded Mediabunny sample decoding and
+  Web Audio (whole-file/resampling limitations); waveform, per-channel peak,
+  RMS/DC offset, clipping, silence/dropouts, suspected clicks. Explicit
+  sample coverage and codec support; no inference of damage from signal alone.
+- Extend structural checks: FLAC frame CRC and optional full decoded MD5
+  (RFC 9639), MP3 frame-chain/ID3 bounds and VBR index discrepancies,
+  AAC/ADTS and MP4 sample-table bounds. Distinguish trailing/unparsed bytes
+  from known tags/padding; report offsets and exact scan coverage.
+- Repair/salvage, explicit export: rebuild only unambiguous malformed headers
+  or indexes; remux validated packets without transcoding where possible;
+  preserve known metadata, report skipped bytes and gaps, verify output with
+  the same checks. Never repair by merely rewriting CRCs. Unknown/damaged
+  samples cannot be recovered exactly without a backup or PAR2 parity.
+- Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence,
+  declick/declipping/noise reduction where evidence warrants. Export a copy;
+  label processing/lossy re-encoding and avoid claims of restoring originals.
+- Playback or format-specific gaps with real fixtures and a useful UI.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
@@ -864,3 +886,23 @@ Hosted worker with production CSP and offline portable in Chromium;
 all six original media fixtures and shared adapter checked at 390×844.
 Unit tests: duplicates, zero/one PTS, reordered prefix, packet/time caps,
 track cap and independent parser failure. No physical-device coverage.
+
+### Audio integrity evaluation (2026-12-23)
+
+Ogg physical pages: [RFC 3533](https://www.rfc-editor.org/rfc/rfc3533);
+RIFF/WAVE: [RIFF chunks](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-)
+and [WAVE specification notes](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html).
+
+Check Ogg page CRC including zeroed CRC field, complete page boundaries,
+sequence continuity per serial after valid CRC, and EOS flags only after a
+complete CRC-valid scan. Stop at invalid page boundary; no speculative
+resync. Report prefix/limits, first bad CRC offset, number of pages, checked
+bytes. RIFF: declared file/chunk extents and padding, top-level header walk,
+simple PCM/float frame alignment. Do not treat unknown chunks or trailing
+bytes as disposable. No nested RIFF contents, RF64 or RIFX diagnostics.
+
+Separate cap: 2 MiB Ogg prefix, 256 pages or WAVE headers, 750 ms soft
+deadline; existing 10 s worker lifetime. No decoder or new dependency. Expose
+findings even if metadata parser rejects a signature-confirmed container.
+CRC mismatch is evidence of inconsistent bytes, not restoration of content;
+no repair or cleanup implementation yet.

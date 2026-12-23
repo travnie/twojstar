@@ -576,6 +576,16 @@ frame.addEventListener("load", async () => {
     if (!embedded.textContent.includes("16 bit") || !embedded.textContent.includes("Lossless")) {
       throw Error("Supplementary WAV details missing: " + embedded.textContent);
     }
+    if (!embedded.textContent.includes("RIFF size matches file")
+        || !embedded.textContent.includes("Declared data size is frame-aligned")) {
+      throw Error("WAVE integrity fields missing");
+    }
+    const truncatedWav = win.DocBenchFiles.importFile(new win.File([wav.slice(0, -2)], "truncated.wav", { type: "audio/wav" }));
+    const truncatedInfo = await win.DocBenchFiles.readEmbeddedMetadata(truncatedWav.id);
+    if (!truncatedInfo.ok || !truncatedInfo.fields.some(([label, value]) => label === "WAVE bounds" && value.includes("2 bytes beyond EOF"))
+        || !truncatedInfo.fields.some(([label]) => label === "WAVE boundary warning")) {
+      throw Error("WAVE truncation not diagnosed: " + JSON.stringify(truncatedInfo));
+    }
     // FFmpeg 7.1.6: anullsrc=r=8000:cl=mono, 0.25 s; libopus / wavpack,
     // title=Café 测试, replaygain_track_gain=-6.5 dB. No external files.
     for (const [name, data, container, codec, duration = "0.25 s", channels = "1 ch"] of [
@@ -599,10 +609,20 @@ frame.addEventListener("load", async () => {
         || values.Duration !== duration) {
         throw Error(name + " metadata mismatch: " + JSON.stringify(values));
       }
+      if (container === "Ogg" && !values["Ogg page CRC"]?.startsWith("0 CRC mismatches")) {
+        throw Error(name + " valid Ogg CRC mismatch: " + JSON.stringify(values));
+      }
       const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);
       if (!result.ok || result.fields.some(([label, value]) => values[label] !== value) || "cover" in result) {
         throw Error(name + " shared metadata adapter mismatch");
       }
+    }
+    const damagedOgg = decodeFixture("T2dnUwACAAAAAAAAAAD0Z5msAAAAANkKdIkBE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAPRnmawBAAAAGIGhegF0T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAwAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1cxIAAAB0aXRsZT1DYWbDqSDmtYvor5UdAAAAcmVwbGF5Z2Fpbl90cmFja19nYWluPS02LjUgZEJPZ2dTAAQYMAAAAAAAAPRnmawCAAAARdOwHA0DAwMDAwMDAwMDAwMDmP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+");
+    damagedOgg[damagedOgg.length - 1] ^= 1;
+    const damagedFile = win.DocBenchFiles.importFile(new win.File([damagedOgg], "damaged.opus"));
+    const damagedInfo = await win.DocBenchFiles.readEmbeddedMetadata(damagedFile.id);
+    if (!damagedInfo.ok || !damagedInfo.fields.some(([label, value]) => label === "Ogg page CRC" && value.startsWith("1 CRC mismatch"))) {
+      throw Error("Corrupt Ogg CRC not diagnosed: " + JSON.stringify(damagedInfo));
     }
     for (const { name, data, expected } of ${JSON.stringify(videoFixtures)}) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));

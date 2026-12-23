@@ -1,3 +1,4 @@
+import { audioIntegrityFields } from "./audio-integrity.mjs";
 import { videoDiagnosticFields } from "./video-diagnostics.mjs";
 
 const MAX_MEDIA_READ_BYTES = 24 * 1024 * 1024;
@@ -186,6 +187,26 @@ async function wavpackChannels(file, range) {
 async function readMedia(file) {
   const range = readMediaRange(file);
   const marker = new TextDecoder("ascii").decode(await range(0, Math.min(file.size, 12)).arrayBuffer());
+  let integrity = [];
+  try {
+    integrity = fields(await audioIntegrityFields(file, marker));
+  } catch {
+    // Diagnostic failure must not block existing metadata.
+  }
+  try {
+    const result = await readMediaDetails(file, range, marker);
+    return { ...result, fields: [...result.fields, ...integrity] };
+  } catch (error) {
+    if (!integrity.length) throw error;
+    return {
+      fields: [["Metadata", "Unavailable (parser or read limit)"], ...integrity],
+      cover: null,
+      truncated: false,
+    };
+  }
+}
+
+async function readMediaDetails(file, range, marker) {
   const aiff = marker.startsWith("FORM") && ["AIFF", "AIFC"].includes(marker.slice(8, 12));
   const wavpack = marker.startsWith("wvpk");
   // These containers have no Mediabunny input parser. Only route confirmed
