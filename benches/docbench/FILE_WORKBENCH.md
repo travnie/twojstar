@@ -535,9 +535,6 @@ experiment can earn a place in the UI. Never send private inputs to analytics.
    word/char/byte stats) plus an o200k token count in the lazy token worker,
    bounded to the 128 KiB text preview. Parent archive navigation is retained.
 
-Performance work covers lazy document parsers and repairs, PDF runtime reuse
-and faster file-list updates. See the [README](README.md) for shipped limits.
-
 9. **PAR2 verify + repair core.** Read-only index walk (`par2-index.mjs`),
    slice CRC-32/MD5-16k and full-file MD5 verify (`par2-verify.mjs`, spark-md5),
    and CLI-compatible repair (`gf16.mjs` + `par2-repair.mjs`: GF(2^16)
@@ -611,6 +608,9 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     metadata extents, CRC-8 headers and inferred CRC-16 spans. No decoding,
     new dependency or repair. See
     [framed audio evaluation](#framed-audio-integrity-evaluation-2026-12-23).
+
+Performance work covers lazy document parsers and repairs, PDF runtime reuse
+and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 

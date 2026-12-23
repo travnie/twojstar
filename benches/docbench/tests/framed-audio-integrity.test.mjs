@@ -13,7 +13,8 @@ const inspect = async (...parts) => {
 test("real FFmpeg MPEG-1 CBR/VBR and MPEG-2/2.5 frames agree with Xing/Info", async () => {
   for (const [name, count] of [["cbr.mp3", 9], ["vbr.mp3", 9], ["mpeg2.mp3", 10], ["mpeg25.mp3", 7]]) {
     const fields = await inspect(fixture(name));
-    assert.match(fields["MP3 frame scan"], new RegExp(`^${count} header-sized frames.*end reached`));
+    assert.ok(fields["MP3 frame scan"].startsWith(`${count} header-sized frames`));
+    assert.ok(fields["MP3 frame scan"].endsWith("end reached"));
     assert.equal(fields["MP3 index comparison"], "Declared counts match observed frame chain");
     assert.equal(fields["MP3 boundary warning"], undefined);
   }
