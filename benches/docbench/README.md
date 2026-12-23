@@ -38,10 +38,16 @@ The same file properties and contextual actions appear inline on wider screens.
 **Read embedded metadata** runs locally on demand. Inspect EXIF, orientation,
 ICC profile names and embedded GPS in supported JPEG, TIFF, PNG and HEIF
 images. Read tags, cover art, codecs, dimensions and track properties in
-supported audio/video containers. Covers up to 2 MiB, first 16 media tracks,
+supported audio/video containers: codec IDs/parameters, recorded track bitrates,
+color information and dispositions, track/disc numbers. Single-audio-track
+files get additional codec profile, reported bitrate, lossless bit depth, tag
+format, composer and ReplayGain where present; AIFF (technical fields only)
+and WavPack metadata use the supplementary reader. No playback promise for
+additional codecs. Covers up to 2 MiB, first 16 media tracks, one shared
 24 MiB media read budget and 48 MiB image limit. No geocoding or metadata edits.
 [exifr source](https://github.com/MikeKovarik/exifr/tree/v7.1.3) ·
-[Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.6).
+[Mediabunny source](https://github.com/Vanilagy/mediabunny/tree/v1.66.8) ·
+[music-metadata source](https://github.com/Borewit/music-metadata).
 
 ZIP and single-volume ZIP64 folder previews read the central directory by range
 (up to 2,000 entries). Stored and DEFLATE entries support CRC-32 verification

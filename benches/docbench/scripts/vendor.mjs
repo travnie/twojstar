@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { build } from "esbuild";
 import { dependencyFile } from "../../scripts/dependency-file.mjs";
 
 const dep = (relativePath) => dependencyFile(import.meta.url, relativePath);
@@ -31,6 +32,29 @@ await cp(dep("exifr/dist/full.esm.mjs"), "public/vendor/metadata-exifr.mjs");
 await cp(dep("mediabunny/dist/bundles/mediabunny.min.mjs"), "public/vendor/metadata-mediabunny.mjs");
 await cp(dep("exifr/LICENSE"), "public/vendor/metadata-exifr-LICENSE.txt");
 await cp(dep("mediabunny/LICENSE"), "public/vendor/metadata-mediabunny-LICENSE.txt");
+// Bundle only the browser reader; no writer APIs or Node polyfills. The
+// portable build embeds this same IIFE behind a lazy factory.
+const musicBundle = await build({
+  stdin: { contents: 'export { parseBlob } from "music-metadata";', resolveDir: process.cwd() },
+  bundle: true, minify: true, platform: "browser", format: "iife",
+  globalName: "musicMetadataReader", write: false, metafile: true,
+});
+await writeFile("public/vendor/metadata-music.mjs",
+  musicBundle.outputFiles[0].text + "\nexport { musicMetadataReader };\n");
+const musicPackages = [...new Set(Object.keys(musicBundle.metafile.inputs)
+  .map(path => path.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//u)?.[1]).filter(Boolean))].sort();
+const musicNotices = [];
+for (const name of musicPackages) {
+  const manifest = JSON.parse(await readFile(dep(name + "/package.json"), "utf8"));
+  let license;
+  for (const filename of ["LICENSE", "LICENSE.txt", "LICENSE.md"]) {
+    try { license = await readFile(dep(name + "/" + filename), "utf8"); break; } catch {}
+  }
+  if (!license) throw new Error("Missing bundled music metadata license: " + name);
+  musicNotices.push(name + " " + manifest.version + " (" + manifest.license + ")\n" + license);
+}
+await writeFile("public/vendor/metadata-music-LICENSE.txt", musicNotices.join("\n\n"));
+
 await cp(dep("spark-md5/spark-md5.min.js"), "public/vendor/spark-md5.min.js");
 await cp(dep("spark-md5/LICENSE"), "public/vendor/spark-md5-LICENSE.txt");
 

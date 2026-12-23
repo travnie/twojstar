@@ -209,15 +209,24 @@ const inlineArchiveWorker = [
 ].join("\n");
 assertUniqueDeclarations(inlineArchiveWorker, "docbench-archive-worker");
 
-const [fileMetadata, metadataWorker, exifrBundle, mediaBundle] = await Promise.all([
+const [fileMetadata, metadataWorker, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
   readFile("public/file-metadata-worker.mjs", "utf8"),
   readFile(dependencyFile(import.meta.url, "exifr/dist/full.umd.cjs"), "utf8"),
   readFile(dependencyFile(import.meta.url, "mediabunny/dist/bundles/mediabunny.min.cjs"), "utf8"),
+  readFile("public/vendor/metadata-music.mjs", "utf8"),
 ]);
 const metadataWorkerBody = metadataWorker
   .replace('await import("/vendor/metadata-exifr.mjs")', "metadataReader")
-  .replace('await import("/vendor/metadata-mediabunny.mjs")', "metadataReader");
+  .replace('await import("/vendor/metadata-mediabunny.mjs")', "metadataReader")
+  .replace('await import("/vendor/metadata-music.mjs")', "getMusicMetadataReader()");
+const musicExport = "export { musicMetadataReader };";
+if (!musicBundle.trimEnd().endsWith(musicExport)) throw new Error("Music metadata bundle export changed.");
+const portableMusicReader = [
+  "function getMusicMetadataReader() {",
+  musicBundle.trimEnd().slice(0, -musicExport.length),
+  "return { musicMetadataReader }; }",
+].join("\n");
 const metadataWorkers = {};
 for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
   const workerSource = [
@@ -225,6 +234,7 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
     "const module = { exports: {} }; const exports = module.exports;",
     source,
     "return module.exports; })();",
+    kind === "media" ? portableMusicReader : "",
     metadataWorkerBody,
   ].join("\n");
   assertUniqueDeclarations(workerSource, "docbench-metadata-" + kind);
@@ -504,8 +514,9 @@ const archiveNotices = [
 const metadataNotices = [
   "exifr 7.1.3 (MIT) · https://github.com/MikeKovarik/exifr/tree/v7.1.3",
   await readFile("public/vendor/metadata-exifr-LICENSE.txt", "utf8"),
-  "Mediabunny 1.66.6 (MPL 2.0) · https://github.com/Vanilagy/mediabunny/tree/v1.66.6",
+  "Mediabunny 1.66.8 (MPL 2.0) · https://github.com/Vanilagy/mediabunny/tree/v1.66.8",
   await readFile("public/vendor/metadata-mediabunny-LICENSE.txt", "utf8"),
+  await readFile("public/vendor/metadata-music-LICENSE.txt", "utf8"),
 ].join("\n\n");
 const zipAesNotice = "zip.js 2.25.1 · https://github.com/gildas-lormeau/zip.js\n\n"
   + await readFile("public/vendor/zip-aes-LICENSE.txt", "utf8");

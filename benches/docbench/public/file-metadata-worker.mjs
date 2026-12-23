@@ -87,55 +87,188 @@ async function readImage(file) {
   };
 }
 
+function positive(value, suffix = "") {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? `${value}${suffix}` : "";
+}
+
+function position(number, total) {
+  return positive(number) && `${number}${positive(total) ? "/" + total : ""}`;
+}
+
+function durationField(seconds) {
+  return Number.isFinite(seconds) && seconds >= 0 ? `${seconds.toFixed(2)} s` : "";
+}
+
+function bitrateField(bits) {
+  return Number.isFinite(bits) && bits > 0 ? `${(bits / 1000).toFixed(1)} kb/s` : "";
+}
+
+function gainField(gain) {
+  return Number.isFinite(gain?.dB) ? `${gain.dB} dB` : "";
+}
+
+function pickCover(images) {
+  const covers = images.filter(({ data, mimeType }) =>
+    data instanceof Uint8Array && data.byteLength <= MAX_COVER_BYTES && COVER_TYPES.has(mimeType));
+  const cover = covers.find(({ kind }) => kind === "coverFront") || covers[0];
+  return cover ? new Blob([cover.data], { type: cover.mimeType }) : null;
+}
+
+function readMediaRange(file) {
+  let remaining = MAX_MEDIA_READ_BYTES;
+  return (start, end) => {
+    const length = end - start;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+        || start < 0 || end < start || end > file.size) throw new Error("Invalid media read range.");
+    if (length > remaining) throw new Error("Media metadata exceeds the 24 MiB read budget.");
+    remaining -= length;
+    return file.slice(start, end);
+  };
+}
+
+async function readAudioDetails(file, range, includeCover) {
+  const { musicMetadataReader } = await import("/vendor/metadata-music.mjs");
+  const source = new Blob([file], { type: file.type });
+  // parseBlob's random-access tokenizer reads via Blob.slice. Charge every
+  // requested range to the SAME budget as Mediabunny, without copying the file.
+  Object.defineProperty(source, "slice", { value: range });
+  return musicMetadataReader.parseBlob(source, {
+    duration: false,
+    skipCovers: !includeCover,
+    maxMemoryAllocation: MAX_COVER_BYTES,
+    maxMetadataEntries: 256,
+  });
+}
+
+function audioDetailFields(audio) {
+  const { format, common } = audio;
+  return fields([
+    ["Audio profile", format.codecProfile],
+    ["Audio bitrate (reported)", bitrateField(format.bitrate)],
+    // Lossy codecs may report a nominal decoded/sample-entry bit depth.
+    ["Audio bit depth", format.lossless === true ? positive(format.bitsPerSample, " bit") : ""],
+    ["Audio encoding", typeof format.lossless === "boolean" ? (format.lossless ? "Lossless" : "Lossy") : ""],
+    ["Tag format", format.tagTypes?.slice(0, 8).join(" · ")],
+    ["Composer", common.composers?.slice(0, 4).map(cleanValue).join(" · ")],
+    ["ReplayGain track", gainField(common.replayGainTrackGain)],
+    ["ReplayGain album", gainField(common.replayGainAlbumGain)],
+  ]);
+}
+
 async function readMedia(file) {
+  const range = readMediaRange(file);
+  const marker = new TextDecoder("ascii").decode(await range(0, Math.min(file.size, 12)).arrayBuffer());
+  const aiff = marker.startsWith("FORM") && ["AIFF", "AIFC"].includes(marker.slice(8, 12));
+  const wavpack = marker.startsWith("wvpk");
+  // These containers have no Mediabunny input parser. Only route confirmed
+  // signatures to the additional reader, not arbitrary renamed files.
+  if (aiff || wavpack) {
+    const audio = await readAudioDetails(file, range, true);
+    const { format, common } = audio;
+    // AIFF legacy text chunks have no reliable encoding signal. Do not
+    // expose mojibake as verified tags (technical PCM metadata still works).
+    const tags = aiff ? {} : common;
+    if (!format.hasAudio || !format.codec || !positive(format.sampleRate) || !positive(format.numberOfChannels)) {
+      throw new Error("No supported audio track found.");
+    }
+    const tracks = format.trackInfo || [];
+    return {
+      fields: [
+        ...fields([
+          ["Container", format.container],
+          ["Duration", durationField(format.duration)],
+          ["Title", tags.title], ["Artist", tags.artist],
+          ["Album", tags.album], ["Album artist", tags.albumArtist],
+          ["Track number", position(tags.trackNumber, tags.trackTotal)],
+          ["Disc number", position(tags.discNumber, tags.discTotal)],
+          ["Genre", tags.genres?.slice(0, 4).map(cleanValue).join(" · ")],
+          ["Date", tags.date],
+          ["AIFF text tags", aiff ? "Omitted (ambiguous encoding)" : ""], ["Tracks", tracks.length || 1],
+          ["Audio 1", [wavpack ? "WavPack" : format.codec, positive(format.numberOfChannels, " ch"), positive(format.sampleRate, " Hz")].filter(Boolean).join(" · ")],
+        ]),
+        ...audioDetailFields({ format, common: tags }),
+      ],
+      cover: pickCover((common.picture || []).map(picture => ({
+        data: picture.data, mimeType: picture.format, kind: picture.type === "Cover (front)" ? "coverFront" : "",
+      }))),
+      truncated: tracks.length > MAX_TRACKS,
+    };
+  }
+
   const { Input, ALL_FORMATS, CustomSource } = await import("/vendor/metadata-mediabunny.mjs");
-  let budget = MAX_MEDIA_READ_BYTES;
   const source = new CustomSource({
     getSize: () => file.size,
-    read: async (start, end) => {
-      const length = end - start;
-      if (length > budget) throw new Error("Media metadata exceeds the 24 MiB read budget.");
-      budget -= length;
-      return new Uint8Array(await file.slice(start, end).arrayBuffer());
-    },
+    read: async (start, end) => new Uint8Array(await range(start, end).arrayBuffer()),
   });
   const input = new Input({ source, formats: ALL_FORMATS });
   try {
     const [container, metadata, tracks] = await Promise.all([
       input.getFormat(), input.getMetadataTags(), input.getTracks(),
     ]);
-    const duration = await input.getDurationFromMetadata();
+    let duration = await input.getDurationFromMetadata();
     const trackFields = await Promise.all(tracks.slice(0, MAX_TRACKS).map(async (track) => {
       const language = await track.getLanguageCode();
-      const info = [await track.getCodec(), await track.getName(), language === "und" ? "" : language];
+      const codec = await track.getCodec();
+      const codecId = await track.getInternalCodecId();
+      const codecParameters = await track.getCodecParameterString();
+      const info = [codec || cleanValue(codecId), codecParameters !== codec ? codecParameters : "", await track.getName(), language === "und" ? "" : language];
       if (track.isVideoTrack()) {
         const width = await track.getDisplayWidth();
         const height = await track.getDisplayHeight();
         const rotation = await track.getRotation();
         if (width && height) info.push(`${width} × ${height}`);
         if (rotation) info.push(`${rotation}°`);
+        const color = await track.getColorSpace();
+        info.push([color.primaries, color.transfer, color.matrix,
+          typeof color.fullRange === "boolean" ? (color.fullRange ? "full range" : "limited range") : ""]
+          .map(cleanValue).filter(Boolean).join(" / "));
       } else if (track.isAudioTrack()) {
-        info.push(`${await track.getNumberOfChannels()} ch`, `${await track.getSampleRate()} Hz`);
+        info.push(positive(await track.getNumberOfChannels(), " ch"), positive(await track.getSampleRate(), " Hz"));
       }
+      const average = bitrateField(await track.getAverageBitrate());
+      const peak = bitrateField(await track.getBitrate());
+      if (average) info.push(`avg ${average}`);
+      if (peak && peak !== average) info.push(`peak ${peak}`);
+      const disposition = await track.getDisposition();
+      if (disposition.default) info.push("default");
+      if (disposition.forced) info.push("forced");
       const name = track.type.charAt(0).toUpperCase() + track.type.slice(1);
       return [`${name} ${track.number}`, info.map(cleanValue).filter(Boolean).join(" · ")];
     }));
-    const covers = (metadata.images || []).filter(({ data, mimeType }) =>
-      data instanceof Uint8Array && data.byteLength <= MAX_COVER_BYTES && COVER_TYPES.has(mimeType));
-    const cover = covers.find(({ kind }) => kind === "coverFront") || covers[0];
+    // Only supplement single-audio-track files: a container-level audio
+    // summary must not be attributed to an arbitrary track in mixed media.
+    let additional = [];
+    if (tracks.length === 1 && tracks[0].isAudioTrack()) {
+      try {
+        const audio = await readAudioDetails(file, range, false);
+        if (!audio.format.hasAudio) throw new Error("No audio details.");
+        if (!Number.isFinite(duration)) duration = audio.format.duration;
+        additional = audioDetailFields(audio);
+      } catch {
+        additional = [["Additional audio details", "Unavailable (parser or read limit)"]];
+      }
+    }
     return {
-      fields: fields([
-        ["Container", container.name],
-        ["Duration", Number.isFinite(duration) ? `${duration.toFixed(2)} s` : ""],
-        ["Title", metadata.title],
-        ["Artist", metadata.artist],
-        ["Album", metadata.album],
-        ["Genre", metadata.genre],
-        ["Date", metadata.date],
-        ["Tracks", tracks.length],
-        ...trackFields,
-      ]),
-      cover: cover ? new Blob([cover.data], { type: cover.mimeType }) : null,
+      fields: [
+        ...fields([
+          ["Container", container.name],
+          ["Duration", durationField(duration)],
+          ["Title", metadata.title],
+          ["Artist", metadata.artist],
+          ["Album", metadata.album],
+          ["Album artist", metadata.albumArtist],
+          ["Track number", position(metadata.trackNumber, metadata.tracksTotal)],
+          ["Disc number", position(metadata.discNumber, metadata.discsTotal)],
+          ["BPM", positive(metadata.beatsPerMinute)],
+          ["Genre", metadata.genre],
+          ["Date", metadata.date],
+          ["Tracks", tracks.length],
+          ...trackFields,
+        ]),
+        ...additional,
+      ],
+      cover: pickCover(metadata.images || []),
       truncated: tracks.length > MAX_TRACKS,
     };
   } finally {

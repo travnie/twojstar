@@ -53,6 +53,7 @@ for (const [label, head, format] of [
   ["MP3 frame", bytes(0xff, 0xfb, 0x90, 0x00), "mp3"],
   ["WAV", fromText("RIFF0000WAVE"), "wav"],
   ["AIFF", fromText("FORM0000AIFF"), "aiff"],
+  ["WavPack", fromText("wvpk"), "wavpack"],
   ["M4A", fromText("\0\0\0\u0018ftypM4A \0\0\0\0isom"), "m4a"],
   ["MP4", fromText("\0\0\0\u0018ftypisom\0\0\0\0mp42"), "mp4"],
   ["WebM", ebmlDocType("webm"), "webm"],
