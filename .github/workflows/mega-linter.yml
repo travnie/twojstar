@@ -65,7 +65,8 @@ jobs:
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           MEGALINTER_CONFIG: .github/linters/.mega-linter.yml
-          VALIDATE_ALL_CODEBASE: ${{ github.event_name == 'workflow_dispatch' }}
+          # Pushes to main must lint everything: a diff of main against itself is empty.
+          VALIDATE_ALL_CODEBASE: ${{ github.event_name != 'pull_request' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLY_FIXES_EVENT: none
           # Advisor only on trusted main builds with a configured key.
