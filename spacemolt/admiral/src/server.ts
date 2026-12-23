@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
@@ -57,10 +58,137 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   }
 }
 
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOOPBACK_BIND_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
+
+export interface BindDecision {
+  host: string;
+  error: string | null;
+}
+
+export interface BindEnv {
+  HOST?: string;
+  K_SERVICE?: string;
+  ADMIRAL_TOKEN?: string;
+}
+
+/**
+ * Pure bind-address decision for the entrypoint: HOST wins, then 0.0.0.0 on
+ * Cloud Run (K_SERVICE set), else loopback. Fails closed: a non-loopback bind
+ * without ADMIRAL_TOKEN is refused before the server listens.
+ */
+export function decideBindAddress(env: BindEnv = process.env): BindDecision {
+  const explicit = env.HOST?.trim();
+  const host = explicit ? explicit : env.K_SERVICE ? "0.0.0.0" : "127.0.0.1";
+  if (!LOOPBACK_BIND_HOSTS.has(host.toLowerCase()) && !env.ADMIRAL_TOKEN) {
+    return {
+      host,
+      error: `Refusing to listen on non-loopback address ${host} without ADMIRAL_TOKEN set. Set ADMIRAL_TOKEN or bind to a loopback HOST (127.0.0.1, ::1, localhost).`,
+    };
+  }
+  return { host, error: null };
+}
+
+function sha256Digest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+/** Constant-time comparison over the SHA-256 digests of both values. */
+function constantTimeEqual(a: string, b: string): boolean {
+  return timingSafeEqual(sha256Digest(a), sha256Digest(b));
+}
+
+/**
+ * Extracts the presented token from the Authorization header: Bearer scheme,
+ * or HTTP Basic with the token as the password (any user name). Returns null
+ * when the header is missing or malformed. The token is never read from the
+ * URL and never logged.
+ */
+function presentedToken(req: IncomingMessage): string | null {
+  const header = req.headers.authorization;
+  if (typeof header !== "string") return null;
+  const match = /^([A-Za-z]+)[ \t]+(\S.*)$/.exec(header.trim());
+  if (!match) return null;
+  const scheme = match[1].toLowerCase();
+  const credentials = match[2].trim();
+  if (scheme === "bearer") return credentials;
+  if (scheme === "basic") {
+    let decoded: string;
+    try {
+      decoded = Buffer.from(credentials, "base64").toString("utf8");
+    } catch {
+      return null;
+    }
+    const separator = decoded.indexOf(":");
+    if (separator === -1) return null;
+    return decoded.slice(separator + 1);
+  }
+  return null;
+}
+
+function isAuthorized(req: IncomingMessage, token: string): boolean {
+  const presented = presentedToken(req);
+  return presented !== null && constantTimeEqual(presented, token);
+}
+
+function allowedOriginsFromEnv(): Set<string> {
+  return new Set(
+    (process.env.ADMIRAL_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+}
+
+function splitHostPort(hostHeader: string): { hostname: string; port: string } {
+  if (hostHeader.startsWith("[")) {
+    const end = hostHeader.indexOf("]");
+    if (end !== -1) {
+      return {
+        hostname: hostHeader.slice(0, end + 1).toLowerCase(),
+        port: hostHeader[end + 1] === ":" ? hostHeader.slice(end + 2) : "",
+      };
+    }
+  }
+  const idx = hostHeader.lastIndexOf(":");
+  if (idx !== -1) {
+    return { hostname: hostHeader.slice(0, idx).toLowerCase(), port: hostHeader.slice(idx + 1) };
+  }
+  return { hostname: hostHeader.toLowerCase(), port: "" };
+}
+
+/**
+ * Returns the Origin header value when it is allowed, null when the request
+ * carries no Origin header, and false when the origin must be rejected.
+ * X-Forwarded-Host is deliberately ignored.
+ */
+function resolveRequestOrigin(req: IncomingMessage): string | null | false {
+  const origin = req.headers.origin;
+  if (origin === undefined) return null;
+  const trimmed = origin.trim();
+  if (allowedOriginsFromEnv().has(trimmed)) return trimmed;
+
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  const { hostname, port } = splitHostPort(req.headers.host || "127.0.0.1:3000");
+  if (url.hostname.toLowerCase() === hostname) {
+    // A port-less Host header means the client used the scheme default port.
+    const originPort = url.port || (url.protocol === "https:" ? "443" : "80");
+    if (port ? port === originPort : url.port === "") return trimmed;
+  }
+  // Only on a loopback Host: a hosted instance must not trust pages from the visitor's machine.
+  if (LOOPBACK_HOSTNAMES.has(hostname) && LOOPBACK_HOSTNAMES.has(url.hostname.toLowerCase())) return trimmed;
+  return false;
+}
+
 function setCorsHeaders(res: ServerResponse): void {
-  res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Mcp-Session-Id, Last-Event-ID, Mcp-Protocol-Version");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id, Last-Event-ID, Mcp-Protocol-Version");
   res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
 }
 
@@ -84,6 +212,55 @@ export function createAdmiralHttpServer(engine = new AdmiralEngine()): http.Serv
       const host = req.headers.host || "127.0.0.1:3000";
       const url = new URL(req.url || "/", `http://${host}`);
       const method = (req.method || "GET").toUpperCase();
+
+      // Every response depends on Origin, including ones without it (cacheable assets).
+      res.setHeader("Vary", "Origin");
+
+      const requestOrigin = resolveRequestOrigin(req);
+      if (requestOrigin === false) {
+        // Reject before reading the body or running any handler, for every method.
+        req.resume();
+        res.statusCode = 403;
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.end("Forbidden: origin not allowed");
+        return;
+      }
+      // Auth gate, before the body is read or any handler runs. With
+      // ADMIRAL_TOKEN set, every request except OPTIONS preflight must present
+      // it; without a token, only loopback Host headers are served (DNS
+      // rebinding protection). The token is read per request so tests can
+      // toggle it through the environment.
+      const token = process.env.ADMIRAL_TOKEN;
+      if (token) {
+        if (method !== "OPTIONS" && !isAuthorized(req, token)) {
+          req.resume();
+          // An allowed cross-origin request keeps its CORS headers on the 401.
+          if (requestOrigin !== null) {
+            res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+          }
+          setCorsHeaders(res);
+          res.statusCode = 401;
+          res.setHeader("WWW-Authenticate", 'Basic realm="Admiral", charset="UTF-8"');
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end("Unauthorized: a valid Admiral token is required");
+          return;
+        }
+      } else {
+        const { hostname } = splitHostPort(req.headers.host || "");
+        if (!LOOPBACK_HOSTNAMES.has(hostname)) {
+          req.resume();
+          res.statusCode = 403;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end("Forbidden: host not allowed");
+          return;
+        }
+      }
+
+      if (requestOrigin !== null) {
+        // Set before routing so every response path (JSON, SSE via the MCP
+        // transport, static files) inherits the reflected origin.
+        res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+      }
 
       if (method === "OPTIONS") {
         setCorsHeaders(res);
@@ -314,7 +491,12 @@ const isEntrypoint =
 
 if (isEntrypoint) {
   const port = Number(process.env.PORT || 3000);
-  const host = process.env.HOST || "0.0.0.0";
+  const decision = decideBindAddress(process.env);
+  if (decision.error) {
+    console.error(decision.error);
+    process.exit(1);
+  }
+  const host = decision.host;
   const engine = new AdmiralEngine();
   const server = createAdmiralHttpServer(engine);
   server.listen(port, host, () => {
