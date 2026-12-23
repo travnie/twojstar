@@ -57,8 +57,63 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   }
 }
 
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function allowedOriginsFromEnv(): Set<string> {
+  return new Set(
+    (process.env.ADMIRAL_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+}
+
+function splitHostPort(hostHeader: string): { hostname: string; port: string } {
+  if (hostHeader.startsWith("[")) {
+    const end = hostHeader.indexOf("]");
+    if (end !== -1) {
+      return {
+        hostname: hostHeader.slice(0, end + 1).toLowerCase(),
+        port: hostHeader[end + 1] === ":" ? hostHeader.slice(end + 2) : "",
+      };
+    }
+  }
+  const idx = hostHeader.lastIndexOf(":");
+  if (idx !== -1) {
+    return { hostname: hostHeader.slice(0, idx).toLowerCase(), port: hostHeader.slice(idx + 1) };
+  }
+  return { hostname: hostHeader.toLowerCase(), port: "" };
+}
+
+/**
+ * Returns the Origin header value when it is allowed, null when the request
+ * carries no Origin header, and false when the origin must be rejected.
+ * X-Forwarded-Host is deliberately ignored.
+ */
+function resolveRequestOrigin(req: IncomingMessage): string | null | false {
+  const origin = req.headers.origin;
+  if (origin === undefined) return null;
+  const trimmed = origin.trim();
+  if (allowedOriginsFromEnv().has(trimmed)) return trimmed;
+
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  const { hostname, port } = splitHostPort(req.headers.host || "127.0.0.1:3000");
+  if (url.hostname.toLowerCase() === hostname) {
+    // A port-less Host header means the client used the scheme default port.
+    const originPort = url.port || (url.protocol === "https:" ? "443" : "80");
+    if (port ? port === originPort : url.port === "") return trimmed;
+  }
+  if (LOOPBACK_HOSTNAMES.has(url.hostname.toLowerCase())) return trimmed;
+  return false;
+}
+
 function setCorsHeaders(res: ServerResponse): void {
-  res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Mcp-Session-Id, Last-Event-ID, Mcp-Protocol-Version");
   res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
@@ -84,6 +139,22 @@ export function createAdmiralHttpServer(engine = new AdmiralEngine()): http.Serv
       const host = req.headers.host || "127.0.0.1:3000";
       const url = new URL(req.url || "/", `http://${host}`);
       const method = (req.method || "GET").toUpperCase();
+
+      const requestOrigin = resolveRequestOrigin(req);
+      if (requestOrigin === false) {
+        // Reject before reading the body or running any handler, for every method.
+        req.resume();
+        res.statusCode = 403;
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.end("Forbidden: origin not allowed");
+        return;
+      }
+      if (requestOrigin !== null) {
+        // Set before routing so every response path (JSON, SSE via the MCP
+        // transport, static files) inherits the reflected origin.
+        res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+        res.setHeader("Vary", "Origin");
+      }
 
       if (method === "OPTIONS") {
         setCorsHeaders(res);

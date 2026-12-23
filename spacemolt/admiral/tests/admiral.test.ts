@@ -104,6 +104,119 @@ test("AdmiralEngine manages captains, empires, preview commands, and validation"
   );
 });
 
+test("HTTP server validates Origin, rejects foreign origins before handlers run, and reflects allowed ones", async () => {
+  const engine = new AdmiralEngine();
+  const server = createAdmiralHttpServer(engine);
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+
+  try {
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+
+    // No Origin header (CLI / server-side clients): processed, no ACAO reflected.
+    const noOrigin = await fetch(`${base}/.well-known/ard.json`);
+    assert.equal(noOrigin.status, 200);
+    assert.equal(noOrigin.headers.get("access-control-allow-origin"), null);
+
+    // Same-origin: Origin host matches the Host header.
+    const sameOrigin = await fetch(`${base}/.well-known/ard.json`, { headers: { origin: base } });
+    assert.equal(sameOrigin.status, 200);
+    assert.equal(sameOrigin.headers.get("access-control-allow-origin"), base);
+    assert.equal(sameOrigin.headers.get("vary"), "Origin");
+
+    // Loopback origin hostname is allowed even though Host differs.
+    const loopbackOrigin = `http://localhost:${port}`;
+    const loopback = await fetch(`${base}/.well-known/ard.json`, { headers: { origin: loopbackOrigin } });
+    assert.equal(loopback.status, 200);
+    assert.equal(loopback.headers.get("access-control-allow-origin"), loopbackOrigin);
+
+    // Foreign origin on GET: 403 with no CORS headers.
+    const foreignGet = await fetch(`${base}/.well-known/ard.json`, { headers: { origin: "http://evil.example" } });
+    assert.equal(foreignGet.status, 403);
+    assert.equal(foreignGet.headers.get("access-control-allow-origin"), null);
+    assert.equal(foreignGet.headers.get("access-control-allow-methods"), null);
+
+    // Foreign origin on POST: 403 before the handler runs (engine state unchanged).
+    const foreignPost = await fetch(`${base}/api/admiral/captains/select`, {
+      method: "POST",
+      headers: { origin: "http://evil.example", "content-type": "application/json" },
+      body: JSON.stringify({ captainId: "cap-nebula-2" }),
+    });
+    assert.equal(foreignPost.status, 403);
+    assert.equal(foreignPost.headers.get("access-control-allow-origin"), null);
+    assert.equal(engine.getActiveCaptain().id, "cap-solarian-1");
+
+    // Origin: null is rejected unless allowlisted.
+    const nullOrigin = await fetch(`${base}/.well-known/ard.json`, { headers: { origin: "null" } });
+    assert.equal(nullOrigin.status, 403);
+    assert.equal(nullOrigin.headers.get("access-control-allow-origin"), null);
+
+    // Preflight from a foreign origin: 403, no CORS headers.
+    const foreignPreflight = await fetch(`${base}/api/admiral/command`, {
+      method: "OPTIONS",
+      headers: { origin: "http://evil.example", "access-control-request-method": "POST" },
+    });
+    assert.equal(foreignPreflight.status, 403);
+    assert.equal(foreignPreflight.headers.get("access-control-allow-origin"), null);
+    assert.equal(foreignPreflight.headers.get("access-control-allow-methods"), null);
+
+    // Preflight from an allowed origin: reflected origin plus allow-methods.
+    const allowedPreflight = await fetch(`${base}/mcp`, {
+      method: "OPTIONS",
+      headers: { origin: base, "access-control-request-method": "POST" },
+    });
+    assert.equal(allowedPreflight.status, 204);
+    assert.equal(allowedPreflight.headers.get("access-control-allow-origin"), base);
+    assert.ok(allowedPreflight.headers.get("access-control-allow-methods")?.includes("POST"));
+
+    // MCP transport path: reflected origin survives the transport's own header writes.
+    const mcpRes = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: {
+        origin: base,
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "admiral-origin-test", version: "1.0.0" },
+        },
+      }),
+    });
+    assert.equal(mcpRes.status, 200);
+    assert.equal(mcpRes.headers.get("access-control-allow-origin"), base);
+    assert.equal(mcpRes.headers.get("vary"), "Origin");
+
+    // Allowlisted origin via ADMIRAL_ALLOWED_ORIGINS (exact match, comma-separated).
+    process.env.ADMIRAL_ALLOWED_ORIGINS = "https://allowed.example, http://other.example";
+    try {
+      const allowlisted = await fetch(`${base}/.well-known/ard.json`, {
+        headers: { origin: "https://allowed.example" },
+      });
+      assert.equal(allowlisted.status, 200);
+      assert.equal(allowlisted.headers.get("access-control-allow-origin"), "https://allowed.example");
+      assert.equal(allowlisted.headers.get("vary"), "Origin");
+
+      const stillForeign = await fetch(`${base}/.well-known/ard.json`, {
+        headers: { origin: "http://evil.example" },
+      });
+      assert.equal(stillForeign.status, 403);
+    } finally {
+      delete process.env.ADMIRAL_ALLOWED_ORIGINS;
+    }
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test("HTTP + MCP Streamable HTTP server exposes UI resource, icons, SEP-2640 skills, and Admiral tools", async () => {
   const engine = new AdmiralEngine();
   const server = createAdmiralHttpServer(engine);

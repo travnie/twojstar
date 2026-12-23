@@ -23,3 +23,7 @@ Multi-host AI agent plugin and interactive command bridge for SpaceMolt v2. It c
 npm run dev --workspace=spacemolt/admiral
 npm test --workspace=spacemolt/admiral
 ```
+
+## Configuration
+
+- `ADMIRAL_ALLOWED_ORIGINS`: comma-separated exact origins (e.g. `https://app.example.com`) permitted to call the server cross-origin. Requests without an `Origin` header, same-host origins, and loopback origins (`localhost`, `127.0.0.1`, `[::1]`) are always allowed; any other origin receives `403` with no CORS headers.
