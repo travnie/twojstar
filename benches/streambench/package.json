@@ -21,7 +21,7 @@
     "hls.js": "1.7.5"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
-    "wrangler": "^4.175.0"
+    "typescript": "7.1.2",
+    "wrangler": "^4.176.0"
   }
 }
