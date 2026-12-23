@@ -20,7 +20,7 @@ const formats = Object.freeze({
   tiff: ["image", "TIFF"], ico: ["image", "ICO"], svg: ["image", "SVG"],
   opus: ["audio", "Opus"], vorbis: ["audio", "Vorbis"],
   flac: ["audio", "FLAC"], mp3: ["audio", "MP3"], wav: ["audio", "WAV"],
-  aiff: ["audio", "AIFF"], m4a: ["media", "M4A/MP4"],
+  aiff: ["audio", "AIFF"], wavpack: ["audio", "WavPack"], m4a: ["media", "M4A/MP4"],
   ogg: ["media", "Ogg"], webm: ["media", "WebM"], matroska: ["media", "Matroska"],
   ebml: ["media", "EBML"], mp4: ["media", "MP4"],
   mov: ["media", "QuickTime"], isobmff: ["media", "ISO-BMFF"],
@@ -40,7 +40,7 @@ const extensionHints = Object.freeze({
   heic: "heic", heif: "heif", jxl: "jxl", qoi: "qoi",
   bmp: "bmp", tif: "tiff", tiff: "tiff", ico: "ico", svg: "svg",
   opus: "opus", oga: "ogg", ogg: "ogg", flac: "flac",
-  mp3: "mp3", wav: "wav", wave: "wav", aif: "aiff", aiff: "aiff",
+  mp3: "mp3", wav: "wav", wave: "wav", aif: "aiff", aiff: "aiff", wv: "wavpack",
   m4a: "m4a", m4b: "m4a", mp4: "mp4", mov: "mov", webm: "webm",
   mkv: "matroska", mka: "matroska", mk3d: "matroska",
   pdf: "pdf", docx: "docx", txt: "txt", json: "json",
@@ -188,6 +188,7 @@ export function signatureFormat(input, descriptors = null) {
   }
   if (ascii(bytes, 0, 4) === "OggS") return oggFormat(bytes);
   if (ascii(bytes, 0, 4) === "fLaC") return "flac";
+  if (ascii(bytes, 0, 4) === "wvpk") return "wavpack";
   if (ascii(bytes, 0, 3) === "ID3") return id3MpegFrame(bytes) ? "mp3" : null;
   if (mp3Frame(bytes)) return "mp3";
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WAVE") return "wav";
@@ -229,6 +230,7 @@ const mimeHints = Object.freeze({
   "image/webp": "webp", "image/avif": "avif", "image/heic": "heic",
   "image/heif": "heif", "image/jxl": "jxl", "image/svg+xml": "svg",
   "audio/mpeg": "mp3", "audio/flac": "flac", "audio/x-flac": "flac",
+  "audio/aiff": "aiff", "audio/x-aiff": "aiff", "audio/wavpack": "wavpack", "audio/x-wavpack": "wavpack",
   "audio/wav": "wav", "audio/x-wav": "wav", "audio/ogg": "ogg",
   "application/ogg": "ogg", "audio/opus": "opus", "audio/webm": "webm",
   "video/webm": "webm", "video/x-matroska": "matroska",

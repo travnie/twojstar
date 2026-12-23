@@ -184,11 +184,13 @@ if (!portableFiles.includes("function createVerifySink()")
   throw new Error("ZIP extraction engine missing in portable build.");
 }
 for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs",
-  "public/vendor/metadata-exifr.mjs", "public/vendor/metadata-mediabunny.mjs"]) {
+  "public/vendor/metadata-exifr.mjs", "public/vendor/metadata-mediabunny.mjs",
+  "public/vendor/metadata-music.mjs", "public/vendor/metadata-music-LICENSE.txt"]) {
   await access(path);
 }
 if (!portableFiles.includes("function inspectEmbeddedMetadata(")
   || !portableFiles.includes("globalThis.__docbenchMetadataWorkers")
+  || !portableFiles.includes("function getMusicMetadataReader()")
   || !portableFiles.includes('id="metadata-licenses"')) {
   throw new Error("Embedded metadata worker or notices missing from portable build.");
 }

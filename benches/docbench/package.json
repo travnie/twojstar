@@ -30,6 +30,7 @@
     "jsonrepair": "3.15.0",
     "marked": "18.4.2",
     "mediabunny": "1.66.8",
+    "music-metadata": "13.6.4",
     "pdfjs-dist": "6.5.438",
     "qpdf-run": "0.2.1",
     "sevenzip-wasm": "26.6.0",
@@ -37,6 +38,7 @@
     "spark-md5": "3.0.2"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "typescript": "7.1.2",
     "wrangler": "^4.176.0"
   }

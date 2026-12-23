@@ -1,5 +1,5 @@
 const IMAGE_METADATA_FORMATS = new Set(["jpeg", "tiff", "png", "heic", "heif", "avif"]);
-const MEDIA_METADATA_FORMATS = new Set(["mp3", "opus", "vorbis", "flac", "wav", "ogg", "m4a", "mp4", "mov", "webm", "matroska"]);
+const MEDIA_METADATA_FORMATS = new Set(["mp3", "opus", "vorbis", "flac", "wav", "aiff", "wavpack", "ogg", "m4a", "mp4", "mov", "webm", "matroska"]);
 const MAX_METADATA_IMAGE_BYTES = 48 * 1024 * 1024;
 
 export function metadataKind(signature) {

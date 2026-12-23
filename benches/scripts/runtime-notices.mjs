@@ -56,6 +56,10 @@ for (const workspace of workspaces) {
       usedBy: new Set([workspace]),
       licenseFiles: [
         ...await licenseFiles(dirname(manifestPath)),
+        ...(pkg.name === "music-metadata" ? [{
+          name: "Bundled browser dependencies",
+          text: await readFile(resolve(benchesRoot, "docbench/public/vendor/metadata-music-LICENSE.txt"), "utf8"),
+        }] : []),
         ...(pkg.name === "sevenzip-wasm" ? await Promise.all(["7zip-LGPL.txt", "7zip-unRAR.txt"].map(async name => ({
           name, text: await readFile(resolve(benchesRoot, "docbench", "licenses", name), "utf8"),
         }))) : []),

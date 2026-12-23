@@ -572,6 +572,32 @@ frame.addEventListener("load", async () => {
     if (!embedded.textContent.includes("8000 Hz") || !embedded.textContent.includes("Audio 1")) {
       throw Error("Portable WAV metadata missing: " + doc.getElementById("files-embedded-status").textContent);
     }
+    if (!embedded.textContent.includes("16 bit") || !embedded.textContent.includes("Lossless")) {
+      throw Error("Supplementary WAV details missing: " + embedded.textContent);
+    }
+    // FFmpeg 7.1.6: anullsrc=r=8000:cl=mono, 0.25 s; libopus / wavpack,
+    // title=Café 测试, replaygain_track_gain=-6.5 dB. No external files.
+    for (const [name, data, container, codec] of [
+      ["metadata.opus", "T2dnUwACAAAAAAAAAAD0Z5msAAAAANkKdIkBE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAPRnmawBAAAAGIGhegF0T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAwAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1cxIAAAB0aXRsZT1DYWbDqSDmtYvor5UdAAAAcmVwbGF5Z2Fpbl90cmFja19nYWluPS02LjUgZEJPZ2dTAAQYMAAAAAAAAPRnmawCAAAARdOwHA0DAwMDAwMDAwMDAwMDmP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+mP/+", "Ogg", "opus"],
+      ["metadata.wv", "d3Zway4AAAAQBAAA0AcAAAAAAADQBwAABBiAAL+FH3oCAAMABAAFAwAAAAAAAIoCAAD/Bz0AQVBFVEFHRVjQBwAAewAAAAMAAAAAAACgAAAAAAAAAAAMAAAAAAAAAHRpdGxlAENhZsOpIOa1i+ivlQcAAAAAAAAAcmVwbGF5Z2Fpbl90cmFja19nYWluAC02LjUgZEIMAAAAAAAAAGVuY29kZXIATGF2ZjYxLjcuMTAzQVBFVEFHRVjQBwAAewAAAAMAAAAAAACAAAAAAAAAAAA=", "WavPack", "WavPack"],
+    ]) {
+      const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
+      for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
+      if (readMetadata.hidden) throw Error(name + " metadata action missing");
+      readMetadata.click();
+      for (let i = 0; i < 160 && readMetadata.disabled; i++) await wait(25);
+      const values = Object.fromEntries([...embedded.children].map(row =>
+        [row.querySelector("dt").textContent, row.querySelector("dd").textContent]));
+      if (values.Container !== container || values.Title !== "Café 测试"
+        || !values["Audio 1"]?.includes(codec) || values["ReplayGain track"] !== "-6.5 dB"
+        || values.Duration !== "0.25 s") {
+        throw Error(name + " metadata mismatch: " + JSON.stringify(values));
+      }
+      const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);
+      if (!result.ok || result.fields.some(([label, value]) => values[label] !== value) || "cover" in result) {
+        throw Error(name + " shared metadata adapter mismatch");
+      }
+    }
     win.DocBenchFiles.importFile(new win.File([decodeFixture("/9j/4AAQSkZJRgABAQAAAQABAAD/4QCARXhpZgAATU0AKgAAAAgAAgESAAMAAAABAAYAAIdpAAQAAAABAAAAJgAAAAAABJADAAIAAAAUAAAAXJARAAIAAAAHAAAAcKACAAMAAAACACAAAKADAAMAAAACABQAAAAAAAAyMDI1OjA3OjA2IDEwOjQ1OjEyACswMjowMAAA/9sAQwAIBgYHBgUIBwcHCQkICgwUDQwLCwwZEhMPFB0aHx4dGhwcICQuJyAiLCMcHCg3KSwwMTQ0NB8nOT04MjwuMzQy/9sAQwEJCQkMCwwYDQ0YMiEcITIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIy/8AAEQgAFAAgAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8A56iiivRPfCiiigAooooAKKKKAP/Z")], "metadata.jpg", { type: "image/jpeg" }));
     for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
     if (readMetadata.hidden) throw Error("JPEG metadata action missing");

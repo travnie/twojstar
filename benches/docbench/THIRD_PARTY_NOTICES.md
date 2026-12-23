@@ -149,3 +149,13 @@ files are self-hosted and embedded in the portable build.
 
 All browser assets are copied locally during the build. Production and portable
 builds do not load these runtimes or fonts from a CDN.
+
+## music-metadata
+
+- Package: `music-metadata` 13.6.4 (MIT).
+- Project: <https://github.com/Borewit/music-metadata>.
+- Use: supplementary single-track audio metadata, AIFF technical fields and
+  WavPack; read-only browser bundle. No tag writer or external service.
+- Exact bundled transitive package versions and license texts generated from
+  esbuild inputs into `public/vendor/metadata-music-LICENSE.txt` and embedded
+  in portable output.

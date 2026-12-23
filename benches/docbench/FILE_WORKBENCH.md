@@ -587,10 +587,16 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     File contents encrypted; names visible, no stored password or ZIP64 output.
     See [ZIP writer evaluation](#zip-writer-evaluation-2026-12-21).
 
+15. **Deep media inspection.** Mediabunny stays the primary reader;
+    music-metadata supplies additional single-audio-track fields and
+    signature-gated AIFF/WavPack inspection in the same disposable worker.
+    Hosted and portable; WebMCP reuses the visible metadata adapter. No WASM
+    or CSP change, no tag writes. See the [media evaluation](#media-inspection-evaluation-2026-12-23).
+
 ### Proposed order
 
-15. **Deep media inspection.** Compare Mediabunny against MediaInfo.js and
-    music-metadata for useful missing fields; keep one metadata adapter.
+No additional numbered slice selected. Revisit video diagnostics, playback
+and format-specific gaps only with real fixtures and a useful UI.
 
 Every slice should expose real, tested behavior; avoid disabled decorative
 buttons and unsupported all-format claims. Track platform, correctness, memory
@@ -755,3 +761,55 @@ RGB correctly (color space 1), keep image dimensions safe for canvas,
 limit memory and abort on preview changes. No CSP relaxation, package
 addition, WebMCP write tool or mandatory WASM. Keep strict malformed
 fixtures and real browser tests. Retain the original bytes untouched.
+
+### Media inspection evaluation (2026-12-23)
+
+Pinned candidates: Mediabunny 1.66.8 (MPL-2.0), MediaInfo.js 0.3.9
+(BSD-2-Clause; MediaInfoLib WASM), music-metadata 13.6.4 (MIT).
+Chromium 158.0.8127.0; 390×844, local HTTP with production metadata-worker
+CSP. Disposable module worker per file, 24 MiB cumulative range-read cap.
+Synthetic FFmpeg 7.1.6 fixtures, 2 s 48 kHz mono sine; MP3/FLAC with 64×64
+PNG artwork; Unicode title `Café 测试`, track 3/12, disc 1/2, composer,
+ReplayGain -6.5 dB. Ogg Opus/Vorbis, WebM Opus, AAC/ALAC M4A, 24-bit
+PCM WAV/AIFF, WavPack, 128×96/25 fps AVC MP4/MKV with two AAC tracks
+(pol/eng) and BT.709 limited-range video. Reference: ffprobe and known inputs.
+
+| Reader | Valid files (12) | Findings |
+| --- | ---: | --- |
+| Existing Mediabunny | 10 | Correct Unicode WAV, artwork, track inventory; no AIFF/WavPack; ALAC codec reported null; Ogg Opus duration absent |
+| Expanded Mediabunny | 10 | Internal codec ID (ALAC), codec parameters, declared bitrate, track dispositions, video color matrix/range, track/disc numbers |
+| music-metadata | 12 | AIFF/WavPack technical metadata; MP3 CBR/128 kb/s, 24-bit FLAC/WAV, lossless ALAC, Ogg Opus duration, composer/ReplayGain/tag types |
+| MediaInfo.js | 0 / 12 | WASM compile denied by existing hosted worker CSP; with a test-only wasm allowance, all 12 produced media tracks, including video profile, FPS, bit depth, encoder |
+
+MediaInfo.js returned a generic General record without a format/track for
+both malformed fixtures (10-byte ID3 and bogus MP4); not a valid-media
+verdict. Both JS readers rejected them. Music-metadata and MediaInfo
+misdecoded the FFmpeg Unicode WAV title; Mediabunny preserved it. Both
+also misdecoded legacy AIFF text. AIFF text tags are omitted in the
+selected adapter rather than silently presenting mojibake. MP3 duration
+varied (2.00/2.02/2.04 s); primary duration stays authoritative when present.
+No claim of corruption detection, complete parser coverage or decoder support.
+
+Payload: MediaInfo.js minified JS 10,780 B + 2,637,071 B WASM. Existing
+Mediabunny minified ESM ~750 KiB. Selected read-only music-metadata bundle
+(esbuild 0.28.2, tree-shaken parseBlob only) ~283 KiB; no extra WASM.
+License texts generated for actual bundled packages. Not a throughput,
+memory or real-device benchmark.
+
+Decision: retain Mediabunny for track inventory and primary tags. Supplement
+single-audio-track files only, preserving primary fields; report additional
+audio bitrate as reported, omit bit depth for lossy/unknown encoding.
+Signature-gate AIFF/WavPack; never infer playback support. Shared range
+budget, 2 MiB per metadata allocation target, 256-entry parser list cap,
+existing worker timeout/disposal, no raw tags, no tag writing. Failed
+supplement leaves primary metadata with an explicit unavailable field.
+MediaInfo.js remains a candidate for targeted video diagnostics only;
+do not weaken CSP or add its large runtime for overlapping fields.
+
+Tested production-source hosted build (local server with worker CSP) and
+actual offline file:// portable build via Files picker and mobile inspector
+(390×844), all 12 valid fixtures each; displayed fields match shared WebMCP
+adapter output, artwork retained, no cover bytes in tool response. Desktop
+1280×800 multi-track inspection and no horizontal overflow. Chromium only;
+physical Android, Firefox and Safari not tested. Portable regression adds
+tiny Opus/WavPack fixtures plus existing WAV and JPEG inspection.
