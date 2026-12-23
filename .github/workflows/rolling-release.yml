@@ -1,7 +1,9 @@
 ---
 name: Unified rolling release
 
-on: # yamllint disable-line rule:truthy
+# Trusted on purpose: the job runs only for pushes to main of this repository and checks out no code.
+# yamllint disable-line rule:truthy
+on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows:
       - Benches portable release

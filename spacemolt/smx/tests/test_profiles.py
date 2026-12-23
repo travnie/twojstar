@@ -9,7 +9,6 @@ from smx.profiles import (
     default_profile,
     list_profiles,
     migrate_legacy_session,
-    profile_session_path,
     selected_session_path,
     set_default_profile,
 )

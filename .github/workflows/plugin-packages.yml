@@ -94,7 +94,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Validate, test and package
-        run: python plugins/_shared/plugin_ci.py build "${{ matrix.plugin }}" "$RUNNER_TEMP/plugin-artifacts"
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: python plugins/_shared/plugin_ci.py build "$PLUGIN" "$RUNNER_TEMP/plugin-artifacts"
       - name: Upload ChatGPT-importable plugin ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
