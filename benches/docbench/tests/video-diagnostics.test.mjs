@@ -57,6 +57,28 @@ test("hard packet cap and time limit do not report misleading timing", async () 
   assert.equal(expired.timing, "Unavailable (sampling limit)");
 });
 
+test("deadline wins over late EOF or prefix completion", async t => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  class LateSink extends PacketSink {
+    packet(index, options) {
+      if (index >= this.track.lateAt) now = 101;
+      return super.packet(index, options);
+    }
+  }
+  for (const [times, lateAt] of [
+    [[], 0],
+    [[0, 0.04], 2],
+    [Array.from({ length: 257 }, (_, i) => i / 25), 256],
+  ]) {
+    now = 0;
+    const track = { ...makeTrack(times), lateAt };
+    const result = await sampleVideoTiming(track, LateSink, 100);
+    assert.match(result.sample, /time limit$/);
+    assert.equal(result.timing, "Unavailable (sampling limit)");
+  }
+});
+
 test("video diagnostics preserve geometry and isolate parser failure, cap track count", async () => {
   const tracks = Array.from({ length: 5 }, (_, i) => makeTrack([0, 0.04], i + 1));
   tracks[0].fail = true;

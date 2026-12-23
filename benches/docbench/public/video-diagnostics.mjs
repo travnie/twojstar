@@ -16,15 +16,17 @@ export async function sampleVideoTiming(track, EncodedPacketSink, deadline) {
   let maxTimestamp = -Infinity;
   let status = "end reached";
   let packet = await sink.getFirstPacket(options);
-  while (packet) {
+  while (true) {
+    // Include the time spent awaiting a packet, even when it signals EOF.
+    if (performance.now() >= deadline) {
+      status = "time limit";
+      break;
+    }
+    if (!packet) break;
     // Decode order may differ from presentation order. Once a later PTS
     // arrives, finish the sampled prefix. Never scan indefinitely for it.
     if (packetCount >= VIDEO_PACKET_TARGET && packet.timestamp > maxTimestamp) {
       status = "prefix";
-      break;
-    }
-    if (performance.now() >= deadline) {
-      status = "time limit";
       break;
     }
     timestamps.add(packet.timestamp);
@@ -47,7 +49,7 @@ export async function sampleVideoTiming(track, EncodedPacketSink, deadline) {
   }
   const span = pts.at(-1) - pts[0];
   const fps = (pts.length - 1) / span;
-  const gaps = pts.slice(1).map((value, index) => (value - pts[index]) * 1000);
+  const gaps = pts.slice(1).map((value, index) => (value - pts.at(index)) * 1000);
   if (!Number.isFinite(fps) || fps <= 0 || !Number.isFinite(span)
       || gaps.some(gap => !Number.isFinite(gap) || gap <= 0)) {
     return { sample, timing: "Unavailable (invalid timestamp span)" };
