@@ -55,6 +55,16 @@ simple PCM/float frame alignment; skip payloads and unknown chunks. Both have
 a 750 ms soft deadline, with the original 10 s worker deadline; no decoding,
 whole-file integrity guarantee or automatic repair. Findings survive metadata
 parser rejection. RF64/RIFX and nested WAVE chunk contents are not checked.
+For native FLAC and MPEG Layer III, skip up to 16 leading ID3v2 extents
+(including footer checks); scan up to 2 MiB of audio / 256 frame spans,
+with the same soft deadline. MP3: exact header-derived boundaries, CBR/VBR
+indexes (first unprotected Xing/Info frame, compare counts only on complete
+single-chain scans), ID3v1 tail recognition. No MP3 payload/CRC verification;
+free-format, other MPEG layers, VBRI and other tail tags not validated.
+FLAC: top-level metadata extents, inferred consecutive CRC-8 frame headers
+and CRC-16 spans; compare final declared sample count when known. CRC is
+not a subframe syntax check, cannot rule out appended zero bytes or
+guarantee valid audio; decoded STREAMINFO MD5 not checked.
 Covers up to 2 MiB, first 16 media tracks, one shared
 24 MiB media read budget and 48 MiB image limit. No geocoding or metadata edits.
 [exifr source](https://github.com/MikeKovarik/exifr/tree/v7.1.3) ·

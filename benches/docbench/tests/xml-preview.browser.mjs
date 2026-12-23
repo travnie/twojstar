@@ -9,6 +9,7 @@ import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
 import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fixture.mjs";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
+import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
   .replace("<body>", `<body><script>
@@ -623,6 +624,37 @@ frame.addEventListener("load", async () => {
     const damagedInfo = await win.DocBenchFiles.readEmbeddedMetadata(damagedFile.id);
     if (!damagedInfo.ok || !damagedInfo.fields.some(([label, value]) => label === "Ogg page CRC" && value.startsWith("1 CRC mismatch"))) {
       throw Error("Corrupt Ogg CRC not diagnosed: " + JSON.stringify(damagedInfo));
+    }
+    for (const { name, data } of ${JSON.stringify(framedAudioFixtures)}) {
+      const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
+      for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
+      if (readMetadata.hidden) throw Error(name + " framed audio metadata action missing");
+      readMetadata.click();
+      for (let i = 0; i < 160 && readMetadata.disabled; i++) await wait(25);
+      const values = Object.fromEntries([...embedded.children].map(row =>
+        [row.querySelector("dt").textContent, row.querySelector("dd").textContent]));
+      if (name.endsWith(".mp3")) {
+        if (values["MP3 index comparison"] !== "Declared counts match observed frame chain")
+            throw Error(name + " MP3 scan mismatch: " + JSON.stringify(values));
+      } else if (!values["FLAC frame scan"]?.startsWith("2 CRC-8/16 checked frame spans")) {
+        throw Error(name + " FLAC scan mismatch: " + JSON.stringify(values));
+      }
+      const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);
+      if (!result.ok || result.fields.length !== Object.keys(values).length
+          || result.fields.some(([label, value]) => values[label] !== value)) {
+        throw Error(name + " framed audio adapter mismatch");
+      }
+      if (name === "cbr.mp3" || name === "pcm16.flac") {
+        const bad = decodeFixture(data);
+        const mp3 = name.endsWith(".mp3");
+        bad[mp3 ? 479 : 8333] ^= mp3 ? 255 : 1;
+        const damaged = win.DocBenchFiles.importFile(new win.File([bad], "damaged-" + name));
+        const diagnosis = await win.DocBenchFiles.readEmbeddedMetadata(damaged.id);
+        const expected = mp3 ? "MP3 boundary warning" : "FLAC frame warning";
+        if (!diagnosis.ok || !diagnosis.fields.some(([label]) => label === expected)) {
+          throw Error(name + " damaged audio not diagnosed: " + JSON.stringify(diagnosis));
+        }
+      }
     }
     for (const { name, data, expected } of ${JSON.stringify(videoFixtures)}) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));

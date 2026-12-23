@@ -1,3 +1,5 @@
+import { inspectFramedAudioIntegrity } from "./framed-audio-integrity.mjs";
+
 // Structural checks only: Ogg RFC 3533 and little-endian RIFF/WAVE.
 // Preserve unknown chunks and never change or decode the input.
 const AUDIO_INTEGRITY_BYTES = 2 * 1024 * 1024;
@@ -190,6 +192,10 @@ export async function audioIntegrityFields(file, marker) {
   if (marker.startsWith("OggS")) return inspectOggIntegrity(file, deadline);
   if (marker.startsWith("RIFF") && marker.slice(8, 12) === "WAVE") {
     return inspectWaveIntegrity(file, deadline);
+  }
+  if (marker.startsWith("fLaC") || marker.startsWith("ID3")
+      || marker.charCodeAt(0) === 255 && (marker.charCodeAt(1) & 0xe0) === 0xe0) {
+    return inspectFramedAudioIntegrity(file, marker, deadline);
   }
   return [];
 }

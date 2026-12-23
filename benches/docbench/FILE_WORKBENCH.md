@@ -606,16 +606,22 @@ and faster file-list updates. See the [README](README.md) for shipped limits.
     metadata-independent findings in the existing worker, including parser
     rejection. See [audio integrity evaluation](#audio-integrity-evaluation-2026-12-23).
 
+18. **MP3/FLAC structural checks.** ID3v2 extents and footer, Layer III
+    frame chain and complete-scan Xing/Info comparisons, native FLAC
+    metadata extents, CRC-8 headers and inferred CRC-16 spans. No decoding,
+    new dependency or repair. See
+    [framed audio evaluation](#framed-audio-integrity-evaluation-2026-12-23).
+
 ### Proposed order
 
 - Audio signal diagnostics: compare bounded Mediabunny sample decoding and
   Web Audio (whole-file/resampling limitations); waveform, per-channel peak,
   RMS/DC offset, clipping, silence/dropouts, suspected clicks. Explicit
   sample coverage and codec support; no inference of damage from signal alone.
-- Extend structural checks: FLAC frame CRC and optional full decoded MD5
-  (RFC 9639), MP3 frame-chain/ID3 bounds and VBR index discrepancies,
-  AAC/ADTS and MP4 sample-table bounds. Distinguish trailing/unparsed bytes
-  from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: optional full decoded FLAC MD5 (RFC 9639),
+  MP3 payload/optional protected-region CRC, VBRI and additional tag bounds,
+  AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from
+  known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers
   or indexes; remux validated packets without transcoding where possible;
   preserve known metadata, report skipped bytes and gaps, verify output with
@@ -906,3 +912,37 @@ deadline; existing 10 s worker lifetime. No decoder or new dependency. Expose
 findings even if metadata parser rejects a signature-confirmed container.
 CRC mismatch is evidence of inconsistent bytes, not restoration of content;
 no repair or cleanup implementation yet.
+
+### Framed audio integrity evaluation (2026-12-23)
+
+Sources: [FLAC RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html),
+[ID3v2.4 structure](https://id3.org/id3v2.4.0-structure),
+[MPEG audio frame header reference](https://samples.ffmpeg.org/A-codecs/sf/mpeg_header.html).
+
+Mediabunny 1.66.8 demuxer can resync after MP3 gaps and infers FLAC
+boundaries from consecutive frame headers; successful metadata reads
+are not integrity checks. Select a bounded independent raw scan, no
+decoder or extra package. FFmpeg 7.1.6 synthetic 997 Hz fixtures:
+MPEG-1 CBR/64k and VBR/q5 (9 header-sized frames including first index,
+8 declared audio frames); MPEG-2/32k (10/9), MPEG-2.5/16k (7/6).
+Xing/Info byte counts match frame extent, including index frame;
+ID3v2 and trailing recognized ID3v1 excluded. Tests: stale index,
+truncation, unexpected boundary, large tag skip, footer, unsupported
+free format, prefix cap. No VBRI comparison, MP3 payload or CRC validation.
+Unknown tags/tail remain unparsed, not disposable junk.
+
+Native FLAC 16/24-bit (48 kHz, 0.18 s, two packets each): header CRC-8,
+CRC-16 over inferred consecutive frame/sample spans; complete known
+sample count comparison. Bit-flipped payload, invalid header and
+truncation distinguishable from scan limit; bad boundaries stop, no
+speculative resync. Variable block numbers, nonconsecutive CRC-valid
+headers, byte/frame caps checked. Metadata extent checks skip content.
+CRC-16 is not a subframe validator: consecutive CRC-valid spans and
+appended zero bytes can also yield a zero remainder. Never claim
+decoded MD5 or guaranteed integrity. Future decoded verification and
+safe salvage require separate actions.
+
+Up to 16 leading ID3v2 tags, 256 FLAC metadata headers, 256 audio
+frame spans, 2 MiB audio prefix after metadata, 750 ms soft deadline
+and original 10 s worker lifetime. Existing UI and WebMCP fields,
+including parser rejection; no new CSP permissions.
