@@ -156,6 +156,31 @@ function audioDetailFields(audio) {
   ]);
 }
 
+async function wavpackChannels(file, range) {
+  // WavPack 4/5: first sample group, one or two output channels per block.
+  // https://www.wavpack.com/WavPack5FileFormat.pdf (block header, flags).
+  // Only report a complete group; omit unsupported or ambiguous layouts.
+  let offset = 0;
+  let channels = 0;
+  let samples;
+  for (let block = 0; block < 16 && offset + 32 <= file.size; block++) {
+    const header = new DataView(await range(offset, offset + 32).arrayBuffer());
+    if (header.getUint32(0) !== 0x7776706b) return undefined; // wvpk
+    const blockSize = header.getUint32(4, true) + 8;
+    const blockSamples = header.getUint32(20, true);
+    const flags = header.getUint32(24, true);
+    if (block === 0) samples = blockSamples;
+    if (blockSize < 32 || blockSize > file.size - offset || !blockSamples
+        || blockSamples !== samples || header.getUint8(10) !== 0
+        || header.getUint32(16, true) !== 0
+        || Boolean(flags & 0x800) !== (block === 0)) return undefined;
+    channels += flags & 0x4 ? 1 : 2;
+    if (flags & 0x1000) return channels;
+    offset += blockSize;
+  }
+  return undefined;
+}
+
 async function readMedia(file) {
   const range = readMediaRange(file);
   const marker = new TextDecoder("ascii").decode(await range(0, Math.min(file.size, 12)).arrayBuffer());
@@ -164,12 +189,13 @@ async function readMedia(file) {
   // These containers have no Mediabunny input parser. Only route confirmed
   // signatures to the additional reader, not arbitrary renamed files.
   if (aiff || wavpack) {
+    const wavpackChannelCount = wavpack ? await wavpackChannels(file, range) : undefined;
     const audio = await readAudioDetails(file, range, true);
     const { format, common } = audio;
     // AIFF legacy text chunks have no reliable encoding signal. Do not
     // expose mojibake as verified tags (technical PCM metadata still works).
     const tags = aiff ? {} : common;
-    if (!format.hasAudio || !format.codec || !positive(format.sampleRate) || !positive(format.numberOfChannels)) {
+    if (!format.hasAudio || !format.codec || !positive(format.sampleRate) || (!wavpack && !positive(format.numberOfChannels))) {
       throw new Error("No supported audio track found.");
     }
     const tracks = format.trackInfo || [];
@@ -185,7 +211,7 @@ async function readMedia(file) {
           ["Genre", tags.genres?.slice(0, 4).map(cleanValue).join(" · ")],
           ["Date", tags.date],
           ["AIFF text tags", aiff ? "Omitted (ambiguous encoding)" : ""], ["Tracks", tracks.length || 1],
-          ["Audio 1", [wavpack ? "WavPack" : format.codec, positive(format.numberOfChannels, " ch"), positive(format.sampleRate, " Hz")].filter(Boolean).join(" · ")],
+          ["Audio 1", [wavpack ? "WavPack" : format.codec, positive(wavpack ? wavpackChannelCount : format.numberOfChannels, " ch"), positive(format.sampleRate, " Hz")].filter(Boolean).join(" · ")],
         ]),
         ...audioDetailFields({ format, common: tags }),
       ],
