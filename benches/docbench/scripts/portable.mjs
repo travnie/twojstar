@@ -209,11 +209,12 @@ const inlineArchiveWorker = [
 ].join("\n");
 assertUniqueDeclarations(inlineArchiveWorker, "docbench-archive-worker");
 
-const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
+const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, framedAudioIntegrity, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
   readFile("public/file-metadata-worker.mjs", "utf8"),
   readFile("public/video-diagnostics.mjs", "utf8"),
   readFile("public/audio-integrity.mjs", "utf8"),
+  readFile("public/framed-audio-integrity.mjs", "utf8"),
   readFile(dependencyFile(import.meta.url, "exifr/dist/full.umd.cjs"), "utf8"),
   readFile(dependencyFile(import.meta.url, "mediabunny/dist/bundles/mediabunny.min.cjs"), "utf8"),
   readFile("public/vendor/metadata-music.mjs", "utf8"),
@@ -239,7 +240,8 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
     source,
     "return module.exports; })();",
     kind === "media" ? portableMusicReader : "",
-    audioIntegrity.replaceAll("export async function", "async function"),
+    framedAudioIntegrity.replaceAll("export async function", "async function"),
+    audioIntegrity.replace('import { inspectFramedAudioIntegrity } from "./framed-audio-integrity.mjs";', "").replaceAll("export async function", "async function"),
     videoDiagnostics.replaceAll("export async function", "async function"),
     metadataWorkerBody,
   ].join("\n");

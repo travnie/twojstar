@@ -1,0 +1,387 @@
+// Bounded raw MPEG Layer III / native FLAC structural inspection.
+// No resync-based recovery, payload decoding, or edits.
+const FRAMED_AUDIO_BYTES = 2 * 1024 * 1024;
+const FRAMED_AUDIO_ITEMS = 256;
+const ID3_HEADER_LIMIT = 16;
+
+const mp3Rates = [44100, 48000, 32000];
+const mp3Mpeg1Kbps = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const mp3LowKbps = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+const flacBlockSizes = [0, 192, 576, 1152, 2304, 4608, 0, 0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768];
+
+function audioAscii(bytes, start, length) {
+  return String.fromCharCode(...bytes.subarray(start, start + length));
+}
+
+async function audioRead(file, start, length) {
+  return new Uint8Array(await file.slice(start, start + length).arrayBuffer());
+}
+
+function id3Size(header) {
+  const size = header.subarray(6, 10);
+  return size.length === 4 && size.every(byte => byte < 128)
+    ? size.reduce((value, byte) => value * 128 + byte, 0) : null;
+}
+
+async function leadingId3(file, deadline) {
+  let offset = 0;
+  let tags = 0;
+  let warning = "";
+  let limited = false;
+  let header;
+  while (true) {
+    if (performance.now() >= deadline) {
+      limited = true;
+      break;
+    }
+    header = await audioRead(file, offset, 10);
+    if (audioAscii(header, 0, 3) !== "ID3") break;
+    if (tags >= ID3_HEADER_LIMIT) {
+      limited = true;
+      break;
+    }
+    const version = header.at(3);
+    const size = id3Size(header);
+    if (header.length !== 10 || size === null) {
+      warning = `Incomplete or non-synchsafe ID3v2 header at byte ${offset}`;
+      break;
+    }
+    if (version < 2 || version > 4 || header.at(4) === 255) {
+      warning = `Unsupported ID3v2 version at byte ${offset}`;
+      break;
+    }
+    const hasFooter = version === 4 && Boolean(header.at(5) & 16);
+    const end = offset + 10 + size + (hasFooter ? 10 : 0);
+    if (end > file.size) {
+      warning = `ID3v2 extent at byte ${offset} exceeds file by ${end - file.size} bytes`;
+      break;
+    }
+    if (hasFooter) {
+      const footer = await audioRead(file, end - 10, 10);
+      if (audioAscii(footer, 0, 3) !== "3DI" || header.subarray(3).some((byte, i) => byte !== footer.at(i + 3))) {
+        warning = `ID3v2 footer mismatch at byte ${end - 10}`;
+        break;
+      }
+    }
+    tags++;
+    offset = end;
+  }
+  const fields = [];
+  if (tags) fields.push(["ID3v2 bounds", `${tags} leading tag${tags === 1 ? "" : "s"} · ${offset} bytes skipped; contents not checked`]);
+  if (warning) fields.push(["ID3v2 warning", warning]);
+  if (limited) fields.push(["ID3v2 scan", "Partial (limit)"]);
+  return { offset, header, fields, stopped: Boolean(warning || limited) };
+}
+
+function mp3Header(bytes, offset) {
+  if (offset + 4 > bytes.length || bytes.at(offset) !== 255 || (bytes.at(offset + 1) & 0xe0) !== 0xe0) return null;
+  const second = bytes.at(offset + 1);
+  const third = bytes.at(offset + 2);
+  const fourth = bytes.at(offset + 3);
+  const version = (second >> 3) & 3;
+  const layer = (second >> 1) & 3;
+  const bitrate = third >> 4;
+  const rate = (third >> 2) & 3;
+  if (version === 1 || layer === 0 || bitrate === 15 || rate === 3 || (fourth & 3) === 2) return null;
+  if (layer !== 1 || bitrate === 0) return { unsupported: layer !== 1 ? "MPEG Layer I/II" : "free-format bitrate" };
+  const sampleRate = mp3Rates.at(rate) / (version === 3 ? 1 : version === 2 ? 2 : 4);
+  const kbps = (version === 3 ? mp3Mpeg1Kbps : mp3LowKbps).at(bitrate);
+  const size = Math.floor((version === 3 ? 144000 : 72000) * kbps / sampleRate) + ((third >> 1) & 1);
+  const crcMarked = !(second & 1);
+  const mono = (fourth >> 6) === 3;
+  const sideInfo = version === 3 ? (mono ? 17 : 32) : (mono ? 9 : 17);
+  if (size < 4 + sideInfo + (crcMarked ? 2 : 0)) return null;
+  return { version, sampleRate, size, crcMarked, sideInfo };
+}
+
+function mp3Index(bytes, offset, header) {
+  // For CRC-marked frames do not assume the Xing marker position.
+  if (header.crcMarked) return null;
+  const end = offset + header.size;
+  const start = offset + 4 + header.sideInfo;
+  if (start + 4 > end) return null;
+  const type = audioAscii(bytes, start, 4);
+  if (type !== "Xing" && type !== "Info") return null;
+  if (start + 8 > end) return { type, malformed: true };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const flags = view.getUint32(start + 4);
+  const size = 8 + (flags & 1 ? 4 : 0) + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0);
+  if (flags > 15 || start + size > end) return { type, malformed: true };
+  let cursor = start + 8;
+  const frames = flags & 1 ? view.getUint32(cursor) : null;
+  if (flags & 1) cursor += 4;
+  const byteCount = flags & 2 ? view.getUint32(cursor) : null;
+  return { type, frames, byteCount };
+}
+
+async function inspectMp3Frames(file, start, deadline) {
+  const bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
+  const length = file.size - start;
+  let offset = 0;
+  let count = 0;
+  let marked = 0;
+  let indexCount = 0;
+  let firstIndex = null;
+  let firstHeader = null;
+  let warning = "";
+  let limited = false;
+  let tail = "";
+  while (offset < length) {
+    if (count >= FRAMED_AUDIO_ITEMS || performance.now() >= deadline) {
+      limited = true;
+      break;
+    }
+    if (length - offset === 128 && offset + 128 <= bytes.length && audioAscii(bytes, offset, 3) === "TAG") {
+      tail = " · ID3v1 tail";
+      break;
+    }
+    if (offset + 4 > length) {
+      warning = `Unparsed bytes at byte ${start + offset}; incomplete header or tail`;
+      break;
+    }
+    if (offset + 4 > bytes.length) {
+      limited = true;
+      break;
+    }
+    const header = mp3Header(bytes, offset);
+    if (!header || header.unsupported) {
+      warning = header?.unsupported ? `Unsupported ${header.unsupported} at byte ${start + offset}`
+        : `No Layer III header at expected byte ${start + offset}; gap, damage or unparsed tags/tail`;
+      break;
+    }
+    if (firstHeader && (header.version !== firstHeader.version || header.sampleRate !== firstHeader.sampleRate)) {
+      warning = `MPEG version or sample rate changes at byte ${start + offset}; possible concatenated stream`;
+      break;
+    }
+    if (offset + header.size > length) {
+      const missing = offset + header.size - length;
+      warning = `Frame extent at byte ${start + offset} exceeds EOF by ${missing} byte${missing === 1 ? "" : "s"}`;
+      break;
+    }
+    if (offset + header.size > bytes.length) {
+      limited = true;
+      break;
+    }
+    firstHeader ??= header;
+    const index = mp3Index(bytes, offset, header);
+    if (index) {
+      indexCount++;
+      if (count === 0) firstIndex = index;
+    }
+    count++;
+    if (header.crcMarked) marked++;
+    offset += header.size;
+  }
+  const complete = !warning && !limited && (offset === length || Boolean(tail));
+  const result = [
+    ["MP3 frame scan", `${count} header-sized frames · ${offset} of ${length} bytes after leading tags · ${complete ? "end reached" : limited ? "prefix (limit)" : "stopped"}${tail}`],
+    ["MP3 payload check", `Not decoded; ${marked} CRC-marked frames (CRC not checked)`],
+  ];
+  if (warning) result.push(["MP3 boundary warning", warning]);
+  if (firstIndex) {
+    const { type, frames, byteCount, malformed } = firstIndex;
+    result.push(["MP3 index", malformed ? `${type} fields exceed frame or unsupported flags`
+      : [type, frames === null ? "" : `${frames} declared audio frames`, byteCount === null ? "" : `${byteCount} declared bytes`].filter(Boolean).join(" · ")]);
+    if (complete && indexCount === 1 && !malformed) {
+      const differences = [];
+      if (frames !== null && frames !== count - 1) differences.push(`declared ${frames}, observed ${count - 1} non-index frames`);
+      if (byteCount !== null && byteCount !== offset) differences.push(`declared ${byteCount}, observed ${offset} MPEG bytes`);
+      if (frames !== null || byteCount !== null) result.push(["MP3 index comparison", differences.join(" · ") || "Declared counts match observed frame chain"]);
+    }
+  }
+  return result;
+}
+
+function flacCrcTable(width, polynomial) {
+  const high = 1 << (width - 1);
+  const mask = (1 << width) - 1;
+  return Array.from({ length: 256 }, (_, i) => {
+    let crc = i << (width - 8);
+    for (let bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ (crc & high ? polynomial : 0)) & mask;
+    return crc;
+  });
+}
+
+function flacHeader(bytes, offset, crc8Table) {
+  if (offset + 6 > bytes.length || bytes.at(offset) !== 255 || (bytes.at(offset + 1) & 0xfe) !== 0xf8) return null;
+  const strategy = bytes.at(offset + 1) & 1;
+  const third = bytes.at(offset + 2);
+  const fourth = bytes.at(offset + 3);
+  const blockCode = third >> 4;
+  const rateCode = third & 15;
+  if (!blockCode || rateCode === 15 || (fourth >> 4) > 10 || ((fourth >> 1) & 7) === 3 || (fourth & 1)) return null;
+  let cursor = offset + 4;
+  const first = bytes.at(cursor++);
+  let number = first;
+  if (first & 128) {
+    let n = 0;
+    for (let bit = 128; first & bit; bit >>= 1) n++;
+    if (n < 2 || n > (strategy ? 7 : 6) || cursor + n - 1 > bytes.length) return null;
+    number = first & (127 >> n);
+    for (let i = 1; i < n; i++) {
+      const byte = bytes.at(cursor++);
+      if ((byte & 0xc0) !== 0x80) return null;
+      number = number * 64 + (byte & 63);
+    }
+    // Reject overlong and out-of-range coded numbers.
+    if (number < (n === 2 ? 128 : 2 ** (5 * n - 4))) return null;
+  }
+  let blockSize = flacBlockSizes.at(blockCode);
+  if (blockCode === 6 || blockCode === 7) {
+    const extra = blockCode === 6 ? 1 : 2;
+    if (cursor + extra > bytes.length) return null;
+    blockSize = bytes.at(cursor++) + 1;
+    if (extra === 2) blockSize = (blockSize - 1) * 256 + bytes.at(cursor++) + 1;
+    if (blockSize === 65536) return null;
+  }
+  const rateBytes = rateCode === 12 ? 1 : rateCode >= 13 ? 2 : 0;
+  if (cursor + rateBytes >= bytes.length) return null;
+  cursor += rateBytes;
+  let crc = 0;
+  for (let i = offset; i <= cursor; i++) crc = crc8Table.at(crc ^ bytes.at(i));
+  if (crc) return null;
+  return { strategy, number, blockSize, end: cursor + 1 };
+}
+
+async function inspectFlacMetadata(file, start, deadline) {
+  let offset = start + 4;
+  let blocks = 0;
+  let totalSamples = 0;
+  let warning = "";
+  let complete = false;
+  while (blocks < FRAMED_AUDIO_ITEMS && performance.now() < deadline) {
+    if (offset + 4 > file.size) {
+      warning = `Incomplete FLAC metadata header at byte ${offset}`;
+      break;
+    }
+    const header = await audioRead(file, offset, 4);
+    const type = header.at(0) & 127;
+    const size = header.at(1) * 65536 + header.at(2) * 256 + header.at(3);
+    if (type === 127 || (blocks === 0 && type !== 0) || (type === 0 && (blocks !== 0 || size !== 34))) {
+      warning = `Invalid FLAC metadata block type or STREAMINFO length at byte ${offset}`;
+      break;
+    }
+    if (offset + 4 + size > file.size) {
+      warning = `FLAC metadata block at byte ${offset} exceeds EOF`;
+      break;
+    }
+    if (type === 0) {
+      const stream = await audioRead(file, offset + 4, 34);
+      const view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
+      totalSamples = (stream.at(13) & 15) * 2 ** 32 + view.getUint32(14);
+    }
+    offset += 4 + size;
+    blocks++;
+    if (header.at(0) & 128) {
+      complete = true;
+      break;
+    }
+  }
+  const fields = [["FLAC metadata scan", `${blocks} block extents · ${complete ? "last metadata block reached" : warning ? "stopped" : "partial (limit)"}; contents not verified`]];
+  if (warning) fields.push(["FLAC metadata warning", warning]);
+  return { complete, offset, totalSamples, fields };
+}
+
+async function inspectFlacFrames(file, start, totalSamples, deadline) {
+  const bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
+  const length = file.size - start;
+  const crc8Table = flacCrcTable(8, 0x07);
+  const crc16Table = flacCrcTable(16, 0x8005);
+  let offset = 0;
+  let verified = 0;
+  let samples = 0;
+  let warning = "";
+  let limited = false;
+  while (offset < length) {
+    if (verified >= FRAMED_AUDIO_ITEMS || performance.now() >= deadline || offset + 6 > bytes.length && bytes.length < length) {
+      limited = true;
+      break;
+    }
+    const header = flacHeader(bytes, offset, crc8Table);
+    if (!header || (!verified && header.number !== 0)) {
+      warning = `Invalid, noninitial or incomplete CRC-8 frame header at byte ${start + offset}`;
+      break;
+    }
+    let crc = 0;
+    let end = offset;
+    let next = null;
+    let suspect = -1;
+    // CRC-8 + coded number identify candidate boundaries, not proof.
+    // A false in-payload header with bad span CRC must not mask a later
+    // checksum-valid boundary. No recovery/resync past an unresolved span.
+    for (; end < bytes.length; end++) {
+      if ((end & 4095) === 0 && performance.now() >= deadline) {
+        limited = true;
+        break;
+      }
+      if (end >= header.end + 4 && bytes.at(end) === 255 && (bytes.at(end + 1) & 0xfe) === 0xf8) {
+        const candidate = flacHeader(bytes, end, crc8Table);
+        if (candidate) {
+          const consecutive = candidate.strategy === header.strategy
+            && candidate.number === header.number + (header.strategy ? header.blockSize : 1);
+          if (consecutive) {
+            if (!crc) {
+              next = candidate;
+              break;
+            }
+            if (suspect < 0) suspect = end;
+          }
+          // A CRC-valid boundary with a nonconsecutive header is independent
+          // evidence of a discontinuity. Do not absorb it into a final span.
+          if (!consecutive && !crc) {
+            warning = `Nonconsecutive CRC-8 frame header at byte ${start + end}`;
+            break;
+          }
+        }
+      }
+      crc = ((crc << 8) ^ crc16Table.at((crc >> 8) ^ bytes.at(end))) & 0xffff;
+    }
+    if (warning) break;
+    if (!next && suspect >= 0) {
+      warning = `CRC-16 mismatch at byte ${start + offset} (candidate boundary ${start + suspect}${limited || bytes.length < length ? "; scan limited" : ""})`;
+      break;
+    }
+    if (limited || (!next && bytes.length < length)) {
+      limited = true;
+      break;
+    }
+    if (end < header.end + 4 || crc !== 0) {
+      warning = `CRC-16 mismatch or incomplete frame span at byte ${start + offset} (inferred boundary)`;
+      break;
+    }
+    // CRC over concatenated valid frames can also be zero. Do not call an
+    // unbounded final span a valid single frame if known sample count disagrees.
+    if (!next && totalSamples && samples + header.blockSize !== totalSamples) {
+      warning = `Final frame span does not account for STREAMINFO sample count at byte ${start + offset}`;
+      break;
+    }
+    verified++;
+    samples += header.blockSize;
+    offset = end;
+  }
+  const result = [
+    ["FLAC frame scan", `${verified} CRC-8/16 checked frame spans · ${offset} of ${length} audio bytes · ${warning ? "stopped" : limited ? "prefix (limit)" : "end reached"}`],
+    ["FLAC decoded MD5", "Not checked (no audio decode)"],
+  ];
+  if (warning) result.push(["FLAC frame warning", warning]);
+  if (!warning && !limited && totalSamples && samples !== totalSamples) {
+    result.push(["FLAC sample count warning", `Declared ${totalSamples}, observed ${samples} samples from checked headers`]);
+  }
+  return result;
+}
+
+export async function inspectFramedAudioIntegrity(file, marker, deadline) {
+  const id3 = await leadingId3(file, deadline);
+  if (id3.stopped) return id3.fields;
+  const markerAfterTags = audioAscii(id3.header, 0, 4);
+  if (markerAfterTags === "fLaC") {
+    const metadata = await inspectFlacMetadata(file, id3.offset, deadline);
+    return [...id3.fields, ...metadata.fields,
+      ...(metadata.complete ? await inspectFlacFrames(file, metadata.offset, metadata.totalSamples, deadline) : [])];
+  }
+  // An ID3 tag alone is not proof of MPEG audio.
+  if (mp3Header(id3.header, 0) || marker.charCodeAt(0) === 255) {
+    return [...id3.fields, ...await inspectMp3Frames(file, id3.offset, deadline)];
+  }
+  return id3.fields;
+}

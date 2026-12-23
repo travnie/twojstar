@@ -183,7 +183,7 @@ if (!portableFiles.includes("function createVerifySink()")
   || !portableFiles.includes('id="zip-aes-license"')) {
   throw new Error("ZIP extraction engine missing in portable build.");
 }
-for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs", "public/video-diagnostics.mjs", "public/audio-integrity.mjs",
+for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs", "public/video-diagnostics.mjs", "public/audio-integrity.mjs", "public/framed-audio-integrity.mjs",
   "public/vendor/metadata-exifr.mjs", "public/vendor/metadata-mediabunny.mjs",
   "public/vendor/metadata-music.mjs", "public/vendor/metadata-music-LICENSE.txt"]) {
   await access(path);
@@ -191,6 +191,7 @@ for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs
 if (!portableFiles.includes("function inspectEmbeddedMetadata(")
   || !portableFiles.includes("globalThis.__docbenchMetadataWorkers")
   || !portableFiles.includes("function getMusicMetadataReader()")
+  || !portableFiles.includes("function inspectFramedAudioIntegrity(")
   || !portableFiles.includes("function audioIntegrityFields(")
   || !portableFiles.includes("function sampleVideoTiming(")
   || !portableFiles.includes('id="metadata-licenses"')) {
