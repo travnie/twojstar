@@ -929,7 +929,9 @@ Xing/Info byte counts match frame extent, including index frame;
 ID3v2 and trailing recognized ID3v1 excluded. Tests: stale index,
 truncation, unexpected boundary, large tag skip, footer, unsupported
 free format, prefix cap. No VBRI comparison, MP3 payload or CRC validation.
-Unknown tags/tail remain unparsed, not disposable junk.
+Unknown tags/tail remain unparsed, not disposable junk. A sync-like
+prefix (including ADTS AAC) does not identify MPEG audio without a
+recognizable first MPEG header; an unreadable initial header may be missed.
 
 Native FLAC 16/24-bit (48 kHz, 0.18 s, two packets each): header CRC-8,
 CRC-16 over inferred consecutive frame/sample spans; complete known

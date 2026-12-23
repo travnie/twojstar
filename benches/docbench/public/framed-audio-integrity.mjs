@@ -370,7 +370,7 @@ async function inspectFlacFrames(file, start, totalSamples, deadline) {
   return result;
 }
 
-export async function inspectFramedAudioIntegrity(file, marker, deadline) {
+export async function inspectFramedAudioIntegrity(file, deadline) {
   const id3 = await leadingId3(file, deadline);
   if (id3.stopped) return id3.fields;
   const markerAfterTags = audioAscii(id3.header, 0, 4);
@@ -379,8 +379,9 @@ export async function inspectFramedAudioIntegrity(file, marker, deadline) {
     return [...id3.fields, ...metadata.fields,
       ...(metadata.complete ? await inspectFlacFrames(file, metadata.offset, metadata.totalSamples, deadline) : [])];
   }
-  // An ID3 tag alone is not proof of MPEG audio.
-  if (mp3Header(id3.header, 0) || marker.charCodeAt(0) === 255) {
+  // An ID3 tag or sync-like prefix alone is not proof of MPEG audio.
+  // ADTS AAC also begins with sync bits, but has layer bits set to zero.
+  if (mp3Header(id3.header, 0)) {
     return [...id3.fields, ...await inspectMp3Frames(file, id3.offset, deadline)];
   }
   return id3.fields;

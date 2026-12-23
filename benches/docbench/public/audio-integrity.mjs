@@ -195,7 +195,7 @@ export async function audioIntegrityFields(file, marker) {
   }
   if (marker.startsWith("fLaC") || marker.startsWith("ID3")
       || marker.charCodeAt(0) === 255 && (marker.charCodeAt(1) & 0xe0) === 0xe0) {
-    return inspectFramedAudioIntegrity(file, marker, deadline);
+    return inspectFramedAudioIntegrity(file, deadline);
   }
   return [];
 }
