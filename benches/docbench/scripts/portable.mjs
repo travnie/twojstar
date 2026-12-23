@@ -209,14 +209,16 @@ const inlineArchiveWorker = [
 ].join("\n");
 assertUniqueDeclarations(inlineArchiveWorker, "docbench-archive-worker");
 
-const [fileMetadata, metadataWorker, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
+const [fileMetadata, metadataWorker, videoDiagnostics, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
   readFile("public/file-metadata-worker.mjs", "utf8"),
+  readFile("public/video-diagnostics.mjs", "utf8"),
   readFile(dependencyFile(import.meta.url, "exifr/dist/full.umd.cjs"), "utf8"),
   readFile(dependencyFile(import.meta.url, "mediabunny/dist/bundles/mediabunny.min.cjs"), "utf8"),
   readFile("public/vendor/metadata-music.mjs", "utf8"),
 ]);
 const metadataWorkerBody = metadataWorker
+  .replace('import { videoDiagnosticFields } from "./video-diagnostics.mjs";', "")
   .replace('await import("/vendor/metadata-exifr.mjs")', "metadataReader")
   .replace('await import("/vendor/metadata-mediabunny.mjs")', "metadataReader")
   .replace('await import("/vendor/metadata-music.mjs")', "getMusicMetadataReader()");
@@ -235,6 +237,7 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
     source,
     "return module.exports; })();",
     kind === "media" ? portableMusicReader : "",
+    videoDiagnostics.replaceAll("export async function", "async function"),
     metadataWorkerBody,
   ].join("\n");
   assertUniqueDeclarations(workerSource, "docbench-metadata-" + kind);

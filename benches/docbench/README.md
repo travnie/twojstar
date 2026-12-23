@@ -39,7 +39,11 @@ The same file properties and contextual actions appear inline on wider screens.
 ICC profile names and embedded GPS in supported JPEG, TIFF, PNG and HEIF
 images. Read tags, cover art, codecs, dimensions and track properties in
 supported audio/video containers: codec IDs/parameters, recorded track bitrates,
-color information and dispositions, track/disc numbers. Single-audio-track
+color information and dispositions, track/disc numbers. First four listed
+video tracks also get coded geometry, pixel aspect/flip and bounded packet
+timing (sampled PTS cadence, gap range, packet count and container-marked
+keys). Target 256 packets, hard cap 288 per track, 1.5 s soft sampling
+deadline; no full-file CFR/VFR verdict or decoding. Single-audio-track
 files get additional codec profile, reported bitrate, lossless bit depth, tag
 format, composer and ReplayGain where present; AIFF (technical fields only)
 and WavPack metadata use the supplementary reader. No playback promise for
