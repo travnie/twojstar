@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -386,7 +387,7 @@ test("HTTP server enforces ADMIRAL_TOKEN (Bearer/Basic) and rejects foreign Host
   try {
     const { port } = server.address() as AddressInfo;
     const base = `http://127.0.0.1:${port}`;
-    const TOKEN = "test-admiral-token";
+    const TOKEN = randomUUID();
 
     process.env.ADMIRAL_TOKEN = TOKEN;
 
