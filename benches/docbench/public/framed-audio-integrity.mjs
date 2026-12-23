@@ -29,7 +29,7 @@ async function leadingId3(file, deadline) {
   let warning = "";
   let limited = false;
   let header;
-  while (true) {
+  while (tags <= ID3_HEADER_LIMIT) {
     if (performance.now() >= deadline) {
       limited = true;
       break;
