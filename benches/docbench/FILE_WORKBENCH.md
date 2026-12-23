@@ -804,7 +804,9 @@ memory or real-device benchmark.
 Decision: retain Mediabunny for track inventory and primary tags. Supplement
 single-audio-track files only, preserving primary fields; report additional
 audio bitrate as reported, omit bit depth for lossy/unknown encoding.
-Signature-gate AIFF/WavPack; never infer playback support. Shared range
+Signature-gate AIFF/WavPack; never infer playback support. WavPack channel
+count comes from a bounded complete initial sample group, not the first
+block reported by the supplemental reader. Shared range
 budget, 2 MiB per metadata allocation target, 256-entry parser list cap,
 existing worker timeout/disposal, no raw tags, no tag writing. Failed
 supplement leaves primary metadata with an explicit unavailable field.
@@ -817,5 +819,5 @@ actual offline file:// portable build via Files picker and mobile inspector
 adapter output, artwork retained, no cover bytes in tool response. Desktop
 1280×800 multi-track inspection and no horizontal overflow. Chromium only;
 physical Android, Firefox and Safari not tested. Portable regression adds
-tiny Opus/WavPack fixtures, multi-page Opus duration, plus existing WAV
+tiny Opus/WavPack fixtures, multi-page Opus duration, WavPack 5.1, plus existing WAV
 and JPEG inspection.
