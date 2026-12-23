@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve, sep } from "node:path";
 import { build } from "esbuild";
 import { dependencyFile } from "../../scripts/dependency-file.mjs";
 
@@ -41,17 +42,32 @@ const musicBundle = await build({
 });
 await writeFile("public/vendor/metadata-music.mjs",
   musicBundle.outputFiles[0].text + "\nexport { musicMetadataReader };\n");
-const musicPackages = [...new Set(Object.keys(musicBundle.metafile.inputs)
-  .map(path => path.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//u)?.[1]).filter(Boolean))].sort();
+// Use the last node_modules segment, so nested versions retain their own
+// notices. Inputs come exclusively from the local esbuild dependency graph.
+const musicPackages = new Set();
+for (const input of Object.keys(musicBundle.metafile.inputs)) {
+  if (input === "<stdin>") continue;
+  const segments = resolve(input).split(sep);
+  const index = segments.lastIndexOf("node_modules") + 1;
+  const nameLength = segments.at(index)?.startsWith("@") ? 2 : 1;
+  if (!index || segments.length <= index + nameLength) {
+    throw new Error("Unexpected bundled music metadata input: " + input);
+  }
+  musicPackages.add(segments.slice(0, index + nameLength).join(sep));
+}
 const musicNotices = [];
-for (const name of musicPackages) {
-  const manifest = JSON.parse(await readFile(dep(name + "/package.json"), "utf8"));
+for (const directory of [...musicPackages].sort()) {
+  // Build-time package directory derived from esbuild, not an uploaded file.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  const manifest = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
   let license;
   for (const filename of ["LICENSE", "LICENSE.txt", "LICENSE.md"]) {
-    try { license = await readFile(dep(name + "/" + filename), "utf8"); break; } catch {}
+    // Fixed license basenames within the same local package directory.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    try { license = await readFile(resolve(directory, filename), "utf8"); break; } catch {}
   }
-  if (!license) throw new Error("Missing bundled music metadata license: " + name);
-  musicNotices.push(name + " " + manifest.version + " (" + manifest.license + ")\n" + license);
+  if (!license) throw new Error("Missing bundled music metadata license: " + manifest.name);
+  musicNotices.push(manifest.name + " " + manifest.version + " (" + manifest.license + ")\n" + license);
 }
 await writeFile("public/vendor/metadata-music-LICENSE.txt", musicNotices.join("\n\n"));
 

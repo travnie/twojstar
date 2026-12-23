@@ -774,12 +774,17 @@ ReplayGain -6.5 dB. Ogg Opus/Vorbis, WebM Opus, AAC/ALAC M4A, 24-bit
 PCM WAV/AIFF, WavPack, 128×96/25 fps AVC MP4/MKV with two AAC tracks
 (pol/eng) and BT.709 limited-range video. Reference: ffprobe and known inputs.
 
-| Reader | Valid files (12) | Findings |
-| --- | ---: | --- |
-| Existing Mediabunny | 10 | Correct Unicode WAV, artwork, track inventory; no AIFF/WavPack; ALAC codec reported null; Ogg Opus duration absent |
-| Expanded Mediabunny | 10 | Internal codec ID (ALAC), codec parameters, declared bitrate, track dispositions, video color matrix/range, track/disc numbers |
-| music-metadata | 12 | AIFF/WavPack technical metadata; MP3 CBR/128 kb/s, 24-bit FLAC/WAV, lossless ALAC, Ogg Opus duration, composer/ReplayGain/tag types |
-| MediaInfo.js | 0 / 12 | WASM compile denied by existing hosted worker CSP; with a test-only wasm allowance, all 12 produced media tracks, including video profile, FPS, bit depth, encoder |
+- Existing Mediabunny (10/12): correct Unicode WAV, artwork, track inventory;
+  no AIFF/WavPack; ALAC codec reported null; Ogg Opus duration absent.
+- Expanded Mediabunny (10/12): internal codec ID (ALAC), codec parameters,
+  declared bitrate, track dispositions, video color matrix/range,
+  track/disc numbers.
+- music-metadata (12/12): AIFF/WavPack technical metadata; MP3 CBR/128 kb/s,
+  24-bit FLAC/WAV, lossless ALAC, Ogg Opus duration,
+  composer/ReplayGain/tag types.
+- MediaInfo.js (0/12): WASM compile denied by existing hosted worker CSP;
+  with a test-only wasm allowance, all 12 produced media tracks,
+  including video profile, FPS, bit depth, encoder.
 
 MediaInfo.js returned a generic General record without a format/track for
 both malformed fixtures (10-byte ID3 and bogus MP4); not a valid-media
@@ -812,4 +817,5 @@ actual offline file:// portable build via Files picker and mobile inspector
 adapter output, artwork retained, no cover bytes in tool response. Desktop
 1280×800 multi-track inspection and no horizontal overflow. Chromium only;
 physical Android, Firefox and Safari not tested. Portable regression adds
-tiny Opus/WavPack fixtures plus existing WAV and JPEG inspection.
+tiny Opus/WavPack fixtures, multi-page Opus duration, plus existing WAV
+and JPEG inspection.
