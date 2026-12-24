@@ -657,15 +657,23 @@ frame.addEventListener("load", async () => {
         }
       }
     }
+    document.documentElement.dataset.stage = "portable-audio-signal";
+    const waitSignal = async (ready) => {
+      for (let i = 0; i < 480; i++) {
+        if (ready()) return;
+        await wait(25);
+      }
+      throw Error("Audio signal UI did not settle");
+    };
     const analyzeSignal = doc.getElementById("files-analyze-audio");
     const signalPanel = doc.getElementById("files-audio-signal");
     const signalStatus = doc.getElementById("files-signal-status");
     const diagnosticFile = win.DocBenchFiles.importFile(new win.File([
       decodeFixture(${JSON.stringify(Buffer.from(signalWaveFixture()).toString("base64"))})
     ], "diagnostic.wav", { type: "audio/wav" }));
-    await until(() => !analyzeSignal.hidden);
+    await waitSignal(() => !analyzeSignal.hidden);
     analyzeSignal.click();
-    await until(() => analyzeSignal.textContent === "Analyze audio");
+    await waitSignal(() => analyzeSignal.textContent === "Analyze audio");
     if (signalPanel.hidden || !signalStatus.textContent.includes("Measured prefix")
         || signalPanel.querySelectorAll("canvas").length !== 2
         || !signalPanel.textContent.includes("0.750 s")) {
@@ -686,7 +694,7 @@ frame.addEventListener("load", async () => {
     if (!(await canceledSignal).canceled) throw Error("Canceled signal tool returned data");
     analyzeSignal.click();
     win.DocBenchFiles.importFile(new win.File(["signal selection changed"], "signal-reset.txt"));
-    await until(() => signalPanel.hidden && analyzeSignal.hidden);
+    await waitSignal(() => signalPanel.hidden && analyzeSignal.hidden);
     await wait(100);
     if (!signalPanel.hidden || signalPanel.querySelector("canvas")) throw Error("Stale signal result after selection");
     for (const { name, data, expected } of ${JSON.stringify(videoFixtures)}) {
