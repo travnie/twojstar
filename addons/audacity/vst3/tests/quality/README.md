@@ -1,12 +1,12 @@
 # Auto Declip quality corpus
 
-This directory contains the host-independent quality harness for Auto Declip. It complements, rather than replaces, the Audacity host/latency checks in `../AutoDeclipHostLatencyFixture.py`.
+Host-independent quality harness for Auto Declip in this directory. Complements, rather than replaces, the Audacity host/latency checks in `../AutoDeclipHostLatencyFixture.py`.
 
 ## Corpus
 
-The measured corpus uses eight 10-second excerpts from the EBU Sound Quality Assessment Material (SQAM): castanets, organ, harpsichord, English female and male speech, trumpet, piano, and orchestra. Exact source track numbers and excerpt offsets are in `corpus.json`.
+Measured corpus: eight 10-second excerpts from the EBU Sound Quality Assessment Material (SQAM) - castanets, organ, harpsichord, English female and male speech, trumpet, piano, orchestra. Exact source track numbers and excerpt offsets are in `corpus.json`.
 
-The source audio is not committed. Each excerpt is converted to uncompressed PCM WAV, peak-normalized to `0.90`, then receives deterministic two-sample full-scale clipping at 2–8 separated, naturally high-level, same-polarity peaks. Across the eight excerpts this produces 39 repair events.
+Source audio is not committed. Each excerpt is converted to uncompressed PCM WAV, peak-normalized to `0.90`, then receives deterministic two-sample full-scale clipping at 2–8 separated, naturally high-level, same-polarity peaks. Across the eight excerpts this produces 39 repair events.
 
 `benchmark.py prepare` writes the normalized clean reference, damaged fixture, linear baseline, cubic-Hermite baseline, and event metadata. `AutoDeclipQualityRunner` renders either the declip core alone or the default VST3 DSP pipeline (`declip -> de-click -> de-hum`, `Denoise` Off) directly from the maintained C++ DSP sources.
 
@@ -20,7 +20,7 @@ The corpus is diagnostic. It is deliberately not tuned to make Auto Declip look 
 
 The 2026-09-17 run is stored in `results.json`. The comparison used the Auto Declip sources at `b123441`, deterministic linear and cubic-Hermite baselines, and Audacity Clip Fix 2.3.0-2 semantics with `Threshold=95%` and `Gain=0 dB`.
 
-Mean per-recording improvement in the injected samples was:
+Mean per-recording improvement in the injected samples:
 
 | Method | Improvement vs damaged |
 | --- | ---: |
@@ -32,7 +32,7 @@ Mean per-recording improvement in the injected samples was:
 
 The default pipeline intentionally also runs de-click and de-hum, so it is not expected to be sample-identical outside the injected clipping windows. For apples-to-apples declipping quality, compare `autodeclip_core` with the interpolation and Clip Fix baselines.
 
-The cubic-Hermite core closes the previously measured declipping gap on this corpus: +28.00 dB mean improvement versus +23.69 dB for Clip Fix. The full default pipeline reaches +17.84 dB because de-click and de-hum intentionally alter additional samples; that pipeline impact remains a separate stability gate.
+The cubic-Hermite core closes the declipping gap on this corpus: +28.00 dB mean improvement versus +23.69 dB for Clip Fix. The full default pipeline reaches +17.84 dB because de-click and de-hum intentionally alter additional samples; that pipeline impact remains a separate stability gate.
 
 ## Reproduce
 

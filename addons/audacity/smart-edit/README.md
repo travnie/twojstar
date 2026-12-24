@@ -6,32 +6,32 @@
 > **Validate / test:** [VST3 DSP and packaging CI](../../../.github/workflows/audacity-vst3-ci.yml); no Audacity host integration is exercised by this workflow.
 > **Boundary:** design/roadmap is **not** proof of a shipped Audacity 4 integration; keep deterministic edit and numeric-equivalence contracts intact.
 
-AI-assisted editing helpers for making cuts, joins and trims sound intentional instead of sounding like two waveforms were introduced with a stapler.
+AI-assisted editing helpers for cuts, joins and trims that sound intentional, not like two waveforms introduced with a stapler.
 
 ## Goal
 
 Smart Edit should reduce the repetitive work around destructive edits:
 
-- **Smart Trim** — find sensible leading/trailing boundaries without eating attacks, breaths or room tone.
-- **Smart Cut** — choose a safer cut point near the requested region and repair the new seam.
-- **Smart Join** — match two sides of a join so level, DC, phase and spectral balance do not jump abruptly.
-- **Smart Transition** — automatically choose and render a short fade/crossfade or, when necessary, a tiny repair around a difficult splice.
+- **Smart Trim** - sensible leading/trailing boundaries without eating attacks, breaths or room tone.
+- **Smart Cut** - safer cut point near the requested region; repair the new seam.
+- **Smart Join** - match two sides of a join so level, DC, phase and spectral balance do not jump abruptly.
+- **Smart Transition** - automatically choose and render a short fade/crossfade or, when necessary, a tiny repair around a difficult splice.
 
-The product is local-first. No cloud processing, login, telemetry or runtime model downloads.
+Local-first product: no cloud processing, login, telemetry or runtime model downloads.
 
 ## Audacity 4.0 boundary
 
 Audacity 4.0 supports VST3 effects, but the old Macro Manager and scripting pipe are currently unavailable. A VST3 audio effect can process audio but should not pretend it can move, trim or join clips on the host timeline.
 
-Therefore the first usable stage is **Smart Transition** as an applied VST3 effect in the existing [`../vst3/`](../vst3/) toolchain. The user makes or selects the edit; the effect repairs the transition. The host-orchestration layer remains separate and can consume the same analysis core when Audacity exposes a stable timeline automation/extension surface again.
+First usable stage: **Smart Transition** as an applied VST3 effect in the existing [`../vst3/`](../vst3/) toolchain. The user makes or selects the edit; the effect repairs the transition. The host-orchestration layer remains separate and can consume the same analysis core when Audacity exposes a stable timeline automation/extension surface again.
 
 ## Smart Transition VST3 contract
 
 Version 0.1 is a bounded streaming audio effect, not a timeline editor.
 
-- **Buses:** one input and one output with matching layout; mono and stereo only.
-- **Samples:** VST3 `kSample32` and `kSample64` are both supported. Analysis and rendering use the same double-precision core after input conversion; cross-format equivalence is defined below.
-- **Context:** at `setupProcessing`, derive a per-side analysis/lookahead window from 100 ms of audio, clamped to `1024..8192` samples. The value is fixed until the host changes processing setup.
+- **Buses:** one input, one output, matching layout; mono and stereo only.
+- **Samples:** VST3 `kSample32` and `kSample64` both supported. Analysis and rendering use the same double-precision core after input conversion; cross-format equivalence is defined below.
+- **Context:** at `setupProcessing`, per-side analysis/lookahead window derived from 100 ms of audio, clamped to `1024..8192` samples; fixed until the host changes processing setup.
 - **Block boundaries:** analysis state lives in fixed-capacity ring buffers and survives arbitrary host block splits. Candidate coordinates and state use a monotonically increasing processing-run sample index, never block-local offsets.
 - **Latency:** report exactly the configured lookahead window through `getLatencySamples()`. No hidden additional latency.
 - **Tail:** report `kNoTail` / `0`. VST3 tail describes output generated after input stops and must not include lookahead latency. Smart Transition does not synthesize a reverb/delay-style tail.
@@ -41,16 +41,21 @@ Version 0.1 is a bounded streaming audio effect, not a timeline editor.
 - **Offline vs preview:** for `EditPlan` v1, identical input samples, settings, sample format and plan must produce identical plan fields and rendered samples. Cross-format comparison uses the explicit tolerances below.
 - **Short selections:** when the host provides less than the preferred context, shrink the analysis window symmetrically. If either side lacks enough clean samples to make a confident plan, bypass unchanged.
 - **Processing-run boundary:** the observable reset boundary is a new `setProcessing(true)` run after processing was stopped. Starting a run clears ring buffers, candidate state and the accepted-plan flag. `setProcessing(false)` and deactivation discard any unfinished state.
-- **One seam per run:** v0.1 may accept at most one non-no-op seam in one processing run. This is intentionally scoped to a processing run, not component activation and not an assumed Audacity selection boundary.
+- **One seam per run:** v0.1 may accept at most one non-no-op seam in one processing run. Intentionally scoped to a processing run, not component activation and not an assumed Audacity selection boundary.
 
-The VST3 adapter therefore needs no private Audacity state. It also does **not** attempt a region-wide search, because fixed-latency streaming cannot revise audio that has already left the lookahead buffer. Instead, v0.1 performs bounded local candidate scoring inside the current analysis window. A candidate must be fully observable before its oldest affected sample is emitted. The user should apply Smart Transition to a tight region containing one intended splice; if no candidate clears the confidence threshold, the effect passes the region through unchanged. Future host orchestration may provide an explicit seam hint and project coordinates to the same analysis core.
+Adapter consequences:
+
+- The VST3 adapter needs no private Audacity state. It does **not** attempt a region-wide search: fixed-latency streaming cannot revise audio that has already left the lookahead buffer.
+- v0.1 performs bounded local candidate scoring inside the current analysis window. A candidate must be fully observable before its oldest affected sample is emitted.
+- The user should apply Smart Transition to a tight region containing one intended splice; if no candidate clears the confidence threshold, the effect passes the region through unchanged.
+- Future host orchestration may provide an explicit seam hint and project coordinates to the same analysis core.
 
 ### Deterministic candidate selection
 
 Candidate selection must depend only on sample coordinates and sample values, never on how the host partitions those samples into `process()` calls.
 
-- The processor maintains a zero-based, monotonically increasing **run sample index**. Every candidate anchor is expressed in that coordinate space.
-- Candidate anchors are enumerated in ascending run-sample order. A candidate is scored only after its complete fixed analysis support is present in the ring buffer.
+- Processor maintains a zero-based, monotonically increasing **run sample index**; every candidate anchor is expressed in that coordinate space.
+- Candidate anchors enumerated in ascending run-sample order; a candidate is scored only after its complete fixed analysis support is present in the ring buffer.
 - Scoring traverses samples and channels in a fixed order and uses the double-precision core for both VST3 sample formats.
 - Before ranking, the normalized candidate score in `[0,1]` is converted to an integer `score_key = round(score * 1_000_000)`. Non-finite scores invalidate the candidate.
 - Per-channel seam evidence is scored independently before channel aggregation, so anti-phase stereo cannot cancel to zero and a strong seam confined to one channel is not diluted by a clean companion. Only channels whose local evidence clears the confidence threshold are included in `affected_channels_mask` and in gain/DC correction statistics.
@@ -63,7 +68,7 @@ These rules make the decision frontier a property of the sample stream. Splittin
 
 ### Numeric equivalence contract
 
-Tests use one explicit definition instead of mixing “same” and “close enough”:
+Tests use one explicit definition instead of mixing "same" and "close enough":
 
 - Internally, source samples are promoted to `double`; analysis, candidate scoring and render coefficients are evaluated in deterministic sample/channel order in `double`.
 - For the **same VST3 sample format**, identical input bytes and settings must yield exactly identical integer/enum/bool plan fields and bit-identical floating plan fields and output samples across preview/offline processing and arbitrary block partitions.
@@ -130,7 +135,7 @@ Rules:
 
 - Coordinates are always **samples**, never milliseconds. `seam_anchor_samples` is relative to the current bounded analysis-window start, not to an unknowable VST3 selection/timeline start. A future host adapter owns conversion to/from project coordinates.
 - `seam_anchor_samples` identifies the logical cut/join before timing correction. It must be inside the supplied analysis window and must be selected before the oldest sample affected by the plan leaves lookahead.
-- `affected_channels_mask` uses only the low two bits: bit `0` is mono/left and bit `1` is right. A mono plan may use only bit `0`. Channels not present in the mask bypass the renderer bit-identically; scalar gain/DC statistics are derived only from channels present in the mask.
+- `affected_channels_mask` uses only the low two bits: bit `0` is mono/left, bit `1` right. A mono plan may use only bit `0`. Channels not in the mask bypass the renderer bit-identically; scalar gain/DC statistics derive only from channels in the mask.
 - VST3 v0.1 accepts at most one non-no-op plan per **processing run**. A run begins when `setProcessing(true)` starts processing after stopped state and ends at `setProcessing(false)` or deactivation.
 - `timing_offset_samples` is bounded by the configured Strength/maximum-search tolerance. If timing movement is later enabled for a stereo pair, both affected stereo channels move together.
 - Gains are dB, clamped by policy before rendering; non-finite values invalidate the plan.

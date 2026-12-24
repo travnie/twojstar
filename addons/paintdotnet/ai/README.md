@@ -16,7 +16,7 @@ Local AI/restoration pack for Paint.NET; effects appear under **Effects > AI**. 
 - local processing only; the plugin never uploads images or downloads models at runtime
 - preserves the original canvas dimensions and alpha channel
 - deterministic 128 px restoration tiles with the model's full 34 px receptive-field context
-- tile cache is sized to the image (up to 1024 tiles, ~192 MiB) so a finished tile is never inferred twice; moving the **Strength** slider only re-blends cached tiles
+- tile cache sized to the image (up to 1024 tiles, ~192 MiB) so a finished tile is never inferred twice; moving the **Strength** slider only re-blends cached tiles
 - active ONNX inference is terminated when Paint.NET cancels rendering
 - downsamples the model's 4x reconstruction back to the current canvas and blends it with the source
 - **Strength** controls how much of the restored result is applied
@@ -30,11 +30,11 @@ Both effects reuse the same local ONNX Runtime, cancellation and bounded tile ca
 - Existing alpha is preserved; RGB inference never changes document dimensions.
 - No network access at runtime. Models are bundled and checksum-verified by CI.
 
-The models are not tiny: FBCNN is about 144 MB and SCUNet about 38 MB. They are still practical for local desktop inference, but the release ZIP is intentionally larger than the Fast-only prototype.
+Model sizes: FBCNN about 144 MB, SCUNet about 38 MB — not tiny, still practical for local desktop inference; the release ZIP is intentionally larger than the Fast-only prototype.
 
 ## Acceleration
 
-- Windows ML `2.3.42` supplies the ONNX Runtime and bundled DirectML execution provider.
+- Windows ML `2.6.93` supplies the ONNX Runtime and bundled DirectML execution provider.
 - Sessions explicitly select a non-virtual discrete DirectML GPU when one is available; otherwise they stay on the CPU path.
 - SCUNet disables only ONNX Runtime's `SimplifiedLayerNormFusion` optimizer because ORT 1.27 can corrupt this model during graph initialization; all other graph optimizations remain enabled.
 - The runtime stays self-contained: no execution-provider or model downloads happen while Paint.NET is running.
@@ -64,9 +64,8 @@ True new-resolution PNG export, without pretending a Paint.NET effect can resize
 
 ## SVG support (external)
 
-SVG import is already provided by the [Scalable Vector Graphics FileType plugin](https://github.com/otuncelli/Scalable-Vector-Graphics-Plugin-for-Paint.NET), which supports SVG/SVGZ, flattening or element/group layers, and basic tracing. The plugin is installed separately and is **not** part of this AI pack.
-
-No duplicate in-tree SVG importer or SVG renderer dependency is planned. If an SVG compatibility gap appears, investigate it upstream first. The external plugin is GPL-2.0 licensed; do not bundle its code into the Paint.NET AI ZIP.
+- SVG import is provided by the [Scalable Vector Graphics FileType plugin](https://github.com/otuncelli/Scalable-Vector-Graphics-Plugin-for-Paint.NET), which supports SVG/SVGZ, flattening or element/group layers, and basic tracing. Installed separately, **not** part of this AI pack.
+- No duplicate in-tree SVG importer or SVG renderer dependency is planned. If an SVG compatibility gap appears, investigate it upstream first. The external plugin is GPL-2.0 licensed; do not bundle its code into the Paint.NET AI ZIP.
 
 ## Packaging direction
 
@@ -92,25 +91,19 @@ licenses/
 Install.bat
 ```
 
-The release stays one downloadable `paintdotnet-ai.zip`. The installer installs the Paint.NET 5.2+ adapter and copies the complete shared runtime/model payload; there is no runtime model downloader.
-
-Requires **Paint.NET 5.2+**. The 5.1 compatibility adapter is no longer maintained.
+- The release stays one downloadable `paintdotnet-ai.zip`. The installer installs the Paint.NET 5.2+ adapter and copies the complete shared runtime/model payload; there is no runtime model downloader.
+- Requires **Paint.NET 5.2+**; the 5.1 compatibility adapter is unmaintained.
 
 ## Install
 
 [![Download AI ZIP](https://img.shields.io/badge/Download%20AI%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/paintdotnet-ai.zip)
 
-Use the release ZIP and run `Install.bat`, then choose the installation type. The installer distinguishes a standard Classic install, Microsoft Store, and a custom Classic folder. Classic targets request administrator permission and install the complete plugin folder to:
-
-`C:\Program Files\paint.net\Effects\AIEffects`
-
-Microsoft Store builds fall back to `Documents\Paint.NET App Files\Effects\AIEffects`.
-
-Adapter: `AIEffects.dll` (5.2+).
-
-Remove `AIEffects.Compat.dll` and the old Travny.PaintDotNet.AI adapter DLLs before manual installation. Use Install.bat for automatic migration. Keep the full shared runtime and model directory.
-
-Portable Paint.NET users can create `Effects\AIEffects`, copy everything from `Common\AIEffects` into it, then add `AIEffects.dll` from `Paint.NET-5.2+`.
+- Use the release ZIP and run `Install.bat`, then choose the installation type: standard Classic, Microsoft Store, or a custom Classic folder.
+- Classic targets request administrator permission and install the complete plugin folder to `C:\Program Files\paint.net\Effects\AIEffects`.
+- Microsoft Store builds fall back to `Documents\Paint.NET App Files\Effects\AIEffects`.
+- Adapter: `AIEffects.dll` (5.2+).
+- Remove `AIEffects.Compat.dll` and the old Travny.PaintDotNet.AI adapter DLLs before manual installation; Install.bat migrates automatically. Keep the full shared runtime and model directory.
+- Portable Paint.NET: create `Effects\AIEffects`, copy everything from `Common\AIEffects` into it, then add `AIEffects.dll` from `Paint.NET-5.2+`.
 
 ## Model provenance
 
@@ -121,7 +114,8 @@ CI pins and verifies every bundled model before packaging:
 - SCUNet Color Real-PSNR FP16: SHA-256 `8923b09e240e0078b3247964e9b105cbfbb4da01e260b29a961d038f8fa7791a`.
 - U2Net-p rembg v0.0.0, SHA-256 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8 (U2-Net weights Apache-2.0, distributed by rembg under MIT).
 
-FBCNN and SCUNet upstream projects are Apache-2.0 licensed. Their license texts, ONNX Runtime and Real-ESRGAN notices, plus the Windows ML runtime license and third-party notices are shipped in `licenses/`. The DeJPEG Android application itself is only a model/behavior reference; its AGPL application code is not copied into this plugin.
+- FBCNN and SCUNet upstream projects are Apache-2.0 licensed. Their license texts, ONNX Runtime and Real-ESRGAN notices, plus the Windows ML runtime license and third-party notices, ship in `licenses/`.
+- The DeJPEG Android application is only a model/behavior reference; its AGPL application code is not copied into this plugin.
 
 DLL file description: default Classic installation path. Store/custom/portable paths differ. Close Paint.NET before updating.
 
