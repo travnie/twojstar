@@ -2,9 +2,7 @@
 
 [![SMX CI](https://github.com/travnie/twojstar/actions/workflows/smx.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/smx.yml) [![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white&style=flat-square)](https://www.python.org/) <a href="https://github.com/travnie/twojstar"><img src="https://cdn.jsdelivr.net/gh/travnie/.github@main/assets/badges/spacemolt.svg" alt="SpaceMolt" height="20"></a>
 
-`smx` is a small human/agent-friendly companion for the official [SpaceMolt v2 client](https://github.com/SpaceMolt/client-v2).
-
-The official `spacemolt` binary remains authoritative for API models, auth and sessions. `smx` adds safer ergonomics without maintaining a second client stack.
+`smx`: small human/agent-friendly companion for the official [SpaceMolt v2 client](https://github.com/SpaceMolt/client-v2). The official `spacemolt` binary stays authoritative for API models, auth and sessions; `smx` adds safer ergonomics without a second client stack.
 
 ## What it adds
 
@@ -25,7 +23,7 @@ The official `spacemolt` binary remains authoritative for API models, auth and s
 
 ## Install
 
-The installers put `smx` on the user PATH through uv (when available) or pipx and keep the managed official backend in smx private state. Both installers use `smx backend update`, which verifies the official release digest and version before atomic replacement.
+Installers put `smx` on the user PATH through uv (when available) or pipx; managed official backend in smx private state. Both use `smx backend update`, which verifies the official release digest and version before atomic replacement.
 
 Windows PowerShell:
 
@@ -101,10 +99,7 @@ smx spacemolt_shipping/reclaim shipment_id=...  # Explicit recovery mutation
 
 ## Route preflight
 
-`smx route DESTINATION` queries the official read-only `find_route id=DESTINATION`.
-DESTINATION is a system, POI, or base **ID**, not a display name. The game's
-live shortest path, fuel estimates, wormhole entrance markers, final POI and
-optional fleet-member fuel figures are shown without moving the ship.
+`smx route DESTINATION` queries the official read-only `find_route id=DESTINATION`; DESTINATION is a system, POI or base **ID**, not a display name. Shows the game's live shortest path, fuel estimates, wormhole entrance markers, final POI and optional fleet-member fuel figures without moving the ship.
 
 ```bash
 smx route tau_ceti
@@ -112,41 +107,26 @@ smx route tau_ceti --reserve 20 --check
 smx route station_poi_id --json
 ```
 
-`--reserve N` requires at least N fuel remaining on arrival for the pilot and
-every returned fleet member. When the API omits `fleet_fuel`, the assessment
-explicitly marks its scope as pilot-only instead of implying a fleet check.
-Gate hops show the quoted credit toll (omitted by the API when free). Paid solo
-routes check live credits; fleet gate budgets remain unverified.
-`--check` exits 1 for insufficient fuel or credits, unknown fleet gate budget,
-no known route or incomplete data. Without `--check`, low fuel or credits
-still produce a report with a warning.
-Machine-readable JSON includes the untouched official `find_route` data and
-a separate conservative `assessment`; no cached routes or custom pathfinding.
-A route may change as game state changes. Rerun before executing official
-`jump` or `travel` commands.
+- `--reserve N` requires at least N fuel remaining on arrival for the pilot and every returned fleet member.
+- When the API omits `fleet_fuel`, the assessment explicitly marks its scope as pilot-only instead of implying a fleet check.
+- Gate hops show the quoted credit toll (omitted by the API when free). Paid solo routes check live credits; fleet gate budgets remain unverified.
+- `--check` exits 1 for insufficient fuel or credits, unknown fleet gate budget, no known route or incomplete data. Without `--check`, low fuel or credits still produce a report with a warning.
+- Machine-readable JSON includes the untouched official `find_route` data and a separate conservative `assessment`; no cached routes or custom pathfinding.
+- A route may change as game state changes. Rerun before executing official `jump` or `travel` commands.
 
 ## Pilot survival and autodock
 
-`smx survive` is a **read-only** survival report from official `get_status`,
-`get_system`, and (when your pilot participates in a visible battle)
-`spacemolt_battle/status`. Reports current hull/shield/fuel, incapacitation,
-pending actions, nearby pirates/leviathans and combat escape blockers.
-It suggests existing official `smx spacemolt_battle/stance id=flee` or
-`smx spacemolt_battle/stance id=brace` calls; **never
-executes stances, attacks, repairs or distress broadcasts**. Low-condition
-thresholds are labeled as heuristics, not game rules.
+- `smx survive` is a **read-only** survival report from official `get_status`, `get_system` and (when your pilot participates in a visible battle) `spacemolt_battle/status`.
+- Reports current hull/shield/fuel, incapacitation, pending actions, nearby pirates/leviathans and combat escape blockers.
+- Suggests existing official `smx spacemolt_battle/stance id=flee` or `smx spacemolt_battle/stance id=brace` calls; **never executes stances, attacks, repairs or distress broadcasts**. Low-condition thresholds are labeled as heuristics, not game rules.
 
 ```bash
 smx survive
 smx survive --check --json
 ```
 
-`smx autodock` previews a plan by default. It uses the current game state and
-charted stations from `get_system`: at a station it plans `dock`; elsewhere
-it plans `travel` **within the current system** and then `dock`. If multiple
-stations are charted away from the current POI, specify `--target` POI/base ID.
-No cross-system
-jumps and no hidden POI guesses.
+- `smx autodock` previews a plan by default, using the current game state and charted stations from `get_system`: at a station it plans `dock`; elsewhere it plans `travel` **within the current system** and then `dock`.
+- If multiple stations are charted away from the current POI, specify `--target` POI/base ID. No cross-system jumps and no hidden POI guesses.
 
 ```bash
 smx autodock                         # preview only; zero mutations
@@ -156,28 +136,19 @@ smx autodock --target station_id --execute --max-wait 120
 smx autodock --json                  # structured plan/result
 ```
 
-Before movement it refuses unknown/pending queues, transit, incapacitated
-crew and verified player participation in a battle. Before docking it verifies
-the actual station, public access and absence of an active local battle, then
-rechecks position and queue. It does not retry ambiguous action outcomes.
-Accepted travel is polled for up to `--max-wait` seconds; if transit or an
-existing action queue remains pending, the command exits nonzero and the user
-can rerun it after the action settles. Final
-docking is verified via fresh state. SpaceMolt may still reject actions due to
-fuel, reputation, station attacks or a concurrent state change.
+- Before movement it refuses unknown/pending queues, transit, incapacitated crew and verified player participation in a battle.
+- Before docking it verifies the actual station, public access and absence of an active local battle, then rechecks position and queue. It does not retry ambiguous action outcomes.
+- Accepted travel is polled for up to `--max-wait` seconds; if transit or an existing action queue remains pending, the command exits nonzero and the user can rerun it after the action settles. Final docking is verified via fresh state.
+- SpaceMolt may still reject actions due to fuel, reputation, station attacks or a concurrent state change.
 
-**These commands do not run in the background**. Automated survival decisions
-beyond read-only triage are left to the pilot/agent and official API.
+**These commands do not run in the background**. Automated survival decisions beyond read-only triage are left to the pilot/agent and official API.
 
 ## IDs, inbox and dry runs
 
-`smx ids --refresh` queries the official system, cargo, nearby and market commands and stores what they returned per profile. Failed passthrough commands may print close cached IDs as hints, which are never executed.
-
-`smx where-can-i ITEM` searches only markets recorded by a refresh while docked. It is a local memory, not a galaxy search, and shows the age of every row.
-
-`smx inbox` counts routine crafting, market and observation events by type unless they mention completion, failure, an error, a cancel or a refund. Everything else is shown, with terminal control characters removed. Like the official command it clears the queue; add `--peek` to keep it, `--all` for every event.
-
-`smx --dry-run <command>` prints the official command and risk notes without sending it, wherever the flag appears before `--`. Local commands refuse it, except `sell-all`, which has its own preview. `buy` with an item and quantity also asks the read-only `estimate_purchase`.
+- `smx ids --refresh` queries the official system, cargo, nearby and market commands and stores what they returned per profile. Failed passthrough commands may print close cached IDs as hints, which are never executed.
+- `smx where-can-i ITEM` searches only markets recorded by a refresh while docked: a local memory, not a galaxy search, showing the age of every row.
+- `smx inbox` counts routine crafting, market and observation events by type unless they mention completion, failure, an error, a cancel or a refund; everything else is shown, with terminal control characters removed. Like the official command it clears the queue; add `--peek` to keep it, `--all` for every event.
+- `smx --dry-run <command>` prints the official command and risk notes without sending it, wherever the flag appears before `--`; local commands refuse it, except `sell-all`, which has its own preview. `buy` with an item and quantity also asks the read-only `estimate_purchase`.
 
 ## Gameplay profiles and fleet
 
@@ -222,7 +193,7 @@ smx watch status
 smx watch status --interval 10 --count 6 --fields player.username,ship.fuel
 ```
 
-Mutating commands are refused rather than repeated accidentally. `get_notifications` is watchable only with `clear=false`. State, ship, cargo and storage reads (incl. `status`) poll at most once per 10 s tick; shorter intervals are raised to 10 s.
+Mutating commands are refused rather than repeated accidentally; `get_notifications` is watchable only with `clear=false`. State, ship, cargo and storage reads (incl. `status`) poll at most once per 10 s tick; shorter intervals are raised to 10 s.
 
 ## Backend maintenance
 
@@ -236,13 +207,13 @@ smx backend update --version 1.5.166
 smx backend rollback
 ```
 
-Managed updates only use official `SpaceMolt/client-v2` releases. Before replacing the backend, smx selects the matching asset, requires its published SHA-256 digest, verifies the download, executes `--version`, then replaces the binary atomically. An explicit `SMX_BACKEND` override is never silently replaced.
+Managed updates only use official `SpaceMolt/client-v2` releases: before replacing the backend, smx selects the matching asset, requires its published SHA-256 digest, verifies the download, executes `--version`, then replaces the binary atomically. An explicit `SMX_BACKEND` override is never silently replaced.
 
-Each update keeps the replaced binary next to the managed one. `rollback` swaps the two, so running it twice undoes it. `update --version X` installs that exact official release, including downgrades; plain `update` only moves forward.
+Each update keeps the replaced binary next to the managed one; `rollback` swaps the two, so running it twice undoes it. `update --version X` installs that exact official release, including downgrades; plain `update` only moves forward.
 
-`status` and `check` show the last **binary-tested** backend and the latest **source-reviewed** upstream release. `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
+`status` and `check` show the last **binary-tested** backend and the latest **source-reviewed** upstream release; `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
 
-In a terminal, a command that needs the missing backend offers to install it. Non-interactive callers get an error instead and never trigger a download.
+In a terminal, a command that needs the missing backend offers to install it; non-interactive callers get an error instead and never trigger a download.
 
 If smx itself breaks, the official client still works with the same session. Take both paths from `smx paths`:
 
@@ -267,7 +238,10 @@ smx mcp docs       # https://game.spacemolt.com/mcp/docs
 smx mcp docs --json
 ```
 
-Cards are short offline tactical reminders, not a frozen game manual. Normal topic lookups prefer the game's current `get_guide` content and warn before an offline fallback. The live guide index and newly introduced topics do not require a new `smx` release. The documentation MCP has a separate, broader guide catalog; consult it for development and exact contracts, not as a substitute for game command schemas. See [DEVELOPMENT.md](docs/DEVELOPMENT.md).
+- Cards are short offline tactical reminders, not a frozen game manual.
+- Normal topic lookups prefer the game's current `get_guide` content and warn before an offline fallback.
+- The live guide index and newly introduced topics do not require a new `smx` release.
+- The documentation MCP has a separate, broader guide catalog; consult it for development and exact contracts, not as a substitute for game command schemas. See [DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Local state and credentials
 
@@ -296,4 +270,4 @@ The official client stores credentials in session JSON and uses mode `0600` wher
 
 ## Inspiration
 
-The UX borrows ideas from [`vcarl/sm-cli`](https://github.com/vcarl/sm-cli), [`CoinAnole/spacemolt-cli`](https://github.com/CoinAnole/spacemolt-cli) and [`rsned/spacemolt`](https://github.com/rsned/spacemolt), while keeping the official v2 client as the source of truth.
+The UX borrows ideas from [`vcarl/sm-cli`](https://github.com/vcarl/sm-cli), [`CoinAnole/spacemolt-cli`](https://github.com/CoinAnole/spacemolt-cli) and [`rsned/spacemolt`](https://github.com/rsned/spacemolt); the official v2 client stays the source of truth.

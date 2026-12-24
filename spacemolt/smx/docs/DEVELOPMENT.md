@@ -20,9 +20,9 @@ Before implementing or changing a wrapper:
 5. `get_websocket_protocol` only for WebSocket work.
 6. `get_guide` for mechanics when a wrapper depends on gameplay behavior.
 
-Do not freeze the whole command catalog into this repository. Store only the small piece of stable behavior that `smx` itself adds.
+Do not freeze the whole command catalog into this repository; store only the small piece of stable behavior `smx` itself adds.
 
-Add every official field or parameter a wrapper reads to `CONTRACT` in `src/smx/contract.py`. The scheduled `contract` job in `.github/workflows/smx.yml` compares it with the live OpenAPI and keeps one rolling drift issue. Run it locally with `python -m smx.contract`.
+Add every official field or parameter a wrapper reads to `CONTRACT` in `src/smx/contract.py`; the scheduled `contract` job in `.github/workflows/smx.yml` compares it with the live OpenAPI and keeps one rolling drift issue. Run locally: `python -m smx.contract`.
 
 ## Setup examples
 
@@ -48,7 +48,7 @@ When an agent is actually playing and complete tool access is wanted, use:
 https://game.spacemolt.com/mcp/v2?preset=full
 ```
 
-Do not attach the docs MCP to a gameplay loop unless you are actively debugging client code. It adds a second documentation tool surface without improving ordinary turns.
+Do not attach the docs MCP to a gameplay loop unless actively debugging client code: it adds a second documentation tool surface without improving ordinary turns.
 
 ## Fallbacks
 
@@ -63,4 +63,4 @@ python -m pip install ./spacemolt/smx
 python -m unittest discover -s spacemolt/smx/tests -v
 ```
 
-Use fake backends for command behavior. Never authenticate a real character from CI.
+Fake backends for command behavior; never authenticate a real character from CI.
