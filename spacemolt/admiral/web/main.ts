@@ -247,6 +247,7 @@ async function refreshState(refreshHealth = false): Promise<void> {
 }
 
 async function selectCaptain(captainId: string): Promise<void> {
+  captainSwitches++;
   clearBanner();
   if (mcpConnected && mcpApp) {
     const res = await mcpApp.callServerTool({
@@ -908,22 +909,35 @@ function registerWebMcpTools(): void {
 
 // A full log drops its oldest note on the next save, so that takes a second press.
 let confirmedEviction = "";
+let savingNote = false;
+let captainSwitches = 0;
 
 async function saveLogNote(input: HTMLInputElement): Promise<void> {
   const content = input.value.trim();
-  if (!content) return;
-  if (confirmedEviction !== content && uiState.snapshot?.activeCaptain.mode === "live") {
-    const list = await executeSpaceMoltCommand("spacemolt_social", "captains_log_list", {});
-    const page = (list.structuredContent ?? {}) as { total_count?: number; max_entries?: number };
-    if (page.max_entries && (page.total_count ?? 0) >= page.max_entries) {
-      confirmedEviction = content;
-      showBanner("The log is full: saving drops the oldest note. Press Save again to confirm.", "error");
-      return;
+  if (!content || savingNote) return;
+  savingNote = true;
+  try {
+    const switches = captainSwitches;
+    const draft = `${uiState.snapshot?.activeCaptainId}\n${content}`;
+    const confirmed = confirmedEviction === draft;
+    // Spent before sending: after a timeout the game may already hold the note.
+    confirmedEviction = "";
+    if (!confirmed && uiState.snapshot?.activeCaptain.mode === "live") {
+      const list = await executeSpaceMoltCommand("spacemolt_social", "captains_log_list", {});
+      // The add goes to whoever is active, and only this captain's log was checked.
+      if (captainSwitches !== switches) throw new Error("Captain changed, so the note was not saved.");
+      const page = (list.structuredContent ?? {}) as { total_count?: number; max_entries?: number };
+      if (page.max_entries && (page.total_count ?? 0) >= page.max_entries) {
+        confirmedEviction = draft;
+        showBanner("The log is full: saving drops the oldest note. Press Save again to confirm.", "error");
+        return;
+      }
     }
+    await executeSpaceMoltCommand("spacemolt_social", "captains_log_add", { content });
+    if (input.value.trim() === content) input.value = "";
+  } finally {
+    savingNote = false;
   }
-  await executeSpaceMoltCommand("spacemolt_social", "captains_log_add", { content });
-  confirmedEviction = "";
-  input.value = "";
 }
 
 function wireEvents(): void {
