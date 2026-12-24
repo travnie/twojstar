@@ -89,7 +89,7 @@ interface BridgeSnapshot {
         angleDeg: number;
         security: string;
       }>;
-      neighbors: Array<{ id: string; name: string; fuelCost: number; gateToll: number }>;
+      neighbors: Array<{ id: string; name: string; fuelCost?: number; gateToll?: number }>;
     };
     notifications: Array<{ id: string; kind: string; text: string; tick: number }>;
     captainsLog: Array<{ index: number; text: string; tick: number }>;
@@ -289,10 +289,16 @@ async function executeSpaceMoltCommand(
 ): Promise<Record<string, unknown>> {
   clearBanner();
   if (mcpConnected && mcpApp) {
-    const res = await mcpApp.callServerTool({
-      name: "admiral_app_exec",
-      arguments: { tool, action, args },
-    });
+    // A trip answers on arrival, long after the SDK's 60 s default; the host may still cut it off.
+    const res = await mcpApp.callServerTool(
+      { name: "admiral_app_exec", arguments: { tool, action, args } },
+      { timeout: 310_000 },
+    );
+    // A refused command is a result, not a rejected promise.
+    if (res.isError) {
+      const text = res.content.find((part) => part.type === "text");
+      throw new Error(text?.type === "text" ? text.text : `${tool}/${action} failed`);
+    }
     applyIncomingPayload(res.structuredContent as Record<string, unknown> | undefined);
     const sc = (res.structuredContent as Record<string, unknown> | undefined)?.commandResult as
       | Record<string, unknown>
@@ -900,6 +906,26 @@ function registerWebMcpTools(): void {
   );
 }
 
+// A full log drops its oldest note on the next save, so that takes a second press.
+let confirmedEviction = "";
+
+async function saveLogNote(input: HTMLInputElement): Promise<void> {
+  const content = input.value.trim();
+  if (!content) return;
+  if (confirmedEviction !== content && uiState.snapshot?.activeCaptain.mode === "live") {
+    const list = await executeSpaceMoltCommand("spacemolt_social", "captains_log_list", {});
+    const page = (list.structuredContent ?? {}) as { total_count?: number; max_entries?: number };
+    if (page.max_entries && (page.total_count ?? 0) >= page.max_entries) {
+      confirmedEviction = content;
+      showBanner("The log is full: saving drops the oldest note. Press Save again to confirm.", "error");
+      return;
+    }
+  }
+  await executeSpaceMoltCommand("spacemolt_social", "captains_log_add", { content });
+  confirmedEviction = "";
+  input.value = "";
+}
+
 function wireEvents(): void {
   document.querySelectorAll<HTMLButtonElement>(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -958,14 +984,9 @@ function wireEvents(): void {
 
   byId<HTMLFormElement>("log-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const input = byId<HTMLInputElement>("log-input");
-    const text = input.value.trim();
-    if (!text) return;
-    void executeSpaceMoltCommand("spacemolt_social", "captains_log_add", { content: text })
-      .then(() => {
-        input.value = "";
-      })
-      .catch((err: unknown) => showBanner(err instanceof Error ? err.message : String(err), "error"));
+    void saveLogNote(byId<HTMLInputElement>("log-input")).catch((err: unknown) =>
+      showBanner(err instanceof Error ? err.message : String(err), "error"),
+    );
   });
 
   byId("btn-start-link").addEventListener("click", () => {

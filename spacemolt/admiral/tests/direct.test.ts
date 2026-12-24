@@ -42,8 +42,8 @@ test("a direct captain's repeated read is cached for one tick only", async (t) =
 
 test("reads with different arguments do not share a cache entry", async (t) => {
   const { engine, sent } = await loggedIn(t);
-  await engine.executeCommand("spacemolt", "view_storage", { station_id: "a" });
-  await engine.executeCommand("spacemolt", "view_storage", { station_id: "b" });
+  await engine.executeCommand("spacemolt", "get_cargo", { ship_id: "a" });
+  await engine.executeCommand("spacemolt", "get_cargo", { ship_id: "b" });
   assert.equal(sent().length, 2);
 });
 
@@ -58,11 +58,53 @@ test("a command that changes the ship reads the state back", async (t) => {
   assert.equal(activeCaptain.ship.defaultStance, "brace");
 });
 
+test("a list_ prefix does not make a change a read, and grouped reads are reads", async (t) => {
+  const { engine, sent } = await loggedIn(t);
+  await engine.executeCommand("spacemolt_battle", "status", {});
+  assert.deepEqual(sent(), ["spacemolt_battle/status"]);
+  await engine.executeCommand("spacemolt_ship", "list_ship_for_sale", {});
+  assert.deepEqual(sent().slice(1), ["spacemolt_ship/list_ship_for_sale", "spacemolt/get_state"]);
+});
+
+test("a read that was in flight during a change is not kept", async (t) => {
+  const { engine, state, advance } = await loggedIn(t);
+  advance(10_000);
+  const fake = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let first = true;
+  t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
+    const stale = first && String(input).endsWith("get_state");
+    if (stale) first = false;
+    const response = await fake(input, init);
+    if (stale) await held;
+    return response;
+  });
+  const slow = engine.executeCommand("spacemolt", "get_state", {});
+  state.credits = 7;
+  await engine.executeCommand("spacemolt", "refuel", {});
+  release();
+  await slow;
+  assert.equal(engine.getActiveCaptain().credits, 7);
+  const after = await engine.executeCommand("spacemolt", "get_state", {});
+  assert.equal((after.structuredContent as { player: { credits: number } }).player.credits, 7);
+});
+
 test("a direct captain gets its lanes and stance from get_state", async (t) => {
   const { engine } = await loggedIn(t);
   const captain = engine.getActiveCaptain();
   assert.deepEqual(captain.system.neighbors.map((n) => n.id), ["sirius", "alpha_centauri"]);
   assert.equal(captain.ship.defaultStance, "auto");
+});
+
+test("preview refuses an unknown route and leads back where it came from", async () => {
+  const engine = new AdmiralEngine();
+  await assert.rejects(engine.executeCommand("spacemolt", "find_route", { id: "nowhere" }), /No direct gate/);
+  engine.selectCaptain("cap-nebula-2");
+  const origin = engine.getActiveCaptain().system.id;
+  const next = engine.getActiveCaptain().system.neighbors[0].id;
+  await engine.executeCommand("spacemolt", "jump", { id: next });
+  assert.deepEqual(engine.getActiveCaptain().system.neighbors.map((n) => n.id), [origin]);
 });
 
 test("preview refuses argument names the game does not take", async () => {

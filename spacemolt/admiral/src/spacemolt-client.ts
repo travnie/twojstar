@@ -206,6 +206,7 @@ const SAFE_COMMAND_TOOLS = new Set([
 ]);
 
 function requireArg(args: Record<string, unknown>, name: string): string {
+  // eslint-disable-next-line security/detect-object-injection -- name is a literal at every call site
   const value = args[name];
   if (typeof value !== "string" || !value.trim()) throw new Error(`Missing argument "${name}".`);
   return value.trim();
@@ -393,11 +394,24 @@ function createDemoCaptains(): CaptainProfile[] {
 }
 
 // Only these reads are refused when repeated unchanged within a tick (server 0.734.2), so only they are cached.
-const READ_ONCE_ACTIONS = new Set(["get_state", "get_status", "get_ship", "get_cargo", "view_storage"]);
+const READ_ONCE_ACTIONS = new Set(["get_state", "get_status", "get_ship", "get_cargo"]);
 // One tick: the game refuses a repeated unchanged read inside it.
 const READ_TTL_MS = 10_000;
-// Everything else counts as a change: the cache is dropped and the state read back.
-const READ_ACTION = /^((get|view|find|search|list)_|captains_log_(get|list)$|(catalog|help|inspect|analyze_market|estimate_purchase)$)/;
+// Reads, as the gateway lists them. Anything else drops the cache and reads the state back.
+const READ_ACTIONS = new Set([
+  "analyze_market", "browse_ships", "captains_log_get", "captains_log_list", "catalog", "commission_quote",
+  "commission_status", "completed_missions", "estimate_purchase", "find_route", "forum_get_thread", "forum_list",
+  "get_achievements", "get_action_log", "get_active_missions", "get_base", "get_cargo", "get_chat_history",
+  "get_commands", "get_empire_info", "get_faction_achievements", "get_guide", "get_invites", "get_location",
+  "get_map", "get_missions", "get_nearby", "get_notes", "get_notification_settings", "get_player", "get_poi",
+  "get_queue", "get_ship", "get_skills", "get_state", "get_status", "get_system", "get_system_agents",
+  "get_tax_estimate", "get_trades", "get_version", "help", "inspect", "list_ships", "read_note", "search_systems",
+  "view_completed_mission", "view_market", "view_orders", "view_ship_buy_orders", "base_cost", "faction_list",
+  "garages", "intel_status", "list_missions", "query_intel", "query_trade_intel", "rooms", "tax_estimate",
+  "trade_intel_status",
+  // Grouped v2 names, a read in every tool that has them.
+  "get", "list", "info", "status", "log", "summary", "view", "quote", "wrecks", "policies",
+]);
 const STANCES = ["auto", "fire", "evade", "brace", "flee"] as const;
 export type Stance = (typeof STANCES)[number];
 
@@ -587,6 +601,14 @@ export class AdmiralEngine {
     return this.selectCaptain(captainId);
   }
 
+  // Bumped around every change, so a read that was in flight meanwhile is not kept.
+  private readEpochs = new WeakMap<CaptainProfile, number>();
+
+  private dropReads(captain: CaptainProfile): void {
+    this.readEpochs.set(captain, (this.readEpochs.get(captain) ?? 0) + 1);
+    captain.lastReadCache.clear();
+  }
+
   /** Both live transports: cache one-tick reads, and read the state back after a change. */
   private async runLiveCommand(
     captain: CaptainProfile,
@@ -614,23 +636,30 @@ export class AdmiralEngine {
       };
     }
     // Anything else may change the ship, even when the answer never arrives.
-    const mutation = !READ_ACTION.test(action);
-    if (mutation) captain.lastReadCache.clear();
+    const mutation = !READ_ACTIONS.has(action);
+    if (mutation) this.dropReads(captain);
+    const epoch = this.readEpochs.get(captain);
 
-    const payload = await this.sendLive(captain, tool, action, args);
+    let payload: Record<string, unknown>;
+    try {
+      payload = await this.sendLive(captain, tool, action, args);
+    } finally {
+      // Again afterwards: a trip takes minutes, and reads made during it are old once it ends.
+      if (mutation) this.dropReads(captain);
+    }
+    const current = mutation || epoch === this.readEpochs.get(captain);
     let sc = (payload.structuredContent as Record<string, unknown> | undefined) ?? payload;
-    if (action === "get_state" || action === "get_status") {
+    if (current && (action === "get_state" || action === "get_status")) {
       this.applyLiveStatePayload(captain, payload);
       // The gateway answer carries no tick; the direct one does.
       if (captain.transport === "gateway") captain.lastTick = this.cachedHealth.tick;
     }
-    if (action === "captains_log_add" && typeof args.content === "string") this.addLogEntry(captain, args.content);
     let resultText = typeof payload.result === "string" ? payload.result : `${tool}/${action} completed`;
     if (payload.gateway_warning) {
       sc = { ...sc, gateway_warning: payload.gateway_warning };
       resultText = `WARNING ${JSON.stringify(payload.gateway_warning)}. ${resultText}`;
     }
-    if (readOnce) captain.lastReadCache.set(cacheKey, { at: Date.now(), data: sc });
+    if (readOnce && current) captain.lastReadCache.set(cacheKey, { at: Date.now(), data: sc });
     if (mutation) {
       try {
         await this.runLiveCommand(captain, "spacemolt", "get_state", {});
@@ -666,6 +695,8 @@ export class AdmiralEngine {
       text: content.trim().slice(0, 280),
       tick: captain.lastTick,
     });
+    // As in the game, index 0 is the newest entry.
+    captain.captainsLog.forEach((entry, index) => { entry.index = index; });
   }
 
   selectEmpire(empireId: EmpireId): EmpireSummary {
@@ -873,6 +904,7 @@ export class AdmiralEngine {
       connected: false,
       activeConnectionsHint: 1,
       locationLabel: "Connecting to SpaceMolt v2…",
+      captainsLog: [],
       pendingDeviceAuth: null,
       lastReadCache: new Map(),
     };
@@ -1028,21 +1060,23 @@ export class AdmiralEngine {
 
     if (tool === "spacemolt" && action === "find_route") {
       const target = requireArg(args, "id");
-      const neighbor = captain.system.neighbors.find((n) => n.id === target.toLowerCase() || n.name.toLowerCase() === target.toLowerCase())
-        ?? captain.system.neighbors[0];
-      const returnFuel = (neighbor?.fuelCost ?? 15) * 2;
+      const neighbor = captain.system.neighbors.find((n) => n.id === target.toLowerCase() || n.name.toLowerCase() === target.toLowerCase());
+      if (!neighbor) throw new Error(`[Preview] No direct gate to "${target}" from ${captain.system.name}.`);
+      const fuelCost = neighbor.fuelCost ?? 15;
+      const gateToll = neighbor.gateToll ?? 0;
+      const returnFuel = fuelCost * 2;
       const enoughFuel = captain.ship.fuel >= returnFuel;
       return {
         mode: "preview",
         cached: false,
         tool,
         action,
-        resultText: `[Preview Route] ${captain.system.name} → ${neighbor?.name ?? target}: ${neighbor?.fuelCost ?? 15} fuel one-way (${returnFuel} round-trip), gate toll ${neighbor?.gateToll ?? 0} cr.`,
+        resultText: `[Preview Route] ${captain.system.name} → ${neighbor.name}: ${fuelCost} fuel one-way (${returnFuel} round-trip), gate toll ${gateToll} cr.`,
         structuredContent: {
           mode: "preview",
           from: captain.system.id,
-          to: neighbor?.id ?? target,
-          hops: [{ system: neighbor?.id ?? target, fuelCost: neighbor?.fuelCost ?? 15, gateToll: neighbor?.gateToll ?? 0 }],
+          to: neighbor.id,
+          hops: [{ system: neighbor.id, fuelCost, gateToll }],
           roundTripFuelEstimate: returnFuel,
           fuelAvailable: captain.ship.fuel,
           roundTripSafe: enoughFuel,
@@ -1122,6 +1156,7 @@ export class AdmiralEngine {
       captain.credits = Math.max(0, captain.credits - (neighbor.gateToll ?? 0));
       captain.ship.docked = false;
       captain.baseId = null;
+      const origin = { id: captain.system.id, name: captain.system.name, fuelCost, gateToll: 0 };
       captain.systemId = neighbor.id;
       captain.system = {
         id: neighbor.id,
@@ -1132,7 +1167,7 @@ export class AdmiralEngine {
           { id: `${neighbor.id}_station`, name: `${neighbor.name} Station`, kind: "station", distanceAu: 0.5, angleDeg: 45, security: "Dock Open" },
           { id: `${neighbor.id}_belt`, name: `${neighbor.name} Belt`, kind: "belt", distanceAu: 1.5, angleDeg: 170, security: "Active" },
         ],
-        neighbors: [{ id: "sol", name: "Sol", fuelCost, gateToll: 0 }],
+        neighbors: [origin],
       };
       captain.locationLabel = `${neighbor.name} · Arrival Gate`;
       captain.lastMutationTick = captain.lastTick;
