@@ -1,10 +1,11 @@
+import io
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from smx.cli import Backend
+from smx.cli import Backend, main
 
 
 class BackendStateTests(unittest.TestCase):
@@ -95,6 +96,15 @@ class BackendStateTests(unittest.TestCase):
                     Backend(binary="spacemolt").run(["get_guide"])
 
         self.assertEqual(captured["encoding"], "utf-8")
+
+    def test_output_survives_an_ansi_redirect(self):
+        raw = io.BytesIO()
+        ansi = io.TextIOWrapper(raw, encoding="cp1252")
+        with patch("sys.stdout", ansi), patch("smx.cli._main", side_effect=lambda argv: print("Sol → Sirius") or 0):
+            self.assertEqual(main([]), 0)
+            ansi.flush()
+
+        self.assertIn("Sol → Sirius", raw.getvalue().decode("utf-8"))
 
 
 if __name__ == "__main__":

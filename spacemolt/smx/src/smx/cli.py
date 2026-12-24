@@ -1255,7 +1255,15 @@ def _passthrough(backend: Backend, argv: list[str], fields: list[str] | None = N
     return result.returncode
 
 
+def _utf8_output() -> None:
+    # Redirected Windows streams default to the ANSI code page, which cannot hold all game text.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_output()
     try:
         return _main(argv)
     except BrokenPipeError:
