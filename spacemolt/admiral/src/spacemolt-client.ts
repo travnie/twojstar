@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { callGateway, type GatewayConfig } from "./gateway-client.js";
 
 export const OFFICIAL_ENDPOINTS = {
   mcpGameFull: "https://game.spacemolt.com/mcp/v2?preset=full",
@@ -111,6 +112,8 @@ export interface CaptainProfile {
   username: string;
   empire: EmpireId;
   mode: "live" | "preview";
+  /** Set for the captain played through the gateway Worker, which holds its session. */
+  transport?: "gateway";
   sessionId: string | null;
   connected: boolean;
   activeConnectionsHint: number;
@@ -154,6 +157,7 @@ export interface BridgeSnapshot {
     username: string;
     empire: EmpireId;
     mode: "live" | "preview";
+    transport: "direct" | "gateway";
     connected: boolean;
     docked: boolean;
     systemId: string;
@@ -166,6 +170,7 @@ export interface BridgeSnapshot {
     username: string;
     empire: EmpireId;
     mode: "live" | "preview";
+    transport: "direct" | "gateway";
     connected: boolean;
     activeConnectionsHint: number;
     credits: number;
@@ -380,6 +385,52 @@ function createDemoCaptains(): CaptainProfile[] {
   ];
 }
 
+// Only these reads are refused when repeated unchanged within a tick (server 0.734.2), so only they are cached.
+const READ_ONCE_ACTIONS = new Set(["get_state", "get_status", "get_ship", "get_cargo", "view_storage"]);
+// One tick: the game refuses a repeated unchanged read inside it.
+const GATEWAY_READ_TTL_MS = 10_000;
+
+function createGatewayCaptain(): CaptainProfile {
+  return {
+    id: "cap-gateway",
+    username: "Gremlin-5",
+    empire: "nebula",
+    mode: "live",
+    transport: "gateway",
+    sessionId: null,
+    connected: false,
+    activeConnectionsHint: 1,
+    credits: 0,
+    locationLabel: "Gateway (not connected)",
+    systemId: "unknown",
+    baseId: null,
+    lastTick: 0,
+    lastMutationTick: 0,
+    retryAfterMs: 0,
+    ship: {
+      name: "Unknown ship",
+      hullClass: "unknown",
+      hull: 0,
+      maxHull: 0,
+      shield: 0,
+      maxShield: 0,
+      fuel: 0,
+      maxFuel: 0,
+      cargoUsed: 0,
+      cargoCapacity: 0,
+      defaultStance: "auto",
+      docked: false,
+      inTransit: false,
+      cargo: [],
+    },
+    system: { id: "unknown", name: "Unknown system", policeLevel: 0, securityLabel: "Unknown", pois: [], neighbors: [] },
+    notifications: [],
+    captainsLog: [],
+    pendingDeviceAuth: null,
+    lastReadCache: new Map(),
+  };
+}
+
 export class AdmiralEngine {
   private stateVersion = 1;
   private captains: CaptainProfile[] = createDemoCaptains();
@@ -393,6 +444,14 @@ export class AdmiralEngine {
     fetchedAt: 0,
     source: "offline-fallback",
   };
+  private readonly gateway: GatewayConfig | null;
+  private gatewayReads = new Map<string, { at: number; data: Record<string, unknown> }>();
+
+  constructor(options: { gateway?: GatewayConfig | null } = {}) {
+    this.gateway = options.gateway ?? null;
+    // Appended last, so a preview captain stays the default.
+    if (this.gateway) this.captains.push(createGatewayCaptain());
+  }
 
   private bumpVersion(): number {
     this.stateVersion += 1;
@@ -451,6 +510,7 @@ export class AdmiralEngine {
         username: c.username,
         empire: c.empire,
         mode: c.mode,
+        transport: c.transport ?? "direct",
         connected: c.connected,
         docked: c.ship.docked,
         systemId: c.systemId,
@@ -463,6 +523,7 @@ export class AdmiralEngine {
         username: active.username,
         empire: active.empire,
         mode: active.mode,
+        transport: active.transport ?? "direct",
         connected: active.connected,
         activeConnectionsHint: active.activeConnectionsHint,
         credits: active.credits,
@@ -491,6 +552,86 @@ export class AdmiralEngine {
     this.focusedEmpire = found.empire;
     this.bumpVersion();
     return found;
+  }
+
+  /** Select a captain; the gateway captain also connects and loads its state. */
+  async activateCaptain(captainId: string): Promise<CaptainProfile> {
+    const captain = this.captains.find((c) => c.id === captainId);
+    if (captain?.transport !== "gateway") return this.selectCaptain(captainId);
+    // The read cache is kept: the game refuses a repeated unchanged read within a tick.
+    try {
+      await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
+      captain.connected = true;
+    } catch (error) {
+      // Another client read it this tick. The link works, so keep the state loaded earlier.
+      if (error instanceof Error && error.message.includes("read_repeat_limited") && captain.systemId !== "unknown") {
+        captain.connected = true;
+        return this.selectCaptain(captainId);
+      }
+      captain.connected = false;
+      captain.locationLabel = "Gateway (not connected)";
+      this.bumpVersion();
+      // The previous captain stays selected, matching what the caller still shows.
+      throw error;
+    }
+    return this.selectCaptain(captainId);
+  }
+
+  private async runGatewayCommand(
+    captain: CaptainProfile,
+    tool: string,
+    action: string,
+    args: Record<string, unknown>,
+  ): Promise<{
+    mode: "live";
+    cached: boolean;
+    tool: string;
+    action: string;
+    resultText: string;
+    structuredContent: Record<string, unknown>;
+  }> {
+    if (!this.gateway) throw new Error("Gateway is not configured.");
+    if (tool === "spacemolt_auth") {
+      throw new Error("The gateway owns this captain's session; auth commands are not available.");
+    }
+    const reply = { mode: "live" as const, tool, action };
+    const cacheKey = `${tool}/${action}/${JSON.stringify(args)}`;
+    const readOnce = READ_ONCE_ACTIONS.has(action);
+    const hit = readOnce ? this.gatewayReads.get(cacheKey) : undefined;
+    if (hit && Date.now() - hit.at < GATEWAY_READ_TTL_MS) {
+      return {
+        ...reply,
+        cached: true,
+        resultText: `Served cached ${tool}/${action} (prevents read_repeat_limited).`,
+        structuredContent: hit.data,
+      };
+    }
+    // Anything else may change the ship, even when the answer never arrives.
+    const mutation = !/^(get|view|find|search|list)_/.test(action);
+    if (mutation) this.gatewayReads.clear();
+
+    const payload = await callGateway(this.gateway, tool, action, args);
+    let sc = (payload.structuredContent as Record<string, unknown> | undefined) ?? payload;
+    if (action === "get_state" || action === "get_status") {
+      this.applyLiveStatePayload(captain, payload);
+      captain.lastTick = this.cachedHealth.tick;
+    }
+    let resultText = typeof payload.result === "string" ? payload.result : `${tool}/${action} completed`;
+    if (payload.gateway_warning) {
+      sc = { ...sc, gateway_warning: payload.gateway_warning };
+      resultText = `WARNING ${JSON.stringify(payload.gateway_warning)}. ${resultText}`;
+    }
+    if (readOnce) this.gatewayReads.set(cacheKey, { at: Date.now(), data: sc });
+    if (mutation) {
+      try {
+        await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
+      } catch {
+        // The command itself succeeded; only the telemetry stays old.
+        resultText = `${resultText} (telemetry not refreshed)`;
+      }
+    }
+    this.bumpVersion();
+    return { ...reply, cached: false, resultText, structuredContent: sc };
   }
 
   selectEmpire(empireId: EmpireId): EmpireSummary {
@@ -676,13 +817,15 @@ export class AdmiralEngine {
       captain.connected = false;
       captain.pendingDeviceAuth = null;
       captain.lastReadCache.clear();
+      // Only Admiral lets go; the Worker keeps its own game session.
+      if (captain.transport === "gateway") this.gatewayReads.clear();
       this.bumpVersion();
     }
   }
 
   private createOrReuseLiveCaptainSlot(username: string, empire: EmpireId): CaptainProfile {
     const existing = this.captains.find(
-      (c) => c.mode === "live" && c.username.toLowerCase() === username.toLowerCase(),
+      (c) => c.mode === "live" && !c.transport && c.username.toLowerCase() === username.toLowerCase(),
     );
     if (existing) return existing;
 
@@ -747,6 +890,35 @@ export class AdmiralEngine {
         inTransit: Boolean(player.in_transit ?? false),
       };
     }
+    this.applyLocation(captain, sc.location as Record<string, unknown> | undefined);
+    if (Array.isArray(sc.cargo)) {
+      captain.ship.cargo = (sc.cargo as Array<Record<string, unknown>>).map((entry) => ({
+        item: String(entry.item_name || entry.item_id || "unknown"),
+        quantity: typeof entry.quantity === "number" ? entry.quantity : 0,
+        unitVolume: typeof entry.size === "number" ? entry.size : 1,
+      }));
+    }
+  }
+
+  /** v2 get_state reports position under `location`; docked means docked_at is set. */
+  private applyLocation(captain: CaptainProfile, location: Record<string, unknown> | undefined): void {
+    if (!location || typeof location.system_id !== "string") return;
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    const systemName = text(location.system_name) || location.system_id;
+    captain.systemId = location.system_id;
+    captain.baseId = text(location.docked_at) || null;
+    captain.ship.docked = captain.baseId !== null;
+    captain.ship.inTransit = location.in_transit === true;
+    captain.locationLabel = `${systemName} · ${text(location.poi_name) || text(location.poi_id) || "open space"}`;
+    // get_state has no POI or lane list, so drop the template ones instead of showing another system.
+    captain.system = {
+      id: location.system_id,
+      name: systemName,
+      policeLevel: 0,
+      securityLabel: text(location.security_status) || "Unknown",
+      pois: [],
+      neighbors: [],
+    };
   }
 
   async executeCommand(
@@ -767,11 +939,16 @@ export class AdmiralEngine {
 
     const captain = this.getActiveCaptain();
 
+    if (captain.transport === "gateway") {
+      // Never falls through to preview: simulated data must not pass for the real ship.
+      if (!captain.connected) throw new Error("Gateway captain is disconnected; select it again to reconnect.");
+      return this.runGatewayCommand(captain, tool, action, args);
+    }
+
     if (captain.mode === "live" && captain.connected && captain.sessionId) {
-      const readOnceActions = new Set(["get_state", "get_status", "get_ship", "get_cargo", "view_storage"]);
       const cacheKey = `${tool}/${action}`;
       const currentTick = this.cachedHealth.tick || captain.lastTick;
-      if (readOnceActions.has(action)) {
+      if (READ_ONCE_ACTIONS.has(action)) {
         const hit = captain.lastReadCache.get(cacheKey);
         if (hit && hit.tick === currentTick) {
           return {
@@ -790,7 +967,7 @@ export class AdmiralEngine {
       if (action === "get_state" || action === "get_status") {
         this.applyLiveStatePayload(captain, payload);
       }
-      if (readOnceActions.has(action)) {
+      if (READ_ONCE_ACTIONS.has(action)) {
         captain.lastReadCache.set(cacheKey, { tick: this.cachedHealth.tick || captain.lastTick, data: sc });
       }
       this.bumpVersion();

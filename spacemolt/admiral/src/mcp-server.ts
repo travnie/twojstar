@@ -207,7 +207,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
         if (!args.captainId) {
           throw new Error("captainId is required when action is 'select'.");
         }
-        const selected = engine.selectCaptain(args.captainId);
+        const selected = await engine.activateCaptain(args.captainId);
         summary = `Switched active captain to ${selected.username} (${selected.empire}, ${selected.mode}).`;
       } else if (args.action === "start_login_link") {
         const started = await engine.startDeviceLogin(args.username, args.empire as EmpireId | undefined);
@@ -298,7 +298,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
       }),
       annotations: {
         readOnlyHint: false,
-        destructiveHint: false,
+        destructiveHint: true,
         idempotentHint: false,
         openWorldHint: true,
       },
@@ -413,7 +413,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
       title: "Widget Select Captain",
       description: "Internal widget action: switch active captain.",
       inputSchema: z.object({ captainId: z.string().min(1) }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       _meta: {
         ui: {
           resourceUri: ADMIRAL_UI_URI,
@@ -422,7 +422,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
       },
     },
     async (args) => {
-      const selected = engine.selectCaptain(args.captainId);
+      const selected = await engine.activateCaptain(args.captainId);
       const snapshot = await engine.getBridgeSnapshot(false);
       return {
         content: [{ type: "text", text: `Selected ${selected.username}` }],
@@ -467,7 +467,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
         action: z.string().min(1),
         args: z.record(z.string(), z.unknown()).optional(),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
       _meta: {
         ui: {
           resourceUri: ADMIRAL_UI_URI,

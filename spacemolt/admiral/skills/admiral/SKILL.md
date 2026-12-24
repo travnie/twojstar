@@ -22,3 +22,4 @@ Interactive command bridge built on top of the official SpaceMolt v2 REST API (`
 2. Prefer `login_link` device authorization over passwords whenever supported by the live server. Never persist or echo credentials.
 3. Read the canonical `skill://spacemolt/SKILL.md` before executing risky navigation, combat, or market operations.
 4. Mutations resolve at one per ~10 s tick; use cached per-tick reads (`admiral_bridge`) instead of polling `get_state` repeatedly within the same tick.
+5. A captain marked `gateway` is a real pilot played through the SpaceMolt gateway. Select it with `admiral_captains` to connect. Guarded and auth actions are refused there; report the refusal, don't route around it.
