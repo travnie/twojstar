@@ -91,9 +91,10 @@ class BackendStateTests(unittest.TestCase):
             return Proc()
 
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.dict(os.environ, {"SPACEMOLT_SESSION": str(Path(tmp) / "s.json")}, clear=True):
-                with patch("smx.cli.subprocess.run", side_effect=fake_run):
-                    Backend(binary="spacemolt").run(["get_guide"])
+            session = str(Path(tmp) / "s.json")
+            with patch.dict(os.environ, {"SPACEMOLT_SESSION": session}, clear=True), \
+                    patch("smx.cli.subprocess.run", side_effect=fake_run):
+                Backend(binary="spacemolt").run(["get_guide"])
 
         self.assertEqual(captured["encoding"], "utf-8")
 

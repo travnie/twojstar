@@ -95,7 +95,8 @@ class Backend:
             env["SPACEMOLT_SESSION"] = str(session)
         try:
             # The official client writes UTF-8; the Windows locale codec would garble it.
-            proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            # argv list without a shell; passing the user's arguments to the client is the point.
+            proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",  # nosec B603  # nosemgrep
                                   env=env, check=False, timeout=timeout)
         except subprocess.TimeoutExpired:
             return BackendResult(124, "", "smx: official SpaceMolt CLI timed out.\n")
