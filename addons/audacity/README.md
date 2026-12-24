@@ -2,17 +2,17 @@
 
 # Audacity plugins
 
-Home for small audio effects and workflow helpers aimed primarily at Audacity.
+Small audio effects and workflow helpers, aimed primarily at Audacity.
 
-The first track is [`vst3/`](vst3/): cross-platform VST3 effects that stay local, deterministic and useful in other compatible hosts too. The next workflow track is [`smart-edit/`](smart-edit/): assisted trimming, cutting, joining and transition repair built around the same host-independent DSP rather than private Audacity internals.
+First track [`vst3/`](vst3/): cross-platform VST3 effects that stay local, deterministic and useful in other compatible hosts too. Next workflow track [`smart-edit/`](smart-edit/): assisted trimming, cutting, joining and transition repair built around the same host-independent DSP rather than private Audacity internals.
 
 ## Direction
 
-This is a compact **restoration and workflow toolbox**, not a random pile of effects and not a clone of features Audacity already does well.
+Compact **restoration and workflow toolbox**, not a random pile of effects, not a clone of features Audacity already does well.
 
 Good fits:
 
-- repair and cleanup helpers that are useful as reusable effects,
+- repair and cleanup helpers useful as reusable effects,
 - small analysis/metering tools that reduce repetitive editing work,
 - narrowly scoped restoration stages that can be combined into a chain,
 - assisted edit planning and seam repair where a cut or join would otherwise click, thump or jump in level,
@@ -36,8 +36,8 @@ Poor fits:
 
 ## Status
 
-- **Auto Declip** under [`vst3/`](vst3/) repairs short, high-confidence clipping plateaus and is published for Windows and Linux.
-- **Smart Edit** under [`smart-edit/`](smart-edit/) is the next foundation. Its first deliverable is Smart Transition: context-aware gain matching, alignment and crossfading around a cut/join. Full automatic timeline trim/cut/join waits for a stable Audacity 4 automation or extension surface rather than depending on private internals.
+- **Auto Declip** under [`vst3/`](vst3/): repairs short, high-confidence clipping plateaus, published for Windows and Linux.
+- **Smart Edit** under [`smart-edit/`](smart-edit/): the next foundation. First deliverable is Smart Transition: context-aware gain matching, alignment and crossfading around a cut/join. Full automatic timeline trim/cut/join waits for a stable Audacity 4 automation or extension surface rather than depending on private internals.
 
 ## Export helper
 

@@ -6,41 +6,50 @@
 > **Validate / test:** `cmake -S addons/audacity/vst3 -B addons/audacity/vst3/build -DBUILD_TESTING=ON && cmake --build addons/audacity/vst3/build --config Release && ctest --test-dir addons/audacity/vst3/build -C Release --output-on-failure` (from repo root).
 > **Boundary:** DSP tests are not host QA; Smart Transition is still a prototype, and release/host compatibility must be verified separately.
 
-Cross-platform VST3 **audio effects** aimed first at Audacity and usable in other compatible hosts.
+Cross-platform VST3 **audio effects** aimed first at Audacity, usable in other compatible hosts.
 
 ## Auto Declip 0.1
 
-The first released effect is intentionally conservative. Its repair pipeline handles short full-scale clipping plateaus, isolated single-sample impulse clicks, and narrow mains hum without pretending that severely missing audio can be recovered by a magic button.
+First released effect, intentionally conservative: repair pipeline handles short full-scale clipping plateaus, isolated single-sample impulse clicks and narrow mains hum; no magic-button recovery of severely missing audio.
 
-Current detector/repair rules:
+Detector/repair rules:
 
 - clipping threshold: `|sample| >= 0.995`,
 - repair only consecutive runs of **2–32 samples**,
-- the declipping stage preserves isolated full-scale samples unless the de-click stage sees strong smooth-context evidence for a one-sample impulse,
+- declipping preserves isolated full-scale samples unless the de-click stage sees strong smooth-context evidence for a one-sample impulse,
 - de-click requires two smooth context samples on each side and leaves multi-sample transients alone,
-- longer clipping is preserved for a future stronger restoration stage,
+- longer clipping preserved for a future stronger restoration stage,
 - de-hum uses narrow Q=35 notches at 50/60 Hz plus 100/120 and 150/180 Hz harmonics,
 - de-hum adds no algorithmic latency and resets its filter state after a non-finite sample,
-- audio outside the narrow repair bands remains effectively transparent; broadband `Denoise` is exported as an explicit VST3 on/off parameter and defaults to **Off**,
-- repaired runs are reconstructed with bounded cubic Hermite interpolation using clean edge values and slopes,
-- output is capped just below full scale,
+- audio outside the narrow repair bands remains effectively transparent; broadband `Denoise` exported as an explicit VST3 on/off parameter, defaults to **Off**,
+- repaired runs reconstructed with bounded cubic Hermite interpolation using clean edge values and slopes,
+- output capped just below full scale,
 - fixed **66-sample pipeline latency** (64 declip + 2 de-click), reported to the VST3 host,
 - mono and stereo, 32-bit and 64-bit floating-point processing,
 - fixed memory only in the audio path; no allocations, files, network or model loading.
 
 ### De-noise core prototype
 
-`DeNoiseDsp` is a separate conservative broadband downward expander for low-level stationary noise. It uses fixed-memory envelope/gain smoothing, has no algorithmic latency, never hard-mutes the floor, and resets safely after non-finite input. It is wired behind the explicit `Denoise` VST3 parameter, defaults to **Off**, and the selected state is stored with the host project/preset. Quiet ambience and reverb tails are therefore not altered unless the user enables broadband repair.
+`DeNoiseDsp`: separate conservative broadband downward expander for low-level stationary noise - fixed-memory envelope/gain smoothing, no algorithmic latency, never hard-mutes the floor, resets safely after non-finite input. Wired behind the explicit `Denoise` VST3 parameter, defaults to **Off**; selected state stored with the host project/preset. Quiet ambience and reverb tails not altered unless the user enables broadband repair.
 
 ### Audacity host validation
 
-On **Audacity 4.0**, Travny Auto Declip passes the current host-validation matrix: plug-in scanning/discovery succeeds, the effect loads, Audacity's fallback/generated parameter UI exposes `Denoise`, the toggle starts **Off** and can be switched **On**, Apply succeeds, and Audacity remains responsive afterward. The dedicated VST3 state round-trip regression also passes, confirming that the serialized `Denoise` state survives component/controller save-and-restore.
+**Audacity 4.0** - Travny Auto Declip passes the current host-validation matrix:
 
-Reopening the destructive effect creates a fresh effect instance, so seeing `Denoise` return to its default **Off** state in a newly opened effect window is expected host lifecycle behavior. It is not evidence that VST3 state serialization failed.
+- plug-in scanning/discovery succeeds, the effect loads,
+- Audacity's fallback/generated parameter UI exposes `Denoise`; the toggle starts **Off** and can be switched **On**,
+- Apply succeeds, Audacity remains responsive afterward,
+- dedicated VST3 state round-trip regression passes: serialized `Denoise` state survives component/controller save-and-restore.
 
-On **Audacity 3.7.9 for Windows x64**, an end-to-end Apply → Export check verifies host latency compensation at 48 kHz. A 512-frame mono fixture remained exactly 512 frames with best correlation lag `0` (`corr=0.998620`) while its clipping plateau was repaired. A deliberately hostile **48-frame** selection, shorter than the plug-in's reported 66-sample latency and containing its own four-sample clipping plateau, also remained exactly 48 frames with best lag `0` (`corr=0.999272`) and repaired the plateau. This rules out the characteristic uncompensated 66-sample leading delay / end truncation for those measured host cases.
+Reopening the destructive effect creates a fresh effect instance, so `Denoise` returning to default **Off** in a newly opened effect window is expected host lifecycle behavior, not evidence that VST3 state serialization failed.
 
-`tests/AutoDeclipHostLatencyFixture.py` generates and verifies both fixtures without third-party Python packages. For the recorded run, Audacity used a 48 kHz mono project, the complete imported track was selected, `Travny Auto Declip` was applied once, and the processed selection was exported as uncompressed mono PCM24 WAV. The verifier accepts only uncompressed mono PCM16/24/32 WAV and requires identical frame count and rate. The 512-frame case searches timing displacement through ±80 samples; the 48-frame case can correlate only through ±23 samples, so it additionally relies on exact output length, non-silent energy, zero-lag correlation and a repaired plateau to reject the characteristic output of an uncompensated 66-sample delay. The tested plug-in binary SHA-256 was `BD6CFFB103E157EBAACB12E8DEB79AF40E1E049DD7D8FF70EA26B5E0788A143D`.
+**Audacity 3.7.9 for Windows x64** - end-to-end Apply → Export check verifies host latency compensation at 48 kHz:
+
+- 512-frame mono fixture: exactly 512 frames out, best correlation lag `0` (`corr=0.998620`), clipping plateau repaired,
+- deliberately hostile **48-frame** selection, shorter than the reported 66-sample latency and containing its own four-sample clipping plateau: exactly 48 frames out, best lag `0` (`corr=0.999272`), plateau repaired,
+- rules out the characteristic uncompensated 66-sample leading delay / end truncation for those measured host cases.
+
+`tests/AutoDeclipHostLatencyFixture.py` generates and verifies both fixtures without third-party Python packages. Recorded run: 48 kHz mono project, complete imported track selected, `Travny Auto Declip` applied once, processed selection exported as uncompressed mono PCM24 WAV. Verifier accepts only uncompressed mono PCM16/24/32 WAV and requires identical frame count and rate. The 512-frame case searches timing displacement through ±80 samples; the 48-frame case can correlate only through ±23 samples, so it additionally relies on exact output length, non-silent energy, zero-lag correlation and a repaired plateau to reject the characteristic output of an uncompensated 66-sample delay. Tested plug-in binary SHA-256: `BD6CFFB103E157EBAACB12E8DEB79AF40E1E049DD7D8FF70EA26B5E0788A143D`.
 
 ```text
 long-in.wav   C69691548DEEB994A18256F8BAA40E3FBFF174D50FC46E76EC97AEA108BCF328
@@ -53,9 +62,7 @@ Generate `long` or `short`, apply Auto Declip with the settings above, then run 
 
 ## Smart Transition 0.1 prototype
 
-Smart Transition is the first implementation from the [`../smart-edit/`](../smart-edit/) track. It targets the little click/thump/level jump left after a cut or join.
-
-The prototype is deliberately deterministic DSP first:
+First implementation from the [`../smart-edit/`](../smart-edit/) track; targets the little click/thump/level jump left after a cut or join. Deliberately deterministic DSP first:
 
 - 100 ms bounded lookahead, clamped to 1024–8192 samples,
 - mono/stereo shared seam detection without signed cross-channel cancellation,
@@ -66,15 +73,26 @@ The prototype is deliberately deterministic DSP first:
 - exact same-format determinism tests across arbitrary input chunking,
 - no allocation, network, model loading or background helper in the audio path.
 
-**Repair** is Off by default. Auto uses a bounded, 16-sample low-harmonic spectral bridge only for strong discontinuities; source-aligned automation and VST3 preset state preserve Off in older projects. Host QA is still required. **Mode** is a four-choice host list: Auto preserves the original 4 ms S-curve policy, Speech limits the fade to 2 ms with a tighter constant-amplitude bridge, Music uses a broader equal-power bridge, and Hard splice limits the fade to 1 ms. All modes still obey the user's Max transition ceiling and retain the same candidate-selection policy. Mode automation is captured at the source seam; short fades that cannot meet the minimum repair length bypass. **Strength** is an automatable 0–100% VST3 parameter (default 100%): 0% preserves source samples, 50% blends halfway and 100% keeps full repair. **Max transition** is an automatable 1–4 ms ceiling (default 4 ms). The discrete control updates at source sample offsets and limits the fade without changing which splice is selected. Strength, Max transition and Mode are saved with the VST3 component, including compatibility with older Strength-only and two-field presets. At 88.2 kHz, the strict 4 ms cap shortens the old 354-sample rounded fade to 352 samples; legacy presets still load but need not be bit-identical at every sample rate. Audacity's control UI still needs live host validation before release.
+**Repair** Off by default; Auto uses a bounded, 16-sample low-harmonic spectral bridge only for strong discontinuities; source-aligned automation and VST3 preset state preserve Off in older projects. Host QA still required.
+
+| Control | Type | Range / default | Behavior |
+| --- | --- | --- | --- |
+| **Mode** | four-choice host list | Auto / Speech / Music / Hard splice | Auto: original 4 ms S-curve policy; Speech: fade limited to 2 ms, tighter constant-amplitude bridge; Music: broader equal-power bridge; Hard splice: fade limited to 1 ms. All modes obey the user's Max transition ceiling and retain the same candidate-selection policy. Mode automation captured at the source seam; short fades that cannot meet the minimum repair length bypass. |
+| **Strength** | automatable VST3 parameter | 0–100%, default 100% | 0% preserves source samples, 50% blends halfway, 100% keeps full repair. |
+| **Max transition** | automatable VST3 parameter | 1–4 ms, default 4 ms | Fade ceiling; the discrete control updates at source sample offsets and limits the fade without changing which splice is selected. |
+
+Strength, Max transition and Mode are saved with the VST3 component, including compatibility with older Strength-only and two-field presets. At 88.2 kHz, the strict 4 ms cap produces a 352-sample fade (legacy rounded policy: 354 samples); legacy presets still load but need not be bit-identical at every sample rate. Audacity's control UI still needs live host validation before release.
 
 ### Why it is not in Latest yet
 
 CI builds and packages `TravnySmartTransition.vst3` for Windows and Linux as an **experimental workflow artifact**, but the repository-wide rolling **Latest** release intentionally does not publish it yet.
 
-Generic VST3 `ProcessData` does not provide a portable end-of-selection marker. The host-independent DSP core can finalize a late seam and shrink context for a short selection when its caller invokes `drainFrame()`, but the current VST3 adapter does not capture such a boundary and only calls `processFrame()`. End-of-selection behavior therefore remains a release gate even though the validated Audacity fixture below produces the expected output.
+Generic VST3 `ProcessData` provides no portable end-of-selection marker. The host-independent DSP core can finalize a late seam and shrink context for a short selection when its caller invokes `drainFrame()`, but the current VST3 adapter does not capture such a boundary and only calls `processFrame()`. End-of-selection behavior remains a release gate even though the validated Audacity fixture below produces the expected output.
 
-Windows host validation on **Audacity 3.7.9** now passes discovery, Preview, Apply, Undo, cancellation, and host responsiveness. An 80-frame stereo fixture at 48 kHz with its seam at frame 40 was processed end-to-end: Apply preserved all 80 output frames and repaired the seam, validating Audacity's observed output for this specific case. Preview → Stop → Cancel left no Smart Transition undo entry, and the next Apply produced byte-identical PCM to the earlier Apply, confirming state reset and deterministic reprocessing for the same fixture.
+Windows host validation on **Audacity 3.7.9** passes discovery, Preview, Apply, Undo, cancellation and host responsiveness:
+
+- 80-frame stereo fixture at 48 kHz, seam at frame 40, processed end-to-end: Apply preserved all 80 output frames and repaired the seam, validating Audacity's observed output for this specific case,
+- Preview → Stop → Cancel left no Smart Transition undo entry; the next Apply produced byte-identical PCM to the earlier Apply, confirming state reset and deterministic reprocessing for the same fixture.
 
 ### Audacity 4.0.2 host QA: release blocker (2026-11-24)
 
@@ -85,12 +103,13 @@ Recorded destructive host export:
 - Stereo 48 kHz PCM16, 12 s, 440 Hz sine at 0.2 amplitude; DC step +0.45 exactly at 6.000 s.
 - Select 5.57–6.50 s, Preview, Apply, export whole project to stereo 48 kHz PCM16 WAV.
 - Only large alteration at 5.56529–5.56629 s, a 1-ms region ending 3.7 ms before the selection; peak 11,889 PCM16 LSB, 49 frames above 100-LSB tolerance. At 6.000 s target join, max delta in +/-4 ms is 6 LSB (export dithering), and the discontinuity's peak derivative is not reduced.
-- tests/SmartTransitionHostSelectionFixture.py generates the fixture and verifies no out-of-selection damage and actual target-seam modification. It currently FAILS on this host export, by design.
+- `tests/SmartTransitionHostSelectionFixture.py` generates the fixture and verifies no out-of-selection damage and actual target-seam modification. It currently FAILS on this host export, by design.
 
 Reproduce:
-1. python tests/SmartTransitionHostSelectionFixture.py generate input.wav
+
+1. `python tests/SmartTransitionHostSelectionFixture.py generate input.wav`
 2. Audacity 4.0.2: import, select 5.57–6.50 s, Preview, Apply; export entire project as stereo PCM16 WAV, 48 kHz.
-3. python tests/SmartTransitionHostSelectionFixture.py verify input.wav exported.wav
+3. `python tests/SmartTransitionHostSelectionFixture.py verify input.wav exported.wav`
 
 Do not promote to stable/Latest. Investigate host latency compensation, selection pre-roll, DSP plan anchoring and generated VST3 parameter UI. Then verify short/late selections, Undo, cancel, and block-size-independent host output. The portable test did not alter Audacity 3.7.9.
 
@@ -102,7 +121,7 @@ Ready-to-copy Auto Declip packages are published in the repository-wide GitHub *
 
 [![Windows x64 ZIP](https://img.shields.io/badge/Windows%20x64%20ZIP-238636?style=for-the-badge&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-windows.zip) [![Linux x64 ZIP](https://img.shields.io/badge/Linux%20x64%20ZIP-238636?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-linux.zip)
 
-Each archive contains the `TravnyAutoDeclip.vst3` bundle plus a tiny `INSTALL.txt`. On Windows x64, copy the `.vst3` bundle to `C:\Program Files\Common Files\VST3`; on Linux, use your standard VST3 plug-in directory. Then rescan effects in Audacity. The repository does not install a background helper and the plug-ins perform no runtime downloads.
+Each archive: `TravnyAutoDeclip.vst3` bundle plus a tiny `INSTALL.txt`. Windows x64: copy the `.vst3` bundle to `C:\Program Files\Common Files\VST3`; Linux: standard VST3 plug-in directory. Then rescan effects in Audacity. Repository installs no background helper; plug-ins perform no runtime downloads.
 
 ## Layout
 
@@ -170,7 +189,7 @@ Current release gates:
 - [x] A clipping run crossing a process-block boundary renders identically to the same signal in one block.
 - [x] A strongly hard-limited fixture below the clip threshold passes through unchanged.
 - [x] A generated clipping fixture verifies that cubic repair cuts reference error by at least 98%.
-- [x] A broader real-recording corpus is covered with eight 10-second EBU SQAM excerpts and 39 deterministic clipping events; methodology and results live in 	ests/quality/.
+- [x] A broader real-recording corpus is covered with eight 10-second EBU SQAM excerpts and 39 deterministic clipping events; methodology and results live in `tests/quality/`.
 - [x] Repair quality is compared against Audacity Clip Fix 2.3.0-2 plus deterministic linear and cubic-Hermite baselines.
 - [x] Close the declip-core repair-quality gap: cubic Hermite improves injected damage by +28.00 dB on average, versus +23.69 dB for Clip Fix on the recorded corpus.
 - [ ] Bound the default pipeline quality impact before calling Auto Declip stable: declip -> de-click -> de-hum reaches +17.84 dB on the same injected-region metric and intentionally changes samples outside the clipping windows.

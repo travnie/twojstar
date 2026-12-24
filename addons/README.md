@@ -1,6 +1,6 @@
 # Native add-ons
 
-Desktop application extensions live here; AI-agent plugins live separately in [`plugins/`](../plugins/).
+Desktop application extensions here; AI-agent plugins in [`plugins/`](../plugins/).
 
 | Product | What it ships | Validation |
 | --- | --- | --- |
