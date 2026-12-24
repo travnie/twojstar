@@ -2,7 +2,7 @@
 
 [![Bench CI](https://github.com/travnie/twojstar/actions/workflows/benches-release.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/benches-release.yml) [![hls.js](https://img.shields.io/badge/hls.js-CB3837?logo=npm&logoColor=white&style=flat-square)](https://www.npmjs.com/package/hls.js) [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflareworkers&logoColor=white&style=flat-square)](https://developers.cloudflare.com/workers/)
 
-Browser workshop for IPTV, radio, M3U/M3U8, XMLTV and HLS. **No open proxy:** the Worker relays only bundled or provider-signed media URLs. Local playlists, edits, history and preferences remain in browser `localStorage`.
+Browser workshop for IPTV, radio, M3U/M3U8, XMLTV and HLS; local playlists, edits, history and preferences remain in browser `localStorage`. **No open proxy:** the Worker relays only bundled or provider-signed media URLs.
 
 ## Implemented
 
