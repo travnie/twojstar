@@ -265,7 +265,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
       let liveEmpireInfo: Record<string, unknown> | null = null;
       if (args.fetchLiveInfo) {
         const res = await engine.executeCommand("spacemolt", "get_empire_info", {
-          empire: selectedEmpire.id,
+          id: selectedEmpire.id,
         });
         liveEmpireInfo = compactChatData(res.structuredContent) as Record<string, unknown>;
       }

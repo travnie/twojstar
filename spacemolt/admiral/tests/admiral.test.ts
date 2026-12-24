@@ -85,19 +85,19 @@ test("AdmiralEngine manages captains, empires, preview commands, and validation"
   assert.equal(undocked.mode, "preview");
   assert.equal(engine.getActiveCaptain().ship.docked, false);
 
-  const route = await engine.executeCommand("spacemolt", "find_route", { target_system: "vega" });
+  const route = await engine.executeCommand("spacemolt", "find_route", { id: "vega" });
   assert.equal((route.structuredContent as { to: string }).to, "vega");
 
-  const jumped = await engine.executeCommand("spacemolt", "jump", { target_system: "vega" });
+  const jumped = await engine.executeCommand("spacemolt", "jump", { id: "vega" });
   assert.equal((jumped.structuredContent as { system: string }).system, "vega");
 
   const refueled = await engine.executeCommand("spacemolt", "refuel", {});
   assert.equal((refueled.structuredContent as { fuel: number }).fuel, 100);
 
-  const stance = await engine.executeCommand("spacemolt_battle", "default_stance", { stance: "evasive" });
-  assert.equal((stance.structuredContent as { default_stance: string }).default_stance, "evasive");
+  const stance = await engine.executeCommand("spacemolt_battle", "default_stance", { id: "evade" });
+  assert.equal((stance.structuredContent as { default_stance: string }).default_stance, "evade");
 
-  const noted = await engine.executeCommand("spacemolt", "add_note", { text: "Verify Vega exchange spread" });
+  const noted = await engine.executeCommand("spacemolt_social", "captains_log_add", { content: "Verify Vega exchange spread" });
   assert.equal((noted.structuredContent as { logCount: number }).logCount, 2);
 
   await assert.rejects(
@@ -319,7 +319,7 @@ test("HTTP + MCP Streamable HTTP server exposes UI resource, icons, SEP-2640 ski
 
     const callCmd = await rpc(6, "tools/call", {
       name: "admiral_command",
-      arguments: { tool: "spacemolt", action: "find_route", args: { target_system: "vega" } },
+      arguments: { tool: "spacemolt", action: "find_route", args: { id: "vega" } },
     });
     const cmdSc = callCmd.result?.structuredContent as Record<string, unknown>;
     assert.equal("snapshot" in cmdSc, false);

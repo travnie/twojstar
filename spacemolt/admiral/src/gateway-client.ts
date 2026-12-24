@@ -14,6 +14,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const TRIP_ACTIONS = new Set(["travel", "jump"]);
 const TRIP_TIMEOUT_MS = 300_000;
 const TIMEOUT_MS = 30_000;
+export const timeoutFor = (action: string) => (TRIP_ACTIONS.has(action) ? TRIP_TIMEOUT_MS : TIMEOUT_MS);
 const SAFE_CODE = /^[a-z0-9_.:-]{1,80}$/i;
 const SESSION_KEYS = new Set(["session", "session_id", "sessionId"]);
 
@@ -76,7 +77,7 @@ export async function callGateway(
       },
       body: JSON.stringify({ tool, action, payload: args }),
       redirect: "error",
-      signal: AbortSignal.timeout(TRIP_ACTIONS.has(action) ? TRIP_TIMEOUT_MS : TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutFor(action)),
     });
     text = await response.text();
   } catch {

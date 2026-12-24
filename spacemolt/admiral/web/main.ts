@@ -71,7 +71,7 @@ interface BridgeSnapshot {
       maxFuel: number;
       cargoUsed: number;
       cargoCapacity: number;
-      defaultStance: "auto" | "aggressive" | "evasive" | "hold";
+      defaultStance: "auto" | "fire" | "evade" | "brace" | "flee";
       docked: boolean;
       inTransit: boolean;
       cargo: Array<{ item: string; quantity: number; unitVolume: number }>;
@@ -89,10 +89,10 @@ interface BridgeSnapshot {
         angleDeg: number;
         security: string;
       }>;
-      neighbors: Array<{ id: string; name: string; fuelCost: number; gateToll: number }>;
+      neighbors: Array<{ id: string; name: string; fuelCost?: number; gateToll?: number }>;
     };
     notifications: Array<{ id: string; kind: string; text: string; tick: number }>;
-    captainsLog: Array<{ index: number; text: string; tick: number }>;
+    captainsLog: Array<{ index: number; text: string; tick: number; createdAt?: string }>;
     pendingDeviceAuth: {
       deviceCode: string;
       verificationUri: string;
@@ -247,6 +247,7 @@ async function refreshState(refreshHealth = false): Promise<void> {
 }
 
 async function selectCaptain(captainId: string): Promise<void> {
+  captainSwitches++;
   clearBanner();
   if (mcpConnected && mcpApp) {
     const res = await mcpApp.callServerTool({
@@ -289,10 +290,16 @@ async function executeSpaceMoltCommand(
 ): Promise<Record<string, unknown>> {
   clearBanner();
   if (mcpConnected && mcpApp) {
-    const res = await mcpApp.callServerTool({
-      name: "admiral_app_exec",
-      arguments: { tool, action, args },
-    });
+    // A trip answers on arrival, long after the SDK's 60 s default; the host may still cut it off.
+    const res = await mcpApp.callServerTool(
+      { name: "admiral_app_exec", arguments: { tool, action, args } },
+      { timeout: 310_000 },
+    );
+    // A refused command is a result, not a rejected promise.
+    if (res.isError) {
+      const text = res.content.find((part) => part.type === "text");
+      throw new Error(text?.type === "text" ? text.text : `${tool}/${action} failed`);
+    }
     applyIncomingPayload(res.structuredContent as Record<string, unknown> | undefined);
     const sc = (res.structuredContent as Record<string, unknown> | undefined)?.commandResult as
       | Record<string, unknown>
@@ -532,14 +539,14 @@ function renderAll(): void {
     t.textContent = `Jump → ${n.name}`;
     const sub = document.createElement("span");
     sub.className = "list-item-sub mono";
-    sub.textContent = `Fuel ${n.fuelCost} · Toll ${n.gateToll} cr`;
+    sub.textContent = n.fuelCost === undefined ? "Adjacent system" : `Fuel ${n.fuelCost} · Toll ${n.gateToll} cr`;
     left.append(t, sub);
     const jumpBtn = document.createElement("button");
     jumpBtn.type = "button";
     jumpBtn.className = "btn-secondary";
     jumpBtn.textContent = "Jump";
     jumpBtn.addEventListener("click", () => {
-      void executeSpaceMoltCommand("spacemolt", "jump", { target_system: n.id }).catch((err: unknown) =>
+      void executeSpaceMoltCommand("spacemolt", "jump", { id: n.id }).catch((err: unknown) =>
         showBanner(err instanceof Error ? err.message : String(err), "error"),
       );
     });
@@ -584,7 +591,7 @@ function renderAll(): void {
     text.textContent = entry.text;
     const tick = document.createElement("span");
     tick.className = "list-item-sub mono";
-    tick.textContent = `Tick ${entry.tick}`;
+    tick.textContent = entry.createdAt ?? `Tick ${entry.tick}`;
     left.append(text, tick);
     li.appendChild(left);
     logList.appendChild(li);
@@ -900,6 +907,39 @@ function registerWebMcpTools(): void {
   );
 }
 
+// A full log drops its oldest note on the next save, so that takes a second press.
+let confirmedEviction = "";
+let savingNote = false;
+let captainSwitches = 0;
+
+async function saveLogNote(input: HTMLInputElement): Promise<void> {
+  const content = input.value.trim();
+  if (!content || savingNote) return;
+  savingNote = true;
+  try {
+    const switches = captainSwitches;
+    const draft = `${uiState.snapshot?.activeCaptainId}\n${content}`;
+    const confirmed = confirmedEviction === draft;
+    // Spent before sending: after a timeout the game may already hold the note.
+    confirmedEviction = "";
+    if (!confirmed && uiState.snapshot?.activeCaptain.mode === "live") {
+      const list = await executeSpaceMoltCommand("spacemolt_social", "captains_log_list", {});
+      // The add goes to whoever is active, and only this captain's log was checked.
+      if (captainSwitches !== switches) throw new Error("Captain changed, so the note was not saved.");
+      const page = (list.structuredContent ?? {}) as { total_count?: number; max_entries?: number };
+      if (page.max_entries && (page.total_count ?? 0) >= page.max_entries) {
+        confirmedEviction = draft;
+        showBanner("The log is full: saving drops the oldest note. Press Save again to confirm.", "error");
+        return;
+      }
+    }
+    await executeSpaceMoltCommand("spacemolt_social", "captains_log_add", { content });
+    if (input.value.trim() === content) input.value = "";
+  } finally {
+    savingNote = false;
+  }
+}
+
 function wireEvents(): void {
   document.querySelectorAll<HTMLButtonElement>(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -937,8 +977,12 @@ function wireEvents(): void {
   });
 
   byId("btn-route-first").addEventListener("click", () => {
-    const neighbor = uiState.snapshot?.activeCaptain.system.neighbors[0]?.id ?? "vega";
-    void executeSpaceMoltCommand("spacemolt", "find_route", { target_system: neighbor }).catch(
+    const neighbor = uiState.snapshot?.activeCaptain.system.neighbors[0]?.id;
+    if (!neighbor) {
+      showBanner("No adjacent system known yet; run get_state first.", "error");
+      return;
+    }
+    void executeSpaceMoltCommand("spacemolt", "find_route", { id: neighbor }).catch(
       (err: unknown) => showBanner(err instanceof Error ? err.message : String(err), "error"),
     );
   });
@@ -946,7 +990,7 @@ function wireEvents(): void {
   document.querySelectorAll<HTMLButtonElement>("#stance-group .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const stance = btn.dataset.stance || "auto";
-      void executeSpaceMoltCommand("spacemolt_battle", "default_stance", { stance }).catch(
+      void executeSpaceMoltCommand("spacemolt_battle", "default_stance", { id: stance }).catch(
         (err: unknown) => showBanner(err instanceof Error ? err.message : String(err), "error"),
       );
     });
@@ -954,14 +998,9 @@ function wireEvents(): void {
 
   byId<HTMLFormElement>("log-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const input = byId<HTMLInputElement>("log-input");
-    const text = input.value.trim();
-    if (!text) return;
-    void executeSpaceMoltCommand("spacemolt", "add_note", { text })
-      .then(() => {
-        input.value = "";
-      })
-      .catch((err: unknown) => showBanner(err instanceof Error ? err.message : String(err), "error"));
+    void saveLogNote(byId<HTMLInputElement>("log-input")).catch((err: unknown) =>
+      showBanner(err instanceof Error ? err.message : String(err), "error"),
+    );
   });
 
   byId("btn-start-link").addEventListener("click", () => {
@@ -1021,7 +1060,7 @@ function wireEvents(): void {
 
   byId("btn-query-empire").addEventListener("click", () => {
     const empire = uiState.snapshot?.focusedEmpire ?? "solarian";
-    void executeSpaceMoltCommand("spacemolt", "get_empire_info", { empire })
+    void executeSpaceMoltCommand("spacemolt", "get_empire_info", { id: empire })
       .then((cr) => {
         uiState.liveEmpireInfo = (cr.structuredContent as Record<string, unknown>) ?? cr;
         renderAll();
