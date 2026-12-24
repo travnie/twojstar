@@ -13,6 +13,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 // Travel and jump answer only after arrival.
 const TIMEOUT_MS = 120_000;
 const SAFE_CODE = /^[a-z0-9_.:-]{1,80}$/i;
+const SESSION_KEYS = new Set(["session", "session_id", "sessionId"]);
 
 /** null when the gateway is not configured; throws on a half or unsafe configuration. */
 export function readGatewayConfig(env: Record<string, string | undefined>): GatewayConfig | null {
@@ -38,13 +39,15 @@ export function readGatewayConfig(env: Record<string, string | undefined>): Gate
   return { endpoint: new URL("v1/command", url).href, token };
 }
 
-function withoutSession(value: Record<string, unknown>): Record<string, unknown> {
-  // The game echoes the session block; its id is a bearer token for the pilot's session.
-  const { session: _session, session_id: _sessionId, ...rest } = value;
-  if (rest.structuredContent && typeof rest.structuredContent === "object") {
-    rest.structuredContent = withoutSession(rest.structuredContent as Record<string, unknown>);
-  }
-  return rest;
+// The game echoes the session in several shapes; its id is a bearer token for the pilot's session.
+function withoutSession(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutSession);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !SESSION_KEYS.has(key))
+      .map(([key, entry]) => [key, withoutSession(entry)]),
+  );
 }
 
 function code(value: unknown): string {
@@ -94,5 +97,7 @@ export async function callGateway(
     throw new Error(`Gateway refused ${command} (${response.status} ${reason}).${hint}`);
   }
   if (!body) throw new Error(`Gateway returned an unreadable answer to ${command}.`);
-  return withoutSession(body);
+  // A top-level id is the session id in some answers; command data lives deeper.
+  const { id: _id, ...rest } = body;
+  return withoutSession(rest) as Record<string, unknown>;
 }

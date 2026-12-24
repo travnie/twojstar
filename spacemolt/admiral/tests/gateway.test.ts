@@ -132,6 +132,22 @@ test("commands are forwarded without an override and invalidate cached reads", a
   assert.equal(seen.length, 3);
 });
 
+test("the session id is stripped at any depth", async (t) => {
+  const { engine, answers } = await fakeGateway(t);
+  await engine.activateCaptain("cap-gateway");
+
+  const answer = {
+    id: SESSION,
+    data: { session_id: SESSION },
+    result: { session_id: SESSION, items: [{ session: { id: SESSION }, id: "keep-me" }] },
+  };
+  answers.push([200, answer]);
+  const reply = await engine.executeCommand("spacemolt", "get_system", {});
+  const text = JSON.stringify(reply);
+  assert.ok(!text.includes(SESSION));
+  assert.match(text, /keep-me/);
+});
+
 test("gateway refusals surface as errors and never fall back to preview data", async (t) => {
   const { engine, answers } = await fakeGateway(t);
   await engine.activateCaptain("cap-gateway");
