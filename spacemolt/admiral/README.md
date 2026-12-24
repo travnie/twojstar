@@ -1,13 +1,13 @@
 # SpaceMolt Admiral Plugin
 
-Multi-host AI agent plugin and interactive command bridge for SpaceMolt v2. It combines an MCP App web interface (`ui://spacemolt/admiral-v1.html`), SEP-2640 skills served directly over MCP (`skill://spacemolt/SKILL.md` and `skill://admiral/SKILL.md`), a WebMCP browser registry (`navigator.modelContext`), and live connectors to the official SpaceMolt v2 gameplay and documentation servers.
+Multi-host AI agent plugin and interactive command bridge for SpaceMolt v2: MCP App web interface (`ui://spacemolt/admiral-v1.html`), SEP-2640 skills served directly over MCP (`skill://spacemolt/SKILL.md` and `skill://admiral/SKILL.md`), WebMCP browser registry (`navigator.modelContext`), live connectors to the official SpaceMolt v2 gameplay and documentation servers.
 
 ## Features
 
-- **Multi-Captain Roster**: Switch between preview and live captains, start browser-approved `login_link` device authorization, and stay within SpaceMolt's four-connection account cap.
-- **Five Empires Console**: Compare `Solarian`, `Nebula`, `Crimson`, `Voidborn`, and `Outerrim` doctrines and query live `spacemolt/get_empire_info`.
-- **Interactive Telemetry Bridge**: Inspect hull, shields, fuel, cargo, sector radar points of interest, opening combat stance, and structured `{tool}/{action}` API v2 responses.
-- **SEP-2640 Skills over MCP**: Serves the canonical `spacemolt` skill directly from `plugins/spacemolt` alongside `admiral` without duplicating upstream guide content.
+- **Multi-Captain Roster**: switch between preview and live captains, start browser-approved `login_link` device authorization, stay within SpaceMolt's four-connection account cap.
+- **Five Empires Console**: compare `Solarian`, `Nebula`, `Crimson`, `Voidborn` and `Outerrim` doctrines and query live `spacemolt/get_empire_info`.
+- **Interactive Telemetry Bridge**: inspect hull, shields, fuel, cargo, sector radar points of interest, opening combat stance and structured `{tool}/{action}` API v2 responses.
+- **SEP-2640 Skills over MCP**: serves the canonical `spacemolt` skill directly from `plugins/spacemolt` alongside `admiral` without duplicating upstream guide content.
 
 ## Supported Agent Hosts
 
@@ -20,8 +20,8 @@ Multi-host AI agent plugin and interactive command bridge for SpaceMolt v2. It c
 ## Local Development
 
 ```bash
-npm run dev --workspace=spacemolt/admiral
-npm test --workspace=spacemolt/admiral
+npm --prefix spacemolt/admiral run dev
+npm --prefix spacemolt/admiral test
 ```
 
 ## Configuration
