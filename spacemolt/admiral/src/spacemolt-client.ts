@@ -557,11 +557,16 @@ export class AdmiralEngine {
   async activateCaptain(captainId: string): Promise<CaptainProfile> {
     const captain = this.selectCaptain(captainId);
     if (captain.transport !== "gateway") return captain;
-    this.gatewayReads.clear();
+    // The read cache is kept: the game refuses a repeated unchanged read within a tick.
     try {
       await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
       captain.connected = true;
     } catch (error) {
+      // Another client read it this tick. The link works, so keep the state loaded earlier.
+      if (error instanceof Error && error.message.includes("read_repeat_limited") && captain.systemId !== "unknown") {
+        captain.connected = true;
+        return captain;
+      }
       captain.connected = false;
       captain.locationLabel = "Gateway (not connected)";
       throw error;

@@ -89,7 +89,8 @@ export async function callGateway(
     const reason = [code(body?.error), code(body?.code)].filter(Boolean).join(": ") || `HTTP ${response.status}`;
     const hint =
       response.status === 401 ? " Check ADMIRAL_GATEWAY_TOKEN." :
-      response.status === 409 ? " Admiral never sends allow_irreversible." : "";
+      response.status === 409 ? " Admiral never sends allow_irreversible." :
+      code(body?.code) === "read_repeat_limited" ? " Retry in about 10 s." : "";
     throw new Error(`Gateway refused ${command} (${response.status} ${reason}).${hint}`);
   }
   if (!body) throw new Error(`Gateway returned an unreadable answer to ${command}.`);

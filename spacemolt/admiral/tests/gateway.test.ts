@@ -172,6 +172,28 @@ test("auth commands, disconnects and failed connects send nothing as preview", a
   await assert.rejects(engine.executeCommand("spacemolt", "travel", { id: "x" }), /outcome is unknown/);
 });
 
+test("re-selecting within a tick keeps the gateway captain connected", async (t) => {
+  const { engine, seen, answers } = await fakeGateway(t);
+  const limited: Answer = [422, { error: "game_rejected", code: "read_repeat_limited" }];
+
+  answers.push(limited);
+  await assert.rejects(engine.activateCaptain("cap-gateway"), /read_repeat_limited.*Retry/);
+  await assert.rejects(engine.executeCommand("spacemolt", "mine", {}), /disconnected/);
+
+  await engine.activateCaptain("cap-gateway");
+  await engine.activateCaptain("cap-gateway");
+  assert.equal(seen.length, 2);
+
+  // Reconnecting asks the gateway again; a limit keeps the state loaded earlier.
+  engine.disconnectLiveCaptain("cap-gateway");
+  answers.push(limited);
+  await engine.activateCaptain("cap-gateway");
+  const { activeCaptain } = await engine.getBridgeSnapshot();
+  assert.equal(seen.length, 3);
+  assert.equal(activeCaptain.connected, true);
+  assert.equal(activeCaptain.locationLabel, "Sirius · Sirius Hub");
+});
+
 test("HTTP select and command routes drive the gateway captain", async (t) => {
   const { engine } = await fakeGateway(t);
   const admiral = await listen(t, createAdmiralHttpServer(engine));
