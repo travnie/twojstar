@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readGatewayConfig, type GatewayConfig } from "./gateway-client.js";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { ADMIRAL_UI_URI, createAdmiralMcpServer, loadBuiltUiHtml } from "./mcp-server.js";
 import { inspectSkillsCatalog, readSkillFileText } from "./skills-catalog.js";
@@ -380,7 +381,7 @@ export function createAdmiralHttpServer(engine = new AdmiralEngine()): http.Serv
         const body = await readJsonBody(req);
         const captainId = typeof body.captainId === "string" ? body.captainId : "";
         if (!captainId) throw new HttpBodyError(400, "captainId is required.");
-        engine.selectCaptain(captainId);
+        await engine.activateCaptain(captainId);
         const snapshot = await engine.getBridgeSnapshot(false);
         sendJson(res, 200, { snapshot });
         return;
@@ -497,7 +498,14 @@ if (isEntrypoint) {
     process.exit(1);
   }
   const host = decision.host;
-  const engine = new AdmiralEngine();
+  let gateway: GatewayConfig | null = null;
+  try {
+    gateway = readGatewayConfig(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+  const engine = new AdmiralEngine({ gateway });
   const server = createAdmiralHttpServer(engine);
   server.listen(port, host, () => {
     console.log(`SpaceMolt Admiral listening on http://${host}:${port} (MCP: /mcp, WebUI: /)`);

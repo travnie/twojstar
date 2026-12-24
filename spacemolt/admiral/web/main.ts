@@ -38,6 +38,7 @@ interface BridgeSnapshot {
     username: string;
     empire: EmpireId;
     mode: "live" | "preview";
+    transport: "direct" | "gateway";
     connected: boolean;
     docked: boolean;
     systemId: string;
@@ -50,6 +51,7 @@ interface BridgeSnapshot {
     username: string;
     empire: EmpireId;
     mode: "live" | "preview";
+    transport: "direct" | "gateway";
     connected: boolean;
     activeConnectionsHint: number;
     credits: number;
@@ -423,12 +425,21 @@ function renderRadar(snap: BridgeSnapshot): void {
   }
 }
 
+function connectionLabel(
+  captain: { mode: "live" | "preview"; transport: "direct" | "gateway"; connected: boolean },
+  previewLabel: string,
+): string {
+  // A disconnected gateway captain has no preview mode to fall back to.
+  if (captain.transport === "gateway") return captain.connected ? "GATEWAY" : "OFFLINE";
+  return captain.mode === "live" && captain.connected ? "LIVE v2" : previewLabel;
+}
+
 function renderAll(): void {
   const snap = uiState.snapshot;
   if (!snap) return;
 
   const cap = snap.activeCaptain;
-  const modeLabel = cap.mode === "live" && cap.connected ? "LIVE v2" : "PREVIEW SIM";
+  const modeLabel = connectionLabel(cap, "PREVIEW SIM");
   const connMode = mcpConnected ? "MCP App" : "Standalone + WebMCP";
   byId("header-meta").textContent =
     `${modeLabel} · ${connMode} · Tick ${snap.serverHealth.tick} · v${snap.serverHealth.version}`;
@@ -608,7 +619,7 @@ function renderAll(): void {
     nameEl.textContent = c.username;
     const tag = document.createElement("span");
     tag.className = `tag-inline ${c.mode === "live" && c.connected ? "is-live" : "is-preview"}`;
-    tag.textContent = c.mode === "live" && c.connected ? "LIVE v2" : "PREVIEW";
+    tag.textContent = connectionLabel(c, "PREVIEW");
     top.append(nameEl, tag);
 
     const meta = document.createElement("div");

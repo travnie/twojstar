@@ -9,6 +9,7 @@
 Source of truth for the deployed `spacemolt-gateway` Cloudflare Worker.
 
 - Exposes the authenticated SpaceMolt bridge used by Gremlin and keeps its short-lived game session in the `STATE` KV namespace.
+- [Admiral](../admiral/README.md#gateway-captain) can drive this bridge through `/v1/command`, under the same command policy.
 - ChatGPT runs the weekly expedition and updates the captain's Anchor log.
 - Keep `triggers.crons` empty to avoid concurrent gameplay.
 - Workers AI temporarily unbound to reserve the account allocation for Botek; daily gameplay planning uses `kanarek-review` through `KANAREK_PLANNER`.

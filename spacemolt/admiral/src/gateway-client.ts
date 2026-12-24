@@ -1,0 +1,97 @@
+/**
+ * Client for the SpaceMolt gateway Worker (spacemolt/gateway, POST /v1/command).
+ * The gateway owns the game session, credentials and command policy; this side only
+ * forwards commands and never sends allow_irreversible.
+ */
+
+export interface GatewayConfig {
+  endpoint: string;
+  token: string;
+}
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// Travel and jump answer only after arrival.
+const TIMEOUT_MS = 120_000;
+const SAFE_CODE = /^[a-z0-9_.:-]{1,80}$/i;
+
+/** null when the gateway is not configured; throws on a half or unsafe configuration. */
+export function readGatewayConfig(env: Record<string, string | undefined>): GatewayConfig | null {
+  const rawUrl = env.ADMIRAL_GATEWAY_URL?.trim() ?? "";
+  const token = env.ADMIRAL_GATEWAY_TOKEN?.trim() ?? "";
+  if (!rawUrl && !token) return null;
+  if (!rawUrl || !token) {
+    throw new Error("Set both ADMIRAL_GATEWAY_URL and ADMIRAL_GATEWAY_TOKEN, or neither.");
+  }
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new Error("ADMIRAL_GATEWAY_URL is not a valid URL.");
+  }
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && LOOPBACK.has(url.hostname))) {
+    throw new Error("ADMIRAL_GATEWAY_URL must use https (http is accepted on loopback only).");
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error("ADMIRAL_GATEWAY_URL must not carry credentials, a query or a fragment.");
+  }
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  return { endpoint: new URL("v1/command", url).href, token };
+}
+
+function withoutSession(value: Record<string, unknown>): Record<string, unknown> {
+  // The game echoes the session block; its id is a bearer token for the pilot's session.
+  const { session: _session, session_id: _sessionId, ...rest } = value;
+  if (rest.structuredContent && typeof rest.structuredContent === "object") {
+    rest.structuredContent = withoutSession(rest.structuredContent as Record<string, unknown>);
+  }
+  return rest;
+}
+
+function code(value: unknown): string {
+  return typeof value === "string" && SAFE_CODE.test(value) ? value : "";
+}
+
+export async function callGateway(
+  config: GatewayConfig,
+  tool: string,
+  action: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const command = `${tool}/${action}`;
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(config.endpoint, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        authorization: `Bearer ${config.token}`,
+      },
+      body: JSON.stringify({ tool, action, payload: args }),
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    text = await response.text();
+  } catch {
+    throw new Error(`Gateway did not answer ${command}; the outcome is unknown, read the state before retrying.`);
+  }
+
+  let body: Record<string, unknown> | null = null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) body = parsed as Record<string, unknown>;
+  } catch {
+    // Non-JSON answers are reported by status only.
+  }
+
+  if (!response.ok) {
+    const reason = [code(body?.error), code(body?.code)].filter(Boolean).join(": ") || `HTTP ${response.status}`;
+    const hint =
+      response.status === 401 ? " Check ADMIRAL_GATEWAY_TOKEN." :
+      response.status === 409 ? " Admiral never sends allow_irreversible." : "";
+    throw new Error(`Gateway refused ${command} (${response.status} ${reason}).${hint}`);
+  }
+  if (!body) throw new Error(`Gateway returned an unreadable answer to ${command}.`);
+  return withoutSession(body);
+}
