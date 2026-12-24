@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { callGateway, type GatewayConfig } from "./gateway-client.js";
+import { callGateway, timeoutFor, type GatewayConfig } from "./gateway-client.js";
 
 export const OFFICIAL_ENDPOINTS = {
   mcpGameFull: "https://game.spacemolt.com/mcp/v2?preset=full",
@@ -83,7 +83,7 @@ export interface ShipSnapshot {
   maxFuel: number;
   cargoUsed: number;
   cargoCapacity: number;
-  defaultStance: "auto" | "aggressive" | "evasive" | "hold";
+  defaultStance: Stance;
   docked: boolean;
   inTransit: boolean;
   cargo: Array<{ item: string; quantity: number; unitVolume: number }>;
@@ -104,7 +104,8 @@ export interface SystemSnapshot {
   policeLevel: number;
   securityLabel: string;
   pois: SystemPoi[];
-  neighbors: Array<{ id: string; name: string; fuelCost: number; gateToll: number }>;
+  // Live captains know the adjacent system ids only; fuel and toll are preview data.
+  neighbors: Array<{ id: string; name: string; fuelCost?: number; gateToll?: number }>;
 }
 
 export interface CaptainProfile {
@@ -134,7 +135,7 @@ export interface CaptainProfile {
     userCode?: string;
     expiresAt: number;
   } | null;
-  lastReadCache: Map<string, { tick: number; data: unknown }>;
+  lastReadCache: Map<string, { at: number; data: Record<string, unknown> }>;
 }
 
 export interface ServerHealthSnapshot {
@@ -203,6 +204,12 @@ const SAFE_COMMAND_TOOLS = new Set([
   "spacemolt_facility",
   "spacemolt_shipping",
 ]);
+
+function requireArg(args: Record<string, unknown>, name: string): string {
+  const value = args[name];
+  if (typeof value !== "string" || !value.trim()) throw new Error(`Missing argument "${name}".`);
+  return value.trim();
+}
 
 function createDemoCaptains(): CaptainProfile[] {
   return [
@@ -293,7 +300,7 @@ function createDemoCaptains(): CaptainProfile[] {
         maxFuel: 180,
         cargoUsed: 124,
         cargoCapacity: 240,
-        defaultStance: "evasive",
+        defaultStance: "evade",
         docked: true,
         inTransit: false,
         cargo: [
@@ -351,7 +358,7 @@ function createDemoCaptains(): CaptainProfile[] {
         maxFuel: 90,
         cargoUsed: 12,
         cargoCapacity: 40,
-        defaultStance: "aggressive",
+        defaultStance: "fire",
         docked: true,
         inTransit: false,
         cargo: [
@@ -374,7 +381,7 @@ function createDemoCaptains(): CaptainProfile[] {
         ],
       },
       notifications: [
-        { id: "n-4", kind: "battle", text: "Default opening stance calibrated to aggressive.", tick: 2622020 },
+        { id: "n-4", kind: "battle", text: "Default opening stance calibrated to fire.", tick: 2622020 },
       ],
       captainsLog: [
         { index: 0, text: "Hull at 96%; repair before jumping to Debris Field 7.", tick: 2622020 },
@@ -388,7 +395,11 @@ function createDemoCaptains(): CaptainProfile[] {
 // Only these reads are refused when repeated unchanged within a tick (server 0.734.2), so only they are cached.
 const READ_ONCE_ACTIONS = new Set(["get_state", "get_status", "get_ship", "get_cargo", "view_storage"]);
 // One tick: the game refuses a repeated unchanged read inside it.
-const GATEWAY_READ_TTL_MS = 10_000;
+const READ_TTL_MS = 10_000;
+// Everything else counts as a change: the cache is dropped and the state read back.
+const READ_ACTION = /^((get|view|find|search|list)_|captains_log_(get|list)$|(catalog|help|inspect|analyze_market|estimate_purchase)$)/;
+const STANCES = ["auto", "fire", "evade", "brace", "flee"] as const;
+export type Stance = (typeof STANCES)[number];
 
 function createGatewayCaptain(): CaptainProfile {
   return {
@@ -445,7 +456,6 @@ export class AdmiralEngine {
     source: "offline-fallback",
   };
   private readonly gateway: GatewayConfig | null;
-  private gatewayReads = new Map<string, { at: number; data: Record<string, unknown> }>();
 
   constructor(options: { gateway?: GatewayConfig | null } = {}) {
     this.gateway = options.gateway ?? null;
@@ -560,7 +570,7 @@ export class AdmiralEngine {
     if (captain?.transport !== "gateway") return this.selectCaptain(captainId);
     // The read cache is kept: the game refuses a repeated unchanged read within a tick.
     try {
-      await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
+      await this.runLiveCommand(captain, "spacemolt", "get_state", {});
       captain.connected = true;
     } catch (error) {
       // Another client read it this tick. The link works, so keep the state loaded earlier.
@@ -577,7 +587,8 @@ export class AdmiralEngine {
     return this.selectCaptain(captainId);
   }
 
-  private async runGatewayCommand(
+  /** Both live transports: cache one-tick reads, and read the state back after a change. */
+  private async runLiveCommand(
     captain: CaptainProfile,
     tool: string,
     action: string,
@@ -590,15 +601,11 @@ export class AdmiralEngine {
     resultText: string;
     structuredContent: Record<string, unknown>;
   }> {
-    if (!this.gateway) throw new Error("Gateway is not configured.");
-    if (tool === "spacemolt_auth") {
-      throw new Error("The gateway owns this captain's session; auth commands are not available.");
-    }
     const reply = { mode: "live" as const, tool, action };
     const cacheKey = `${tool}/${action}/${JSON.stringify(args)}`;
     const readOnce = READ_ONCE_ACTIONS.has(action);
-    const hit = readOnce ? this.gatewayReads.get(cacheKey) : undefined;
-    if (hit && Date.now() - hit.at < GATEWAY_READ_TTL_MS) {
+    const hit = readOnce ? captain.lastReadCache.get(cacheKey) : undefined;
+    if (hit && Date.now() - hit.at < READ_TTL_MS) {
       return {
         ...reply,
         cached: true,
@@ -607,24 +614,26 @@ export class AdmiralEngine {
       };
     }
     // Anything else may change the ship, even when the answer never arrives.
-    const mutation = !/^(get|view|find|search|list)_/.test(action);
-    if (mutation) this.gatewayReads.clear();
+    const mutation = !READ_ACTION.test(action);
+    if (mutation) captain.lastReadCache.clear();
 
-    const payload = await callGateway(this.gateway, tool, action, args);
+    const payload = await this.sendLive(captain, tool, action, args);
     let sc = (payload.structuredContent as Record<string, unknown> | undefined) ?? payload;
     if (action === "get_state" || action === "get_status") {
       this.applyLiveStatePayload(captain, payload);
-      captain.lastTick = this.cachedHealth.tick;
+      // The gateway answer carries no tick; the direct one does.
+      if (captain.transport === "gateway") captain.lastTick = this.cachedHealth.tick;
     }
+    if (action === "captains_log_add" && typeof args.content === "string") this.addLogEntry(captain, args.content);
     let resultText = typeof payload.result === "string" ? payload.result : `${tool}/${action} completed`;
     if (payload.gateway_warning) {
       sc = { ...sc, gateway_warning: payload.gateway_warning };
       resultText = `WARNING ${JSON.stringify(payload.gateway_warning)}. ${resultText}`;
     }
-    if (readOnce) this.gatewayReads.set(cacheKey, { at: Date.now(), data: sc });
+    if (readOnce) captain.lastReadCache.set(cacheKey, { at: Date.now(), data: sc });
     if (mutation) {
       try {
-        await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
+        await this.runLiveCommand(captain, "spacemolt", "get_state", {});
       } catch {
         // The command itself succeeded; only the telemetry stays old.
         resultText = `${resultText} (telemetry not refreshed)`;
@@ -632,6 +641,31 @@ export class AdmiralEngine {
     }
     this.bumpVersion();
     return { ...reply, cached: false, resultText, structuredContent: sc };
+  }
+
+  private async sendLive(
+    captain: CaptainProfile,
+    tool: string,
+    action: string,
+    args: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (captain.transport !== "gateway") {
+      if (!captain.sessionId) throw new Error("No live session; log in again.");
+      return this.callOfficialV2(captain.sessionId, tool, action, args);
+    }
+    if (!this.gateway) throw new Error("Gateway is not configured.");
+    if (tool === "spacemolt_auth") {
+      throw new Error("The gateway owns this captain's session; auth commands are not available.");
+    }
+    return callGateway(this.gateway, tool, action, args);
+  }
+
+  private addLogEntry(captain: CaptainProfile, content: string): void {
+    captain.captainsLog.unshift({
+      index: captain.captainsLog.length,
+      text: content.trim().slice(0, 280),
+      tick: captain.lastTick,
+    });
   }
 
   selectEmpire(empireId: EmpireId): EmpireSummary {
@@ -688,7 +722,7 @@ export class AdmiralEngine {
         "x-session-id": sessionId,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(timeoutFor(action)),
     });
 
     const rawText = await response.text();
@@ -816,9 +850,8 @@ export class AdmiralEngine {
       captain.sessionId = null;
       captain.connected = false;
       captain.pendingDeviceAuth = null;
+      // For the gateway captain only Admiral lets go; the Worker keeps its game session.
       captain.lastReadCache.clear();
-      // Only Admiral lets go; the Worker keeps its own game session.
-      if (captain.transport === "gateway") this.gatewayReads.clear();
       this.bumpVersion();
     }
   }
@@ -849,9 +882,10 @@ export class AdmiralEngine {
 
   private async syncLiveCaptainState(captain: CaptainProfile): Promise<void> {
     if (!captain.sessionId) return;
+    // A fresh login must not be answered from the previous session's reads.
+    captain.lastReadCache.clear();
     try {
-      const stateRes = await this.callOfficialV2(captain.sessionId, "spacemolt", "get_state", {});
-      this.applyLiveStatePayload(captain, stateRes);
+      await this.runLiveCommand(captain, "spacemolt", "get_state", {});
     } catch {
       // Keep partial session state if get_state is rate-limited in the same tick.
     }
@@ -888,6 +922,8 @@ export class AdmiralEngine {
         cargoCapacity: typeof ship.cargo_capacity === "number" ? ship.cargo_capacity : captain.ship.cargoCapacity,
         docked: Boolean(player.docked ?? ship.docked ?? captain.baseId),
         inTransit: Boolean(player.in_transit ?? false),
+        // The game omits it when the stance is auto.
+        defaultStance: STANCES.find((stance) => stance === ship.default_stance) ?? "auto",
       };
     }
     this.applyLocation(captain, sc.location as Record<string, unknown> | undefined);
@@ -910,14 +946,15 @@ export class AdmiralEngine {
     captain.ship.docked = captain.baseId !== null;
     captain.ship.inTransit = location.in_transit === true;
     captain.locationLabel = `${systemName} · ${text(location.poi_name) || text(location.poi_id) || "open space"}`;
-    // get_state has no POI or lane list, so drop the template ones instead of showing another system.
+    // get_state has no POI list, so drop the template one instead of showing another system.
+    const lanes = Array.isArray(location.connections) ? location.connections : [];
     captain.system = {
       id: location.system_id,
       name: systemName,
       policeLevel: 0,
       securityLabel: text(location.security_status) || "Unknown",
       pois: [],
-      neighbors: [],
+      neighbors: lanes.filter((id): id is string => typeof id === "string").map((id) => ({ id, name: id })),
     };
   }
 
@@ -942,43 +979,11 @@ export class AdmiralEngine {
     if (captain.transport === "gateway") {
       // Never falls through to preview: simulated data must not pass for the real ship.
       if (!captain.connected) throw new Error("Gateway captain is disconnected; select it again to reconnect.");
-      return this.runGatewayCommand(captain, tool, action, args);
+      return this.runLiveCommand(captain, tool, action, args);
     }
 
     if (captain.mode === "live" && captain.connected && captain.sessionId) {
-      const cacheKey = `${tool}/${action}`;
-      const currentTick = this.cachedHealth.tick || captain.lastTick;
-      if (READ_ONCE_ACTIONS.has(action)) {
-        const hit = captain.lastReadCache.get(cacheKey);
-        if (hit && hit.tick === currentTick) {
-          return {
-            mode: "live",
-            cached: true,
-            tool,
-            action,
-            resultText: `Served cached ${cacheKey} for tick ${currentTick} (prevents read_repeat_limited).`,
-            structuredContent: hit.data as Record<string, unknown>,
-          };
-        }
-      }
-
-      const payload = await this.callOfficialV2(captain.sessionId, tool, action, args);
-      const sc = (payload.structuredContent as Record<string, unknown> | undefined) ?? payload;
-      if (action === "get_state" || action === "get_status") {
-        this.applyLiveStatePayload(captain, payload);
-      }
-      if (READ_ONCE_ACTIONS.has(action)) {
-        captain.lastReadCache.set(cacheKey, { tick: this.cachedHealth.tick || captain.lastTick, data: sc });
-      }
-      this.bumpVersion();
-      return {
-        mode: "live",
-        cached: false,
-        tool,
-        action,
-        resultText: typeof payload.result === "string" ? payload.result : `${tool}/${action} completed`,
-        structuredContent: sc,
-      };
+      return this.runLiveCommand(captain, tool, action, args);
     }
 
     // Preview simulation mode (explicitly labeled; never mutates real game accounts)
@@ -1022,10 +1027,10 @@ export class AdmiralEngine {
     }
 
     if (tool === "spacemolt" && action === "find_route") {
-      const target = String(args.target_system || args.destination || captain.system.neighbors[0]?.id || "vega");
+      const target = requireArg(args, "id");
       const neighbor = captain.system.neighbors.find((n) => n.id === target.toLowerCase() || n.name.toLowerCase() === target.toLowerCase())
         ?? captain.system.neighbors[0];
-      const returnFuel = neighbor ? neighbor.fuelCost * 2 : 30;
+      const returnFuel = (neighbor?.fuelCost ?? 15) * 2;
       const enoughFuel = captain.ship.fuel >= returnFuel;
       return {
         mode: "preview",
@@ -1104,16 +1109,17 @@ export class AdmiralEngine {
     }
 
     if (tool === "spacemolt" && action === "jump") {
-      const targetId = String(args.id || args.target_system || captain.system.neighbors[0]?.id || "vega");
+      const targetId = requireArg(args, "id");
       const neighbor = captain.system.neighbors.find((n) => n.id === targetId);
       if (!neighbor) {
         throw new Error(`[Preview] No direct gate to "${targetId}" from ${captain.system.name}.`);
       }
-      if (captain.ship.fuel < neighbor.fuelCost) {
-        throw new Error(`[Preview] Insufficient fuel (${captain.ship.fuel} < ${neighbor.fuelCost}). Refuel first.`);
+      const fuelCost = neighbor.fuelCost ?? 15;
+      if (captain.ship.fuel < fuelCost) {
+        throw new Error(`[Preview] Insufficient fuel (${captain.ship.fuel} < ${fuelCost}). Refuel first.`);
       }
-      captain.ship.fuel -= neighbor.fuelCost;
-      captain.credits = Math.max(0, captain.credits - neighbor.gateToll);
+      captain.ship.fuel -= fuelCost;
+      captain.credits = Math.max(0, captain.credits - (neighbor.gateToll ?? 0));
       captain.ship.docked = false;
       captain.baseId = null;
       captain.systemId = neighbor.id;
@@ -1126,7 +1132,7 @@ export class AdmiralEngine {
           { id: `${neighbor.id}_station`, name: `${neighbor.name} Station`, kind: "station", distanceAu: 0.5, angleDeg: 45, security: "Dock Open" },
           { id: `${neighbor.id}_belt`, name: `${neighbor.name} Belt`, kind: "belt", distanceAu: 1.5, angleDeg: 170, security: "Active" },
         ],
-        neighbors: [{ id: "sol", name: "Sol", fuelCost: neighbor.fuelCost, gateToll: 0 }],
+        neighbors: [{ id: "sol", name: "Sol", fuelCost, gateToll: 0 }],
       };
       captain.locationLabel = `${neighbor.name} · Arrival Gate`;
       captain.lastMutationTick = captain.lastTick;
@@ -1142,10 +1148,9 @@ export class AdmiralEngine {
     }
 
     if (tool === "spacemolt_battle" && action === "default_stance") {
-      const stance = String(args.stance || "auto") as ShipSnapshot["defaultStance"];
-      if (!["auto", "aggressive", "evasive", "hold"].includes(stance)) {
-        throw new Error(`Invalid stance "${stance}". Expected auto, aggressive, evasive, or hold.`);
-      }
+      const value = requireArg(args, "id");
+      const stance = STANCES.find((s) => s === value);
+      if (!stance) throw new Error(`Invalid stance "${value}". Expected ${STANCES.join(", ")}.`);
       captain.ship.defaultStance = stance;
       this.bumpVersion();
       return {
@@ -1158,12 +1163,8 @@ export class AdmiralEngine {
       };
     }
 
-    if (tool === "spacemolt" && action === "add_note" && typeof args.text === "string" && args.text.trim()) {
-      captain.captainsLog.unshift({
-        index: captain.captainsLog.length,
-        text: args.text.trim().slice(0, 280),
-        tick: captain.lastTick,
-      });
+    if (tool === "spacemolt_social" && action === "captains_log_add") {
+      this.addLogEntry(captain, requireArg(args, "content"));
       this.bumpVersion();
       return {
         mode: "preview",

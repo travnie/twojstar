@@ -71,7 +71,7 @@ interface BridgeSnapshot {
       maxFuel: number;
       cargoUsed: number;
       cargoCapacity: number;
-      defaultStance: "auto" | "aggressive" | "evasive" | "hold";
+      defaultStance: "auto" | "fire" | "evade" | "brace" | "flee";
       docked: boolean;
       inTransit: boolean;
       cargo: Array<{ item: string; quantity: number; unitVolume: number }>;
@@ -532,14 +532,14 @@ function renderAll(): void {
     t.textContent = `Jump → ${n.name}`;
     const sub = document.createElement("span");
     sub.className = "list-item-sub mono";
-    sub.textContent = `Fuel ${n.fuelCost} · Toll ${n.gateToll} cr`;
+    sub.textContent = n.fuelCost === undefined ? "Adjacent system" : `Fuel ${n.fuelCost} · Toll ${n.gateToll} cr`;
     left.append(t, sub);
     const jumpBtn = document.createElement("button");
     jumpBtn.type = "button";
     jumpBtn.className = "btn-secondary";
     jumpBtn.textContent = "Jump";
     jumpBtn.addEventListener("click", () => {
-      void executeSpaceMoltCommand("spacemolt", "jump", { target_system: n.id }).catch((err: unknown) =>
+      void executeSpaceMoltCommand("spacemolt", "jump", { id: n.id }).catch((err: unknown) =>
         showBanner(err instanceof Error ? err.message : String(err), "error"),
       );
     });
@@ -937,8 +937,12 @@ function wireEvents(): void {
   });
 
   byId("btn-route-first").addEventListener("click", () => {
-    const neighbor = uiState.snapshot?.activeCaptain.system.neighbors[0]?.id ?? "vega";
-    void executeSpaceMoltCommand("spacemolt", "find_route", { target_system: neighbor }).catch(
+    const neighbor = uiState.snapshot?.activeCaptain.system.neighbors[0]?.id;
+    if (!neighbor) {
+      showBanner("No adjacent system known yet; run get_state first.", "error");
+      return;
+    }
+    void executeSpaceMoltCommand("spacemolt", "find_route", { id: neighbor }).catch(
       (err: unknown) => showBanner(err instanceof Error ? err.message : String(err), "error"),
     );
   });
@@ -946,7 +950,7 @@ function wireEvents(): void {
   document.querySelectorAll<HTMLButtonElement>("#stance-group .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const stance = btn.dataset.stance || "auto";
-      void executeSpaceMoltCommand("spacemolt_battle", "default_stance", { stance }).catch(
+      void executeSpaceMoltCommand("spacemolt_battle", "default_stance", { id: stance }).catch(
         (err: unknown) => showBanner(err instanceof Error ? err.message : String(err), "error"),
       );
     });
@@ -957,7 +961,7 @@ function wireEvents(): void {
     const input = byId<HTMLInputElement>("log-input");
     const text = input.value.trim();
     if (!text) return;
-    void executeSpaceMoltCommand("spacemolt", "add_note", { text })
+    void executeSpaceMoltCommand("spacemolt_social", "captains_log_add", { content: text })
       .then(() => {
         input.value = "";
       })
@@ -1021,7 +1025,7 @@ function wireEvents(): void {
 
   byId("btn-query-empire").addEventListener("click", () => {
     const empire = uiState.snapshot?.focusedEmpire ?? "solarian";
-    void executeSpaceMoltCommand("spacemolt", "get_empire_info", { empire })
+    void executeSpaceMoltCommand("spacemolt", "get_empire_info", { id: empire })
       .then((cr) => {
         uiState.liveEmpireInfo = (cr.structuredContent as Record<string, unknown>) ?? cr;
         renderAll();

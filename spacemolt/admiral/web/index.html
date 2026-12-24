@@ -131,9 +131,10 @@
                 </div>
                 <div class="segmented-row" id="stance-group">
                   <button type="button" class="seg-btn" data-stance="auto">auto</button>
-                  <button type="button" class="seg-btn" data-stance="aggressive">aggressive</button>
-                  <button type="button" class="seg-btn" data-stance="evasive">evasive</button>
-                  <button type="button" class="seg-btn" data-stance="hold">hold</button>
+                  <button type="button" class="seg-btn" data-stance="fire">fire</button>
+                  <button type="button" class="seg-btn" data-stance="evade">evade</button>
+                  <button type="button" class="seg-btn" data-stance="brace">brace</button>
+                  <button type="button" class="seg-btn" data-stance="flee">flee</button>
                 </div>
               </div>
 
@@ -260,11 +261,11 @@
 
               <div class="preset-strip" id="command-presets">
                 <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="get_state" data-args="{}">get_state</button>
-                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="find_route" data-args='{"target_system":"vega"}'>find_route</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="find_route" data-args='{"id":"vega"}'>find_route</button>
                 <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="dock" data-args="{}">dock</button>
                 <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="undock" data-args="{}">undock</button>
                 <button type="button" class="btn-secondary" data-tool="spacemolt" data-action="refuel" data-args="{}">refuel</button>
-                <button type="button" class="btn-secondary" data-tool="spacemolt_market" data-action="get_listings" data-args="{}">market/get_listings</button>
+                <button type="button" class="btn-secondary" data-tool="spacemolt_market" data-action="view_market" data-args="{}">market/view_market</button>
                 <button type="button" class="btn-secondary" data-tool="spacemolt_ship" data-action="list_ships" data-args="{}">ship/list_ships</button>
               </div>
 
