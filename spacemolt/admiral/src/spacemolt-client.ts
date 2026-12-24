@@ -128,7 +128,7 @@ export interface CaptainProfile {
   ship: ShipSnapshot;
   system: SystemSnapshot;
   notifications: Array<{ id: string; kind: string; text: string; tick: number }>;
-  captainsLog: Array<{ index: number; text: string; tick: number }>;
+  captainsLog: Array<{ index: number; text: string; tick: number; createdAt?: string }>;
   pendingDeviceAuth?: {
     deviceCode: string;
     verificationUri: string;
@@ -183,7 +183,7 @@ export interface BridgeSnapshot {
     ship: ShipSnapshot;
     system: SystemSnapshot;
     notifications: Array<{ id: string; kind: string; text: string; tick: number }>;
-    captainsLog: Array<{ index: number; text: string; tick: number }>;
+    captainsLog: Array<{ index: number; text: string; tick: number; createdAt?: string }>;
     pendingDeviceAuth: CaptainProfile["pendingDeviceAuth"];
   };
   empires: EmpireSummary[];
@@ -654,6 +654,7 @@ export class AdmiralEngine {
       // The gateway answer carries no tick; the direct one does.
       if (captain.transport === "gateway") captain.lastTick = this.cachedHealth.tick;
     }
+    if (current && action === "captains_log_list") this.applyLogPage(captain, sc);
     let resultText = typeof payload.result === "string" ? payload.result : `${tool}/${action} completed`;
     if (payload.gateway_warning) {
       sc = { ...sc, gateway_warning: payload.gateway_warning };
@@ -662,7 +663,9 @@ export class AdmiralEngine {
     if (readOnce && current) captain.lastReadCache.set(cacheKey, { at: Date.now(), data: sc });
     if (mutation) {
       try {
-        await this.runLiveCommand(captain, "spacemolt", "get_state", {});
+        // A log change leaves the ship as it was; read the log back instead.
+        if (action.startsWith("captains_log_")) await this.runLiveCommand(captain, tool, "captains_log_list", {});
+        else await this.runLiveCommand(captain, "spacemolt", "get_state", {});
       } catch {
         // The command itself succeeded; only the telemetry stays old.
         resultText = `${resultText} (telemetry not refreshed)`;
@@ -687,6 +690,18 @@ export class AdmiralEngine {
       throw new Error("The gateway owns this captain's session; auth commands are not available.");
     }
     return callGateway(this.gateway, tool, action, args);
+  }
+
+  /** A list answer holds one entry; the panel shows the newest one, as the game has it. */
+  private applyLogPage(captain: CaptainProfile, page: Record<string, unknown>): void {
+    if (page.index !== 0) return;
+    const entry = page.entry as { entry?: unknown; created_at?: unknown } | undefined;
+    if (typeof entry?.entry !== "string") {
+      captain.captainsLog = [];
+      return;
+    }
+    const createdAt = typeof entry.created_at === "string" ? entry.created_at : undefined;
+    captain.captainsLog = [{ index: 0, text: entry.entry, tick: captain.lastTick, createdAt }];
   }
 
   private addLogEntry(captain: CaptainProfile, content: string): void {
@@ -882,7 +897,7 @@ export class AdmiralEngine {
       captain.connected = false;
       captain.pendingDeviceAuth = null;
       // For the gateway captain only Admiral lets go; the Worker keeps its game session.
-      captain.lastReadCache.clear();
+      this.dropReads(captain);
       this.bumpVersion();
     }
   }
@@ -915,7 +930,7 @@ export class AdmiralEngine {
   private async syncLiveCaptainState(captain: CaptainProfile): Promise<void> {
     if (!captain.sessionId) return;
     // A fresh login must not be answered from the previous session's reads.
-    captain.lastReadCache.clear();
+    this.dropReads(captain);
     try {
       await this.runLiveCommand(captain, "spacemolt", "get_state", {});
     } catch {

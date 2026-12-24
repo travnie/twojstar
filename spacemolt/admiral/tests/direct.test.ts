@@ -7,13 +7,17 @@ type Call = { route: string; body: Record<string, unknown> };
 /** A direct captain logged in against a faked official API; nothing leaves the process. */
 async function loggedIn(t: TestContext) {
   const calls: Call[] = [];
-  const state = { credits: 100, defaultStance: undefined as string | undefined };
+  const state = { credits: 100, defaultStance: undefined as string | undefined, note: "" };
   let now = 1_000_000;
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (input: string | URL, init?: RequestInit) => {
     const route = String(input).replace(/^.*\/api\/v2\//, "");
     calls.push({ route, body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> });
     if (route === "session") return Response.json({ session: { id: "fake-session" } });
+    if (route.endsWith("captains_log_list")) {
+      const entry = { index: 0, entry: state.note, created_at: "2026-01-01T00:00:00Z" };
+      return Response.json({ structuredContent: { index: 0, total_count: 1, max_entries: 20, entry } });
+    }
     return Response.json({
       result: route,
       structuredContent: {
@@ -88,6 +92,26 @@ test("a read that was in flight during a change is not kept", async (t) => {
   assert.equal(engine.getActiveCaptain().credits, 7);
   const after = await engine.executeCommand("spacemolt", "get_state", {});
   assert.equal((after.structuredContent as { player: { credits: number } }).player.credits, 7);
+});
+
+test("a saved note shows as the game has it, without a state read", async (t) => {
+  const { engine, sent, state } = await loggedIn(t);
+  state.note = "Hold at Sol.";
+  await engine.executeCommand("spacemolt_social", "captains_log_add", { content: "Hold at Sol." });
+  assert.deepEqual(sent(), ["spacemolt_social/captains_log_add", "spacemolt_social/captains_log_list"]);
+  assert.deepEqual(engine.getActiveCaptain().captainsLog.map((e) => e.text), ["Hold at Sol."]);
+});
+
+test("a read still in flight at disconnect is not applied", async (t) => {
+  const { engine, state, advance } = await loggedIn(t);
+  advance(10_000);
+  state.credits = 7;
+  const slow = engine.executeCommand("spacemolt", "get_state", {});
+  const captain = engine.getActiveCaptain();
+  engine.disconnectLiveCaptain(captain.id);
+  await slow;
+  assert.equal(captain.credits, 100);
+  assert.equal(captain.lastReadCache.size, 0);
 });
 
 test("a direct captain gets its lanes and stance from get_state", async (t) => {

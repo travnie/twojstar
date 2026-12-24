@@ -92,7 +92,7 @@ interface BridgeSnapshot {
       neighbors: Array<{ id: string; name: string; fuelCost?: number; gateToll?: number }>;
     };
     notifications: Array<{ id: string; kind: string; text: string; tick: number }>;
-    captainsLog: Array<{ index: number; text: string; tick: number }>;
+    captainsLog: Array<{ index: number; text: string; tick: number; createdAt?: string }>;
     pendingDeviceAuth: {
       deviceCode: string;
       verificationUri: string;
@@ -590,7 +590,7 @@ function renderAll(): void {
     text.textContent = entry.text;
     const tick = document.createElement("span");
     tick.className = "list-item-sub mono";
-    tick.textContent = `Tick ${entry.tick}`;
+    tick.textContent = entry.createdAt ?? `Tick ${entry.tick}`;
     left.append(text, tick);
     li.appendChild(left);
     logList.appendChild(li);
