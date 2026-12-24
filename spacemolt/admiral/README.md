@@ -39,4 +39,4 @@ Set both `ADMIRAL_GATEWAY_URL` (origin of the [SpaceMolt gateway](../gateway/REA
 - Failures are reported as errors; this captain never shows preview data.
 - Whoever can use this Admiral can act as that pilot.
 - `https` is required except on loopback. A half-configured or unsafe setting stops the server.
-- Telemetry updates on selection and on `get_state`. Some panel buttons (route, jump, stance, captain's log) still send preview-era parameter names, which the game or gateway rejects; use the command console for those.
+- Telemetry updates on selection, on `get_state` and after each command that may change the ship. A trip over 300 s reports an unknown outcome. Some panel buttons (route, jump, stance, captain's log) still send preview-era parameter names, which the game or gateway rejects; use the command console for those.

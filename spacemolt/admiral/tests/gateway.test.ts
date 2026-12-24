@@ -127,8 +127,9 @@ test("commands are forwarded without an override and invalidate cached reads", a
   assert.match(bought.resultText, /buy_filled_over_cap/);
   assert.ok(!JSON.stringify(bought).includes(SESSION));
 
+  assert.equal(seen[2].body.action, "get_state");
   const state = await engine.executeCommand("spacemolt", "get_state", {});
-  assert.equal(state.cached, false);
+  assert.equal(state.cached, true);
   assert.equal(seen.length, 3);
 });
 
@@ -169,6 +170,33 @@ test("gateway refusals surface as errors and never fall back to preview data", a
   }
 });
 
+test("a mutation reads the state back, and transit is reported", async (t) => {
+  const { engine, answers } = await fakeGateway(t);
+  await engine.activateCaptain("cap-gateway");
+
+  const { location } = STATE.structuredContent;
+  const inTransit = {
+    structuredContent: { ...STATE.structuredContent, location: { ...location, docked_at: "", in_transit: true } },
+  };
+  answers.push([200, { result: "undocked" }], [200, inTransit]);
+  await engine.executeCommand("spacemolt", "undock", {});
+  const { ship } = (await engine.getBridgeSnapshot()).activeCaptain;
+  assert.equal(ship.docked, false);
+  assert.equal(ship.inTransit, true);
+
+  answers.push([200, { result: "mined" }], [502, { error: "gateway_error" }]);
+  const mined = await engine.executeCommand("spacemolt", "mine", {});
+  assert.match(mined.resultText, /mined .*not refreshed/);
+});
+
+test("a failed switch keeps the previous captain selected", async (t) => {
+  const { engine, answers } = await fakeGateway(t);
+  const before = (await engine.getBridgeSnapshot()).activeCaptainId;
+  answers.push([401, { error: "unauthorized" }]);
+  await assert.rejects(engine.activateCaptain("cap-gateway"), /401/);
+  assert.equal((await engine.getBridgeSnapshot()).activeCaptainId, before);
+});
+
 test("auth commands, disconnects and failed connects send nothing as preview", async (t) => {
   const { engine, seen, answers, server } = await fakeGateway(t);
   await engine.activateCaptain("cap-gateway");
@@ -194,7 +222,7 @@ test("re-selecting within a tick keeps the gateway captain connected", async (t)
 
   answers.push(limited);
   await assert.rejects(engine.activateCaptain("cap-gateway"), /read_repeat_limited.*Retry/);
-  await assert.rejects(engine.executeCommand("spacemolt", "mine", {}), /disconnected/);
+  assert.equal((await engine.getBridgeSnapshot()).activeCaptain.transport, "direct");
 
   await engine.activateCaptain("cap-gateway");
   await engine.activateCaptain("cap-gateway");

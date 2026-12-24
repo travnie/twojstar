@@ -10,8 +10,8 @@ export interface GatewayConfig {
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-// Travel and jump answer only after arrival.
-const TIMEOUT_MS = 120_000;
+// Travel and jump answer only after arrival; fetch itself stops waiting for headers at 300 s.
+const TIMEOUT_MS = 300_000;
 const SAFE_CODE = /^[a-z0-9_.:-]{1,80}$/i;
 const SESSION_KEYS = new Set(["session", "session_id", "sessionId"]);
 

@@ -555,8 +555,8 @@ export class AdmiralEngine {
 
   /** Select a captain; the gateway captain also connects and loads its state. */
   async activateCaptain(captainId: string): Promise<CaptainProfile> {
-    const captain = this.selectCaptain(captainId);
-    if (captain.transport !== "gateway") return captain;
+    const captain = this.captains.find((c) => c.id === captainId);
+    if (captain?.transport !== "gateway") return this.selectCaptain(captainId);
     // The read cache is kept: the game refuses a repeated unchanged read within a tick.
     try {
       await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
@@ -565,16 +565,15 @@ export class AdmiralEngine {
       // Another client read it this tick. The link works, so keep the state loaded earlier.
       if (error instanceof Error && error.message.includes("read_repeat_limited") && captain.systemId !== "unknown") {
         captain.connected = true;
-        return captain;
+        return this.selectCaptain(captainId);
       }
       captain.connected = false;
       captain.locationLabel = "Gateway (not connected)";
-      throw error;
-    } finally {
-      this.focusedEmpire = captain.empire;
       this.bumpVersion();
+      // The previous captain stays selected, matching what the caller still shows.
+      throw error;
     }
-    return captain;
+    return this.selectCaptain(captainId);
   }
 
   private async runGatewayCommand(
@@ -609,6 +608,7 @@ export class AdmiralEngine {
     // Anything else may change the ship, even when the answer never arrives.
     if (!readOnce && !/^(get|view|find|search|list)_/.test(action)) this.gatewayReads.clear();
 
+    const mutation = !readOnce && !/^(get|view|find|search|list)_/.test(action);
     const payload = await callGateway(this.gateway, tool, action, args);
     let sc = (payload.structuredContent as Record<string, unknown> | undefined) ?? payload;
     if (action === "get_state" || action === "get_status") {
@@ -621,6 +621,14 @@ export class AdmiralEngine {
       resultText = `WARNING ${JSON.stringify(payload.gateway_warning)}. ${resultText}`;
     }
     if (readOnce) this.gatewayReads.set(cacheKey, { at: Date.now(), data: sc });
+    if (mutation) {
+      try {
+        await this.runGatewayCommand(captain, "spacemolt", "get_state", {});
+      } catch {
+        // The command itself succeeded; only the telemetry stays old.
+        resultText = `${resultText} (telemetry not refreshed)`;
+      }
+    }
     this.bumpVersion();
     return { ...reply, cached: false, resultText, structuredContent: sc };
   }
@@ -899,6 +907,7 @@ export class AdmiralEngine {
     captain.systemId = location.system_id;
     captain.baseId = text(location.docked_at) || null;
     captain.ship.docked = captain.baseId !== null;
+    captain.ship.inTransit = location.in_transit === true;
     captain.locationLabel = `${systemName} · ${text(location.poi_name) || text(location.poi_id) || "open space"}`;
     // get_state has no POI or lane list, so drop the template ones instead of showing another system.
     captain.system = {
