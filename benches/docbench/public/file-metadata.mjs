@@ -13,7 +13,8 @@ export async function inspectEmbeddedMetadata(file, kind, signal) {
   if (kind === "image" && file.size > MAX_METADATA_IMAGE_BYTES) {
     throw new Error("Image metadata inspection supports up to 48 MiB.");
   }
-  const portableSource = globalThis.__docbenchMetadataWorkers?.[kind];
+  const audioSignal = kind === "audio-signal";
+  const portableSource = globalThis.__docbenchMetadataWorkers?.[audioSignal ? "media" : kind];
   const workerUrl = portableSource
     ? URL.createObjectURL(new Blob([portableSource], { type: "text/javascript" }))
     : "";
@@ -25,13 +26,13 @@ export async function inspectEmbeddedMetadata(file, kind, signal) {
     return await new Promise((resolve, reject) => {
       abort = () => reject(signal.reason);
       signal?.addEventListener("abort", abort, { once: true });
-      timer = setTimeout(() => reject(new Error("Metadata inspection timed out.")), 10_000);
+      timer = setTimeout(() => reject(new Error(audioSignal ? "Audio signal analysis timed out." : "Metadata inspection timed out.")), 10_000);
       worker.onmessage = ({ data }) => {
         if (data?.ok) resolve(data.result);
-        else reject(new Error(data?.error || "Could not read embedded metadata."));
+        else reject(new Error(data?.error || (audioSignal ? "Could not analyze audio signal." : "Could not read embedded metadata.")));
       };
-      worker.onerror = () => reject(new Error("Metadata reader is unavailable."));
-      worker.onmessageerror = () => reject(new Error("Could not read the metadata result."));
+      worker.onerror = () => reject(new Error(audioSignal ? "Audio decoder is unavailable." : "Metadata reader is unavailable."));
+      worker.onmessageerror = () => reject(new Error("Could not read the inspection result."));
       worker.postMessage({ file, kind });
     });
   } finally {
@@ -40,4 +41,8 @@ export async function inspectEmbeddedMetadata(file, kind, signal) {
     worker?.terminate();
     if (workerUrl) URL.revokeObjectURL(workerUrl);
   }
+}
+
+export async function inspectAudioSignalFile(file, signal) {
+  return inspectEmbeddedMetadata(file, "audio-signal", signal);
 }
