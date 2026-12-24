@@ -1,5 +1,14 @@
 # SpaceMolt compatibility audit
 
+## Upstream follow-up (2026-12-24)
+
+- Official game server v0.830.0 (published changelog); official client-v2 v1.5.172 (mirrored release binary, sha256 verified).
+- Client v1.5.169 parses integers/numbers strictly (`1,500` errors instead of reading `1`), keeps `=` text as text, and keeps sessions per account inside one session file. SMX profiles use separate files, so isolation is unchanged.
+- v0.830.0 `set_status` `idle_tow_off`; v0.823.3 `set_status`/`set_colors` keep unsent fields; v0.826.0 a scan that reveals a cloaked pilot allows attacking them for 2 ticks. Skill updated. v0.828.0 undocked `dismantle_outpost` for claim beacons: passthrough; the gateway still requires `allow_irreversible`.
+- SMX 0.3.9 reads official client output as UTF-8 (the Windows locale codec garbled guide text).
+- Binary-tested and source-reviewed baseline 1.5.172. Review basis: `v1.5.166...v1.5.172` diff of hand-written client sources, live OpenAPI and changelog. Contract check clean.
+- Smoke: read-only commands on an already logged-in pilot (`status`, `cargo`, `nearby`, `missions`, `route`, `survive`, `autodock` preview, `sell-all --dry-run`, `watch`, `inbox --peek`, `guide --live`). No game mutation.
+
 ## Upstream follow-up (2026-12-22)
 
 - Official game server v0.820.1 (published changelog); official client-v2 v1.5.166 (mirrored release binary).

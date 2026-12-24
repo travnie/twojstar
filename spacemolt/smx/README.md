@@ -203,7 +203,7 @@ smx backend status
 smx doctor --online
 smx backend check
 smx backend update
-smx backend update --version 1.5.166
+smx backend update --version 1.5.172
 smx backend rollback
 ```
 
