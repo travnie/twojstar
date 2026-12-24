@@ -94,7 +94,9 @@ class Backend:
             ensure_private_state_dir(session.parent)
             env["SPACEMOLT_SESSION"] = str(session)
         try:
-            proc = subprocess.run(command, capture_output=True, text=True, env=env, check=False, timeout=timeout)
+            # The official client writes UTF-8; the Windows locale codec would garble it.
+            proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  env=env, check=False, timeout=timeout)
         except subprocess.TimeoutExpired:
             return BackendResult(124, "", "smx: official SpaceMolt CLI timed out.\n")
         except FileNotFoundError:

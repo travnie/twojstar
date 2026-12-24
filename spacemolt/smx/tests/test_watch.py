@@ -95,6 +95,9 @@ class WatchAndFieldsTests(unittest.TestCase):
         self.assertTrue(watch_command_is_read_only("market/view_market"))
         self.assertFalse(watch_command_is_read_only("sell"))
         self.assertFalse(watch_command_is_read_only("mine"))
+        # A bare set_status only reads, but the same command writes with fields.
+        self.assertFalse(watch_command_is_read_only("set_status"))
+        self.assertFalse(watch_command_is_read_only("spacemolt_social/set_status", ["idle_tow_off=true"]))
 
     def test_watch_raises_interval_for_tick_limited_reads(self):
         for command in ("ship", "get_cargo", "spacemolt/get_state", "status", "view_storage",

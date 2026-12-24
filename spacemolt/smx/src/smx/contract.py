@@ -130,7 +130,7 @@ CONTRACT: dict[str, dict[str, tuple[str, ...]]] = {
     "spacemolt_shipping/list_blocked": {},
     "spacemolt_social/report_message": {"request": ("target", "content")},
     "spacemolt_social/report_post": {"request": ("target", "content")},
-    "spacemolt_social/set_status": {"request": ("username",)},
+    "spacemolt_social/set_status": {"request": ("username", "idle_tow_off")},
     "spacemolt_facility/set_upkeep_bucket": {"request": ("bucket",)},
     "spacemolt_market/subscribe_market": {"request": ("base_id",)},
 }

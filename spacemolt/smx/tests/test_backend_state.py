@@ -77,6 +77,25 @@ class BackendStateTests(unittest.TestCase):
 
             self.assertEqual(captured["env"]["SPACEMOLT_SESSION"], wanted)
 
+    def test_backend_output_is_decoded_as_utf8(self):
+        captured = {}
+
+        class Proc:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        def fake_run(command, **kwargs):
+            captured.update(kwargs)
+            return Proc()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"SPACEMOLT_SESSION": str(Path(tmp) / "s.json")}, clear=True):
+                with patch("smx.cli.subprocess.run", side_effect=fake_run):
+                    Backend(binary="spacemolt").run(["get_guide"])
+
+        self.assertEqual(captured["encoding"], "utf-8")
+
 
 if __name__ == "__main__":
     unittest.main()
