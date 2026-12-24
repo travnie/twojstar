@@ -19,12 +19,12 @@ npm ci
 
 Then **choose** `npm run check` for all three, or `npm run check:<name>` for one (`docbench`, `codebench`, `streambench`). Use `npm run build:<name>` when a build is needed; do not rerun the full workspace check first.
 
-Cloudflare Workers Builds uses `benches/` as the root, with `npm run build:<name>`, `npm run deploy:<name>` and `npm run preview:<name>` commands. [Benches CI](../.github/workflows/benches-release.yml) builds/checks all three products and packages portable artifacts; it **does not deploy or upload preview versions**. Those are separate, explicitly invoked npm commands. A green shared badge is not an individual deployment signal. `preview:<name>` uploads a Worker version; `preview_urls: false` currently prevents accessible preview URLs.
+Cloudflare Workers Builds: root `benches/`, commands `npm run build:<name>`, `npm run deploy:<name>` and `npm run preview:<name>`. [Benches CI](../.github/workflows/benches-release.yml) builds/checks all three products and packages portable artifacts; it **does not deploy or upload preview versions** - those are separate, explicitly invoked npm commands. A green shared badge is not an individual deployment signal. `preview:<name>` uploads a Worker version; `preview_urls: false` prevents accessible preview URLs.
 
 ## Source boundaries
 
 - Shared versioned dependencies and lockfile: `package.json`, `package-lock.json`. Product-only dependencies belong in the product package.
-- Shared browser i18n, WebMCP lifecycle and local-file ingress: [`shared/`](shared/). Generated copies are synced by [`scripts/`](scripts/). **Edit the maintained shared source**, never its generated consumer copy.
+- Shared browser i18n, WebMCP lifecycle and local-file ingress: [`shared/`](shared/); generated copies synced by [`scripts/`](scripts/). **Edit the maintained shared source**, never its generated consumer copy.
 - Runtime UI, CSP, storage, permissions and Worker routes remain product-owned. No arbitrary local-file upload; WebMCP tools reuse visible UI/store operations.
 - Match experiments to their domain (file/archiving → Docbench, image/QR → Codebench, playback → Streambench). New WASM/language/framework probes require a reproducible build and browser smoke test, not a novelty rewrite.
-- [File Workbench roadmap](docbench/FILE_WORKBENCH.md) is the maintained archive/codec/metadata plan. Unsupported ideas are not shipped features.
+- [File Workbench roadmap](docbench/FILE_WORKBENCH.md): maintained archive/codec/metadata plan. Unsupported ideas are not shipped features.
