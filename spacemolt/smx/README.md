@@ -23,7 +23,7 @@
 
 ## Install
 
-Installers put `smx` on the user PATH through uv (when available) or pipx; managed official backend in smx private state. Both use `smx backend update`, which verifies the official release digest and version before atomic replacement.
+Installers put `smx` on the user PATH through uv (when available) or pipx and keep the managed official backend in smx private state. Both use `smx backend update`, which verifies the official release digest and version before atomic replacement.
 
 Windows PowerShell:
 
