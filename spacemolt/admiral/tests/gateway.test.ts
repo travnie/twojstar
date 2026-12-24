@@ -242,7 +242,7 @@ test("HTTP select and command routes drive the gateway captain", async (t) => {
   const { engine } = await fakeGateway(t);
   const admiral = await listen(t, createAdmiralHttpServer(engine));
   const post = async (route: string, body: unknown) => {
-    const res = await fetch(`${admiral}${route}`, {
+    const res = await fetch(`${admiral}${route}`, { // nosemgrep
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

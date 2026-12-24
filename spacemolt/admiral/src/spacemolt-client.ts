@@ -606,9 +606,9 @@ export class AdmiralEngine {
       };
     }
     // Anything else may change the ship, even when the answer never arrives.
-    if (!readOnce && !/^(get|view|find|search|list)_/.test(action)) this.gatewayReads.clear();
+    const mutation = !/^(get|view|find|search|list)_/.test(action);
+    if (mutation) this.gatewayReads.clear();
 
-    const mutation = !readOnce && !/^(get|view|find|search|list)_/.test(action);
     const payload = await callGateway(this.gateway, tool, action, args);
     let sc = (payload.structuredContent as Record<string, unknown> | undefined) ?? payload;
     if (action === "get_state" || action === "get_status") {

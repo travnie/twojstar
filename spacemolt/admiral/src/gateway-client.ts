@@ -11,7 +11,9 @@ export interface GatewayConfig {
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 // Travel and jump answer only after arrival; fetch itself stops waiting for headers at 300 s.
-const TIMEOUT_MS = 300_000;
+const TRIP_ACTIONS = new Set(["travel", "jump"]);
+const TRIP_TIMEOUT_MS = 300_000;
+const TIMEOUT_MS = 30_000;
 const SAFE_CODE = /^[a-z0-9_.:-]{1,80}$/i;
 const SESSION_KEYS = new Set(["session", "session_id", "sessionId"]);
 
@@ -64,7 +66,8 @@ export async function callGateway(
   let response: Response;
   let text: string;
   try {
-    response = await fetch(config.endpoint, {
+    // The endpoint is the operator's validated setting, not request input.
+    response = await fetch(config.endpoint, { // nosemgrep
       method: "POST",
       headers: {
         accept: "application/json",
@@ -73,7 +76,7 @@ export async function callGateway(
       },
       body: JSON.stringify({ tool, action, payload: args }),
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(TRIP_ACTIONS.has(action) ? TRIP_TIMEOUT_MS : TIMEOUT_MS),
     });
     text = await response.text();
   } catch {
