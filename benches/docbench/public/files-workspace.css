@@ -726,3 +726,32 @@
   .files-audio-dock { grid-template-columns: minmax(0, 1fr) auto; }
   .files-audio-dock audio { grid-column: 1 / -1; grid-row: 2; }
 }
+
+
+#files-audio-signal { scroll-margin-block-start: 72px; }
+#files-signal-status { padding-inline: 14px; }
+.files-signal-channels {
+  display: grid;
+  gap: 12px;
+  padding: 0 14px 12px;
+  min-width: 0;
+}
+.files-signal-channel {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.files-signal-channel strong { font-size: .85rem; }
+.files-signal-channel canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.files-signal-channel .files-metadata {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  padding: 0;
+}

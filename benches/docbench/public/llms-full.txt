@@ -45,7 +45,7 @@ User files are not uploaded to a Doc Bench backend. The application has no telem
 
 On browser hosts implementing WebMCP, Doc Bench exposes `read_document`, `set_document_text`, `validate_document`, `format_document`, `inspect_document` and read-only `preview_document_repairs`, plus `undo_document` and `redo_document`. Tools act on the currently visible editor. Tool results can include document content, so returned content is governed by the receiving host/model's data policy.
 
-The Files workspace adds typed, bounded tools over opaque file IDs (no filesystem paths): `read_file_workspace`, `inspect_local_file`, `sha256_local_file`, `find_duplicate_files`, `select_local_files`, `focus_local_file`, `list_file_capabilities`, `list_archive_entries`, `read_embedded_metadata`, `par2_verify`, `par2_repair` and `par2_create`.
+The Files workspace adds typed, bounded tools over opaque file IDs (no filesystem paths): `read_file_workspace`, `inspect_local_file`, `sha256_local_file`, `find_duplicate_files`, `select_local_files`, `focus_local_file`, `list_file_capabilities`, `list_archive_entries`, `read_embedded_metadata`, `analyze_audio_signal`, `par2_verify`, `par2_repair` and `par2_create`.
 
 In the open Files workspace, call `read_file_workspace` for local file IDs.
 `sha256_local_file` takes an ID and shares the inspector's digest cache.

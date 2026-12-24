@@ -275,11 +275,13 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 17. **Ogg/WAVE structural checks.** Page CRC/sequence and boundary scan; RIFF top-level bounds/chunk headers and simple PCM alignment. Bounded, metadata-independent findings in the existing worker, including parser rejection. See [audio integrity evaluation](#audio-integrity-evaluation-2026-12-23).
 18. **MP3/FLAC structural checks.** ID3v2 extents and footer, Layer III frame chain and complete-scan Xing/Info comparisons, native FLAC metadata extents, CRC-8 headers and inferred CRC-16 spans. No decoding, new dependency or repair. See [framed audio evaluation](#framed-audio-integrity-evaluation-2026-12-23).
 
+19. **Bounded audio signal diagnostics.** Opt-in primary-track decode, per-channel waveform and signal metrics; shared scalar-only WebMCP tool, cancel on selection/mode change. See [audio signal evaluation](#audio-signal-evaluation-2026-12-24).
+
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
-- Audio signal diagnostics: compare bounded Mediabunny sample decoding and Web Audio (whole-file/resampling limitations); waveform, per-channel peak, RMS/DC offset, clipping, silence/dropouts, suspected clicks. Explicit sample coverage and codec support; no inference of damage from signal alone.
+- Extend audio signal scan to selectable windows/full-file pass, with progress, timestamp coverage and bounded memory. Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
 - Extend structural checks: optional full decoded FLAC MD5 (RFC 9639), MP3 payload/optional protected-region CRC, VBRI and additional tag bounds, AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
@@ -496,3 +498,16 @@ CRC-16 is not a subframe validator: consecutive CRC-valid spans and appended zer
 Future decoded verification and safe salvage require separate actions.
 
 Up to 16 leading ID3v2 tags, 256 FLAC metadata headers, 256 audio frame spans, 2 MiB audio prefix after metadata, 750 ms soft deadline and original 10 s worker lifetime. Existing UI and WebMCP fields, including parser rejection; no new CSP permissions.
+
+
+### Audio signal evaluation (2026-12-24)
+
+Selected Mediabunny 1.66.8 `AudioSampleSink.samples` + bounded `f32-planar` copies. Existing dependency, native decoded sample rate, cancellable disposable worker, same range budget. Web Audio [decodeAudioData](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/decodeAudioData) requires complete file and resamples to context rate: rejected for bounded diagnostic accuracy. No new WASM or CSP permissions.
+
+Chromium worker probe: MP3 MPEG-1/2/2.5 (44.1/22.05/11.025 kHz), FLAC 16/24-bit, PCM WAV, Opus, Vorbis, AAC/M4A. ALAC unavailable; AIFF/WavPack unsupported by selected input reader. Codec support varies by browser. Decoded counts may include codec padding; no true-peak or file-duration proof.
+
+Synthetic stereo PCM at 8 kHz: 8,000 frames/channel, 0.3 s quiet, 8 near-full-scale values, one impulse at 0.75 s, right DC −0.25; exact fixture assertions across packet boundaries. 18 s WAV clips to 15 s. Fake decoded blocks: format change, overlapping/gapped timestamps, non-finite values, explicit limits, read failure/partial result. Hosted/portable UI + scalar WebMCP adapter; no raw PCM exported.
+
+Limits: primary track, start at max(0, first track timestamp), exact window ≤15 s and ≤2M scalar samples, ≤8 ch/192 kHz, 2,048 decoded blocks, 24 MiB reads, 5 s soft/10 s hard worker timeout. Close every yielded sample; adaptive min/max envelope ≤256 bins/channel, no PCM retained between blocks. Timestamp jitter ≤max(2 samples, 1 ms) snapped; overlap skipped, larger gaps left blank (bucket granularity), never synthesize missing audio.
+
+Heuristics: quiet |PCM| ≤0.001 (−60 dBFS), runs ≥250 ms; near full scale |PCM| ≥0.999 and runs ≥3 samples, not proven clipping; isolated one-sample excursions ≥0.45 from both neighbors with neighbor difference ≤0.1, not proven clicks. DC mean, sample peak, RMS over finite decoded values; non-finite count separate. Discontinuous blocks break runs; report measured coverage and stop reason. Silence/transients can be intentional. No repair or whole-file guarantee.

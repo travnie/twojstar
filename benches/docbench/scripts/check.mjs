@@ -183,7 +183,7 @@ if (!portableFiles.includes("function createVerifySink()")
   || !portableFiles.includes('id="zip-aes-license"')) {
   throw new Error("ZIP extraction engine missing in portable build.");
 }
-for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs", "public/video-diagnostics.mjs", "public/audio-integrity.mjs", "public/framed-audio-integrity.mjs",
+for (const path of ["public/file-metadata.mjs", "public/file-metadata-worker.mjs", "public/video-diagnostics.mjs", "public/audio-integrity.mjs", "public/framed-audio-integrity.mjs", "public/audio-signal.mjs",
   "public/vendor/metadata-exifr.mjs", "public/vendor/metadata-mediabunny.mjs",
   "public/vendor/metadata-music.mjs", "public/vendor/metadata-music-LICENSE.txt"]) {
   await access(path);
@@ -192,6 +192,7 @@ if (!portableFiles.includes("function inspectEmbeddedMetadata(")
   || !portableFiles.includes("globalThis.__docbenchMetadataWorkers")
   || !portableFiles.includes("function getMusicMetadataReader()")
   || !portableFiles.includes("function inspectFramedAudioIntegrity(")
+  || !portableFiles.includes("function inspectAudioSignal(")
   || !portableFiles.includes("function audioIntegrityFields(")
   || !portableFiles.includes("function sampleVideoTiming(")
   || !portableFiles.includes('id="metadata-licenses"')) {
@@ -250,7 +251,7 @@ for (const feature of ["#files-open-folder", "#files-select-visible", "#files-pr
 }
 for (const tool of ["read_file_workspace", "inspect_local_file", "select_local_files", "focus_local_file",
   "sha256_local_file", "find_duplicate_files", "list_file_capabilities",
-  "par2_verify", "par2_repair", "par2_create", "list_archive_entries", "read_embedded_metadata"]) {
+  "par2_verify", "par2_repair", "par2_create", "list_archive_entries", "read_embedded_metadata", "analyze_audio_signal"]) {
   if (!webmcpFiles.includes('name: "' + tool + '"')) {
     throw new Error("WebMCP Files missing " + tool);
   }

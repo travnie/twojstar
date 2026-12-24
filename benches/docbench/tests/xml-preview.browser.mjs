@@ -10,6 +10,7 @@ import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fix
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
 import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
+import { signalWaveFixture } from "./audio-signal-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
   .replace("<body>", `<body><script>
@@ -656,6 +657,46 @@ frame.addEventListener("load", async () => {
         }
       }
     }
+    document.documentElement.dataset.stage = "portable-audio-signal";
+    const waitSignal = async (ready) => {
+      for (let i = 0; i < 480; i++) {
+        if (ready()) return;
+        await wait(25);
+      }
+      throw Error("Audio signal UI did not settle");
+    };
+    const analyzeSignal = doc.getElementById("files-analyze-audio");
+    const signalPanel = doc.getElementById("files-audio-signal");
+    const signalStatus = doc.getElementById("files-signal-status");
+    const diagnosticFile = win.DocBenchFiles.importFile(new win.File([
+      decodeFixture(${JSON.stringify(Buffer.from(signalWaveFixture()).toString("base64"))})
+    ], "diagnostic.wav", { type: "audio/wav" }));
+    await waitSignal(() => !analyzeSignal.hidden);
+    analyzeSignal.click();
+    await waitSignal(() => analyzeSignal.textContent === "Analyze audio");
+    if (signalPanel.hidden || !signalStatus.textContent.includes("Measured prefix")
+        || signalPanel.querySelectorAll("canvas").length !== 2
+        || !signalPanel.textContent.includes("0.750 s")) {
+      throw Error("Audio signal panel mismatch: " + signalStatus.textContent);
+    }
+    const signalTool = win.testWebMcpTools.get("analyze_audio_signal");
+    if (!signalTool) throw Error("Audio signal WebMCP tool missing");
+    const diagnosis = await signalTool.execute({ id: diagnosticFile.id });
+    if (!diagnosis.ok || diagnosis.decodedFrames !== 8000 || diagnosis.channels.length !== 2
+        || diagnosis.channels[0].fullScale !== 8 || diagnosis.channels[0].impulses !== 1
+        || diagnosis.channels[0].longestSilenceFrames !== 2400 || diagnosis.channels[1].dc !== -0.25
+        || diagnosis.channels.some(channel => "waveform" in channel)) {
+      throw Error("Signal tool mismatch: " + JSON.stringify(diagnosis));
+    }
+    const signalCancel = new win.AbortController();
+    const canceledSignal = signalTool.execute({ id: diagnosticFile.id }, { signal: signalCancel.signal });
+    signalCancel.abort();
+    if (!(await canceledSignal).canceled) throw Error("Canceled signal tool returned data");
+    analyzeSignal.click();
+    win.DocBenchFiles.importFile(new win.File(["signal selection changed"], "signal-reset.txt"));
+    await waitSignal(() => signalPanel.hidden && analyzeSignal.hidden);
+    await wait(100);
+    if (!signalPanel.hidden || signalPanel.querySelector("canvas")) throw Error("Stale signal result after selection");
     for (const { name, data, expected } of ${JSON.stringify(videoFixtures)}) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
       for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
