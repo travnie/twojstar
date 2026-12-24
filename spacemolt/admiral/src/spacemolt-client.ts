@@ -385,6 +385,7 @@ function createDemoCaptains(): CaptainProfile[] {
   ];
 }
 
+// Only these reads are refused when repeated unchanged within a tick (server 0.734.2), so only they are cached.
 const READ_ONCE_ACTIONS = new Set(["get_state", "get_status", "get_ship", "get_cargo", "view_storage"]);
 // One tick: the game refuses a repeated unchanged read inside it.
 const GATEWAY_READ_TTL_MS = 10_000;

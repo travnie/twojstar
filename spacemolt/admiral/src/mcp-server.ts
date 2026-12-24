@@ -413,7 +413,7 @@ export async function createAdmiralMcpServer(engine: AdmiralEngine): Promise<Mcp
       title: "Widget Select Captain",
       description: "Internal widget action: switch active captain.",
       inputSchema: z.object({ captainId: z.string().min(1) }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       _meta: {
         ui: {
           resourceUri: ADMIRAL_UI_URI,
