@@ -15,7 +15,8 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 | `/state.json` | Ensemble, warnings, air quality, station reference |
 | `/healthz` | 503 for stale/unhealthy **current** cycle; forecast health reported separately in JSON body |
 
-Both Atom feeds expose strong ETags and revision-aware Last-Modified validators for conditional requests. Last-Modified for legacy warning records may be absent until the next KV update; ETags remain authoritative. Each entry links to a dedicated event detail URL; events are available while retained in WEATHER_KV.
+- Atom feeds expose strong ETags and revision-aware Last-Modified validators for conditional requests. Last-Modified for legacy warning records may be absent until the next KV update; ETags remain authoritative.
+- Each entry links to a dedicated event detail URL; events available while retained in WEATHER_KV.
 
 ## Agent discovery
 
@@ -33,7 +34,7 @@ Both Atom feeds expose strong ETags and revision-aware Last-Modified validators 
 
 ## Work / deploy
 
-Local dev needs no Cloudflare login. Deploy with a scoped `CLOUDFLARE_API_TOKEN` (Worker/KV permissions only; no billing). Wrangler 4.168+ default OAuth login requests `billing:write`; avoid broad interactive login for this project.
+Local dev needs no Cloudflare login. Deploy with a scoped `CLOUDFLARE_API_TOKEN` (Worker/KV permissions only; no billing); Wrangler 4.168+ default OAuth login requests `billing:write`, so avoid broad interactive login for this project.
 
 ```sh
 cd weather-feed
@@ -61,4 +62,7 @@ curl -G --data-urlencode 'cron=0 5 * * *' http://localhost:8787/cdn-cgi/local/sc
 
 Without a completed current cycle, local `/healthz` may report 503. The two cron values select different handlers; `/__scheduled` is not the Wrangler route.
 
-Secrets: `OPENWEATHER_KEY`, `VISUALCROSSING_KEY`; Xweather uses `XWEATHER_CLIENT_ID` + `XWEATHER_CLIENT_SECRET` or `XWEATHER_API_KEY`; Pirate Weather uses `PIRATEWEATHER_API_KEY`. Open-Meteo/IMGW need no keys, so missing paid providers degrade coverage rather than break the service. The current `wrangler.jsonc` binds production `WEATHER_KV`; use a **separate KV namespace** for a new environment. CI validates TypeScript/tests (IMGW outages, expiry, Warsaw time, Atom IDs). See [workflow](../.github/workflows/weather-ci.yml).
+- Secrets: `OPENWEATHER_KEY`, `VISUALCROSSING_KEY`; Xweather uses `XWEATHER_CLIENT_ID` + `XWEATHER_CLIENT_SECRET` or `XWEATHER_API_KEY`; Pirate Weather uses `PIRATEWEATHER_API_KEY`.
+- Open-Meteo/IMGW need no keys; missing paid providers degrade coverage rather than break the service.
+- Current `wrangler.jsonc` binds production `WEATHER_KV`; use a **separate KV namespace** for a new environment.
+- CI validates TypeScript/tests (IMGW outages, expiry, Warsaw time, Atom IDs). See [workflow](../.github/workflows/weather-ci.yml).
