@@ -1,6 +1,6 @@
 # Android real-editor matrix
 
-This is the repeatable physical validation gate for host composition ownership. Unit tests cover the pure ownership policy; this matrix checks how real `InputConnection` implementations behave around that policy.
+Repeatable physical validation gate for host composition ownership. Unit tests cover the pure ownership policy; this matrix checks how real `InputConnection` implementations behave around that policy.
 
 Use a debug APK from the exact final commit being evaluated. Keep remote fallback disabled unless a scenario explicitly needs it, and use disposable non-sensitive text.
 
@@ -22,45 +22,18 @@ Record the exact app/version and field type used. Different apps in the same cla
 
 For every non-sensitive editor, start with a fresh field and run these cases:
 
-1. **Raw draft mirror**
-   - Type `jutro dam znac rano`.
-   - Expected: one keyboard-owned composing region mirrors the draft; no duplicate committed copy appears.
-
-2. **Preview replacement**
-   - Use `Natural` or `Civilized` and wait for/render a preview.
-   - Expected: a safe preview replaces the same owned composing region. The raw draft remains the keyboard source of truth.
-
-3. **Revert before commit**
-   - Produce a preview, then tap **Revert**.
-   - Expected: the owned composing region returns to the raw draft. If the host refuses restoration, the preview remains and keyboard/host state does not silently diverge.
-
-4. **Explicit commit**
-   - Produce a safe preview and tap **Commit**.
-   - Expected: exactly one final copy remains in the field and composition ownership is cleared.
-
-5. **Cursor move inside/outside composition**
-   - Move the caret before or inside the mirrored draft while the keyboard owns composition.
-   - Expected: ownership is finalized/abandoned according to the current policy; later rendering must not rewrite text whose ownership became ambiguous.
-
-6. **Selection range change**
-   - Select part of the composing draft or create a non-collapsed selection.
-   - Expected: the keyboard does not keep rewriting the old composing region after the selection boundary changes.
-
-7. **Host finalizes composition**
-   - Trigger an editor action that causes composing candidates to disappear, if the editor exposes one.
-   - Expected: internal ownership/buffer tracking is cleared rather than resurrecting the old composition.
-
-8. **Editor/context switch**
-   - Start a draft, then move to another field/app and return.
-   - Expected: the previous owned composition is finalized where possible; stale draft ownership is not carried into the new connection.
-
-9. **Enter/editor action**
-   - Exercise Send/Search/Done/Next where available and a multiline newline field separately.
-   - Expected: the current safe draft is finalized once before the host action; multiline fields append newline instead of accidentally sending.
-
-10. **Backspace boundaries**
-    - Delete while the private draft is non-empty, then continue when it becomes empty.
-    - Expected: draft deletion stays within keyboard-owned state first; host deletion is used only after that buffer is empty.
+| # | Scenario | Action | Expected |
+| --- | --- | --- | --- |
+| 1 | Raw draft mirror | Type `jutro dam znac rano` | One keyboard-owned composing region mirrors the draft; no duplicate committed copy appears |
+| 2 | Preview replacement | Use `Natural` or `Civilized`; wait for or render a preview | A safe preview replaces the same owned composing region; the raw draft remains the keyboard source of truth |
+| 3 | Revert before commit | Produce a preview, then tap **Revert** | The owned composing region returns to the raw draft; if the host refuses restoration, the preview remains and keyboard/host state does not silently diverge |
+| 4 | Explicit commit | Produce a safe preview and tap **Commit** | Exactly one final copy remains in the field and composition ownership is cleared |
+| 5 | Cursor move inside/outside composition | Move the caret before or inside the mirrored draft while the keyboard owns composition | Ownership is finalized/abandoned according to the current policy; later rendering must not rewrite text whose ownership became ambiguous |
+| 6 | Selection range change | Select part of the composing draft or create a non-collapsed selection | The keyboard does not keep rewriting the old composing region after the selection boundary changes |
+| 7 | Host finalizes composition | Trigger an editor action that causes composing candidates to disappear, if the editor exposes one | Internal ownership/buffer tracking is cleared rather than resurrecting the old composition |
+| 8 | Editor/context switch | Start a draft, then move to another field/app and return | The previous owned composition is finalized where possible; stale draft ownership is not carried into the new connection |
+| 9 | Enter/editor action | Exercise Send/Search/Done/Next where available and a multiline newline field separately | The current safe draft is finalized once before the host action; multiline fields append newline instead of accidentally sending |
+| 10 | Backspace boundaries | Delete while the private draft is non-empty, then continue when it becomes empty | Draft deletion stays within keyboard-owned state first; host deletion is used only after that buffer is empty |
 
 ## Sensitive-field gate
 
