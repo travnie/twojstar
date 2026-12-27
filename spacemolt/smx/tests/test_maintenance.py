@@ -1,3 +1,4 @@
+import errno
 import hashlib
 import io
 import json
@@ -540,6 +541,40 @@ class MaintenanceTests(unittest.TestCase):
             self.assertEqual(destination.read_bytes(), b"current")
             self.assertEqual(previous.read_bytes(), b"older")
             self.assertFalse(_transaction_paths(destination)[0].parent.exists())
+
+    def test_update_repairs_non_executable_backend_without_losing_previous(self):
+        def reader(path):
+            if Path(path).read_bytes() == b"broken":
+                raise PermissionError(errno.EACCES, "not executable")
+            return "1.5.93"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"broken")
+            previous = previous_backend_path(destination)
+            previous.write_bytes(b"good")
+            result = install_backend(
+                destination=destination, release=self._release("1.5.93", b"new"),
+                opener=lambda *a, **k: Response(b"new"), version_reader=reader,
+            )
+            self.assertTrue(result["updated"])
+            self.assertEqual(destination.read_bytes(), b"new")
+            self.assertEqual(previous.read_bytes(), b"good")
+
+    def test_version_probe_sharing_violation_aborts_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+
+            def reader(path):
+                raise OSError(errno.EBUSY, "sharing violation")
+
+            with self.assertRaisesRegex(RuntimeError, "current backend is locked"):
+                install_backend(
+                    destination=destination, release=self._release("1.5.93", b"new"),
+                    opener=lambda *a, **k: self.fail("should not download"), version_reader=reader,
+                )
+            self.assertEqual(destination.read_bytes(), b"current")
 
     def test_version_probe_timeout_preserves_backend(self):
         with tempfile.TemporaryDirectory() as tmp:
