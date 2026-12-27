@@ -19,7 +19,7 @@ from .fleet import (error_status, fleet_check_ok, render_fleet,
                     status_from_payload)
 from .knowledge import (GUIDES, guide_json, list_guides, load_guide,
                         search_guides)
-from .maintenance import backend_status, doctor_report, install_backend, rollback_backend
+from .maintenance import backend_status, doctor_report, install_backend, recover_backend, rollback_backend
 from .mcp_profiles import PROFILES, profiles_json
 from .missions import render_active, render_available
 from .paths import (ensure_private_state_dir, managed_backend_path,
@@ -714,10 +714,15 @@ def _backend_status(ns: argparse.Namespace) -> int:
             print("warning   active backend is newer than the tested release", file=sys.stderr)
         if payload.get("error"):
             print(f"error     {payload['error']}")
+        if payload.get("maintenance_pending"):
+            print("warning   backend maintenance active or interrupted; run `smx backend recover` when idle")
         if ns.action == "check":
-            print(f"latest    {payload.get('latest') or '?'}")
-            print(f"update    {'yes' if payload.get('update_available') else 'no'}")
-    return 0 if not payload.get("error") else 1
+            if payload.get("check_error"):
+                print(f"check error: {payload['check_error']}")
+            else:
+                print(f"latest    {payload.get('latest') or '?'}")
+                print(f"update    {'yes' if payload.get('update_available') else 'no'}")
+    return 0 if not (payload.get("error") or payload.get("check_error")) else 1
 
 
 def _backend_update(ns: argparse.Namespace) -> int:
@@ -744,6 +749,17 @@ def _backend_rollback(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _backend_recover(ns: argparse.Namespace) -> int:
+    payload = recover_backend()
+    if ns.json:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    elif payload["recovered"]:
+        print(f"recovered backend maintenance: {payload['path']}")
+    else:
+        print("no pending backend maintenance")
+    return 0
+
+
 def cmd_backend(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="smx backend", add_help=True)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -761,11 +777,17 @@ def cmd_backend(argv: list[str]) -> int:
     rollback = sub.add_parser("rollback", help="swap back to the backend kept by the last update")
     rollback.add_argument("--json", action="store_true")
 
+    recover = sub.add_parser("recover", help="recover interrupted maintenance without downloading")
+    recover.add_argument("--json", action="store_true")
+
     ns = parser.parse_args(argv)
     handlers = {"status": _backend_status, "check": _backend_status,
-                "update": _backend_update, "rollback": _backend_rollback}
+                "update": _backend_update, "rollback": _backend_rollback, "recover": _backend_recover}
     try:
         code = handlers[ns.action](ns)
+    except KeyboardInterrupt:
+        print("smx: backend maintenance interrupted; use `smx backend recover` if needed", file=sys.stderr)
+        return 130
     except Exception as exc:
         print(f"smx: backend {ns.action} failed: {exc}", file=sys.stderr)
         return 1

@@ -105,6 +105,29 @@ class MaintenanceCliTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("no previous backend", stderr.getvalue())
 
+    def test_recover_reports_result_without_update(self):
+        stdout = io.StringIO()
+        with patch("smx.cli.recover_backend", return_value={"recovered": True, "path": "/state/backend"}), \
+             patch("smx.cli.install_backend") as install, redirect_stdout(stdout):
+            self.assertEqual(cmd_backend(["recover"]), 0)
+        install.assert_not_called()
+        self.assertIn("recovered backend maintenance", stdout.getvalue())
+
+    def test_online_check_failure_is_visible_with_local_version(self):
+        stdout = io.StringIO()
+        payload = {"resolved": "spacemolt", "managed": "/state/backend",
+                   "current": "1.5.80", "error": None, "check_error": "timeout"}
+        with patch("smx.cli.backend_status", return_value=payload), redirect_stdout(stdout):
+            self.assertEqual(cmd_backend(["check"]), 1)
+        self.assertIn("1.5.80", stdout.getvalue())
+        self.assertIn("timeout", stdout.getvalue())
+
+    def test_interrupted_maintenance_returns_130(self):
+        stderr = io.StringIO()
+        with patch("smx.cli.install_backend", side_effect=KeyboardInterrupt), redirect_stderr(stderr):
+            self.assertEqual(cmd_backend(["update"]), 130)
+        self.assertIn("backend recover", stderr.getvalue())
+
 
 class FirstRunTests(unittest.TestCase):
     @staticmethod
