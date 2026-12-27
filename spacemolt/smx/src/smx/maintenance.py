@@ -243,12 +243,15 @@ def previous_backend_path(destination: Path) -> Path:
     return destination.with_name(f"{destination.stem}.prev{destination.suffix}")
 
 
-def _file_busy(exc: OSError) -> bool:
+def _sharing_busy(exc: OSError) -> bool:
     return (
-        isinstance(exc, PermissionError)
-        or exc.errno in {errno.EAGAIN, errno.EBUSY, getattr(errno, "ETXTBSY", -1)}
+        exc.errno in {errno.EAGAIN, errno.EBUSY, getattr(errno, "ETXTBSY", -1)}
         or getattr(exc, "winerror", None) in {32, 33}
     )
+
+
+def _file_busy(exc: OSError) -> bool:
+    return isinstance(exc, PermissionError) or _sharing_busy(exc)
 
 
 def _retry_file(action: Callable[[], Any], description: str) -> Any:
@@ -349,8 +352,9 @@ def _current_version(destination: Path, version_reader: Callable[[str | Path], s
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("current backend version check timed out; close the backend and retry") from exc
     except OSError as exc:
-        if _file_busy(exc):
-            raise RuntimeError("current backend is locked or inaccessible; close it and retry") from exc
+        if _sharing_busy(exc):
+            raise RuntimeError("current backend is locked; close it and retry") from exc
+        # A non-executable/corrupt current binary can still be repaired.
         return None
     except (RuntimeError, subprocess.SubprocessError):
         return None
