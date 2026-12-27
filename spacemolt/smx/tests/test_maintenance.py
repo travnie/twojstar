@@ -481,6 +481,31 @@ class MaintenanceTests(unittest.TestCase):
             self.assertEqual(previous.read_bytes(), b"older")
             self.assertFalse(incoming.parent.exists())
 
+    def test_recovery_does_not_treat_inaccessible_stage_as_missing(self):
+        real_stat = Path.stat
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+            previous = previous_backend_path(destination)
+            previous.write_bytes(b"older")
+            incoming, backup, ready = _transaction_paths(destination)
+            incoming.parent.mkdir()
+            incoming.write_bytes(b"new")
+            backup.write_bytes(b"current")
+            ready.touch()
+
+            def locked_stat(path, *args, **kwargs):
+                if path == incoming:
+                    raise PermissionError("locked stage")
+                return real_stat(path, *args, **kwargs)
+
+            with patch.object(Path, "stat", locked_stat), self.assertRaises(PermissionError):
+                recover_backend(destination=destination)
+            self.assertEqual(previous.read_bytes(), b"older")
+            self.assertEqual(destination.read_bytes(), b"current")
+            self.assertTrue(ready.is_file())
+            self.assertTrue(recover_backend(destination=destination)["recovered"])
+
     def test_install_recovers_committed_transaction_before_current_check(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "spacemolt"

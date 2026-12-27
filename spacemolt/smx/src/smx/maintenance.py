@@ -246,7 +246,7 @@ def previous_backend_path(destination: Path) -> Path:
 def _file_busy(exc: OSError) -> bool:
     return (
         isinstance(exc, PermissionError)
-        or exc.errno in {errno.EAGAIN, errno.EBUSY, errno.ETXTBSY}
+        or exc.errno in {errno.EAGAIN, errno.EBUSY, getattr(errno, "ETXTBSY", -1)}
         or getattr(exc, "winerror", None) in {32, 33}
     )
 
@@ -309,15 +309,25 @@ def _transaction_paths(destination: Path) -> tuple[Path, Path, Path]:
     return root / destination.name, root / previous_backend_path(destination).name, root / "ready"
 
 
+def _exists_strict(path: Path) -> bool:
+    # Path.exists() suppresses unrelated stat errors on Python 3.14.
+    # A locked/inaccessible file must never be treated as a consumed stage.
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def _recover_transaction(destination: Path) -> None:
     """Discard uncommitted staging or finish publishing a committed rollback copy."""
     root = _transaction_dir(destination)
-    if not root.exists():
+    if not _exists_strict(root):
         return
     incoming, backup, ready = _transaction_paths(destination)
-    if ready.is_file() and not incoming.exists():
+    if _exists_strict(ready) and not _exists_strict(incoming):
         # Atomic replacement consumed incoming; do not discard the only old binary.
-        if backup.exists():
+        if _exists_strict(backup):
             try:
                 _retry_file(lambda: os.replace(backup, previous_backend_path(destination)), "publish rollback copy")
             except (OSError, RuntimeError) as exc:
@@ -332,7 +342,7 @@ def _recover_transaction(destination: Path) -> None:
 
 
 def _current_version(destination: Path, version_reader: Callable[[str | Path], str]) -> str | None:
-    if not destination.is_file():
+    if not _exists_strict(destination):
         return None
     try:
         return version_reader(destination)
@@ -414,7 +424,7 @@ def rollback_backend(
     with _maintenance_lock(destination):
         _recover_transaction(destination)
         previous = previous_backend_path(destination)
-        if not previous.is_file():
+        if not _exists_strict(previous):
             raise RuntimeError("no previous backend kept; use `smx backend update --version X`")
         target = version_reader(previous)
         current = _current_version(destination, version_reader)
@@ -437,7 +447,7 @@ def recover_backend(*, destination: Path | None = None) -> dict[str, Any]:
     """Recover without downloading or accidentally reversing a completed swap."""
     destination = destination or managed_backend_path()
     with _maintenance_lock(destination):
-        pending = _transaction_dir(destination).exists()
+        pending = _exists_strict(_transaction_dir(destination))
         _recover_transaction(destination)
         return {"recovered": pending, "path": str(destination)}
 
