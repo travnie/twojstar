@@ -2,10 +2,10 @@ import errno
 import hashlib
 import io
 import json
+import multiprocessing
 import os
-import tempfile
 import subprocess
-import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -35,6 +35,23 @@ class Response(io.BytesIO):
 
     def __exit__(self, *args):
         self.close()
+
+
+def _probe_lock(destination):
+    with patch("smx.maintenance.LOCK_TIMEOUT", 0):
+        try:
+            with _maintenance_lock(destination):
+                pass
+        except RuntimeError as exc:
+            if "holds the lock" in str(exc):
+                raise SystemExit(7) from exc
+            raise
+
+
+def _hold_lock(destination, ready, release):
+    with _maintenance_lock(destination):
+        ready.set()
+        release.wait(60)
 
 
 class MaintenanceTests(unittest.TestCase):
@@ -384,41 +401,46 @@ class MaintenanceTests(unittest.TestCase):
             rollback_backend(destination=destination, version_reader=lambda path: versions[Path(path).read_bytes()])
             self.assertEqual(destination.read_bytes(), b"new")
 
+    def _run_lock_probe(self, destination):
+        process = multiprocessing.get_context("spawn").Process(target=_probe_lock, args=(destination,))
+        process.start()
+        try:
+            process.join(10)
+            self.assertFalse(process.is_alive(), "lock probe timed out")
+            return process.exitcode
+        finally:
+            if process.is_alive():
+                process.terminate()
+                process.join(5)
+            process.close()
+
     def test_lock_excludes_another_process_and_is_reusable(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "spacemolt"
-            code = (
-                "from pathlib import Path; import sys; "
-                "import smx.maintenance as m; m.LOCK_TIMEOUT = 0; "
-                "with_lock = m._maintenance_lock(Path(sys.argv[1])); "
-                "with_lock.__enter__(); with_lock.__exit__(None, None, None)"
-            )
             with _maintenance_lock(destination):
-                blocked = subprocess.run(
-                    [sys.executable, "-c", code, str(destination)],
-                    capture_output=True, text=True, timeout=10,
-                )
-            self.assertNotEqual(blocked.returncode, 0)
-            self.assertIn("holds the lock", blocked.stderr)
-            unlocked = subprocess.run(
-                [sys.executable, "-c", code, str(destination)],
-                capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(unlocked.returncode, 0, unlocked.stderr)
+                self.assertEqual(self._run_lock_probe(destination), 7)
+            self.assertEqual(self._run_lock_probe(destination), 0)
 
     def test_lock_releases_after_process_exit(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "spacemolt"
-            code = (
-                "from pathlib import Path; import sys, os; "
-                "from smx.maintenance import _maintenance_lock; "
-                "lock = _maintenance_lock(Path(sys.argv[1])); "
-                "lock.__enter__(); os._exit(7)"
-            )
-            crashed = subprocess.run([sys.executable, "-c", code, str(destination)], timeout=10)
-            self.assertEqual(crashed.returncode, 7)
-            with patch("smx.maintenance.LOCK_TIMEOUT", 0):
-                self.assertFalse(recover_backend(destination=destination)["recovered"])
+            context = multiprocessing.get_context("spawn")
+            ready, release = context.Event(), context.Event()
+            process = context.Process(target=_hold_lock, args=(destination, ready, release))
+            process.start()
+            try:
+                self.assertTrue(ready.wait(10), "child never acquired the lock")
+                process.terminate()
+                process.join(10)
+                self.assertFalse(process.is_alive())
+                self.assertNotEqual(process.exitcode, 0)
+                with patch("smx.maintenance.LOCK_TIMEOUT", 0):
+                    self.assertFalse(recover_backend(destination=destination)["recovered"])
+            finally:
+                if process.is_alive():
+                    process.terminate()
+                    process.join(5)
+                process.close()
 
     def test_transient_replace_lock_is_retried(self):
         versions = {b"new": "1.5.93", b"old": "1.5.80"}

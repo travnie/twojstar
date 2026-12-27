@@ -13,10 +13,11 @@ import subprocess
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 from . import __version__
 from .paths import (
@@ -333,16 +334,15 @@ def _recover_transaction(destination: Path) -> None:
     if not _exists_strict(root):
         return
     incoming, backup, ready = _transaction_paths(destination)
-    if _exists_strict(ready) and not _exists_strict(incoming):
+    if _exists_strict(ready) and not _exists_strict(incoming) and _exists_strict(backup):
         # Atomic replacement consumed incoming; do not discard the only old binary.
-        if _exists_strict(backup):
-            try:
-                _retry_file(lambda: os.replace(backup, previous_backend_path(destination)), "publish rollback copy")
-            except (OSError, RuntimeError) as exc:
-                raise RuntimeError(
-                    f"backend already replaced, but rollback copy is pending in {root}; "
-                    f"close the backend and run `smx backend recover`: {exc}"
-                ) from exc
+        try:
+            _retry_file(lambda: os.replace(backup, previous_backend_path(destination)), "publish rollback copy")
+        except (OSError, RuntimeError) as exc:
+            raise RuntimeError(
+                f"backend already replaced, but rollback copy is pending in {root}; "
+                f"close the backend and run `smx backend recover`: {exc}"
+            ) from exc
     # Remove the marker before deleting staging, so interrupted cleanup cannot
     # make an uncommitted transaction look committed.
     _retry_file(lambda: ready.unlink(missing_ok=True), "clear backend transaction marker")
