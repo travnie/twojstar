@@ -349,6 +349,22 @@ def _recover_transaction(destination: Path) -> None:
     _retry_file(lambda: shutil.rmtree(root), "clean backend transaction")
 
 
+@contextmanager
+def _backend_transaction(destination: Path) -> Iterator[Path]:
+    incoming, _, _ = _transaction_paths(destination)
+    incoming.parent.mkdir(mode=0o700)
+    try:
+        yield incoming
+    except BaseException:
+        # Keep recoverable staging on cleanup failure, preserving the original error.
+        try:
+            _recover_transaction(destination)
+        except (OSError, RuntimeError):
+            pass
+        raise
+    _recover_transaction(destination)
+
+
 def _current_version(destination: Path, version_reader: Callable[[str | Path], str]) -> str | None:
     if not _exists_strict(destination):
         return None
@@ -396,9 +412,7 @@ def install_backend(
                 "path": str(destination), "reason": "already current",
             }
 
-        incoming, _, _ = _transaction_paths(destination)
-        incoming.parent.mkdir(mode=0o700)
-        try:
+        with _backend_transaction(destination) as incoming:
             temporary = download_release_asset(release, incoming, opener=opener)
             downloaded = version_reader(temporary)
             if compare_versions(downloaded, release.version) != 0:
@@ -407,15 +421,6 @@ def install_backend(
                 )
             _retry_file(lambda: os.replace(temporary, incoming), "stage verified backend")
             _commit_transaction(destination, current)
-        except BaseException:
-            # Leave recoverable staging on cleanup failure, preserving the original error.
-            try:
-                _recover_transaction(destination)
-            except (OSError, RuntimeError):
-                pass
-            raise
-        _recover_transaction(destination)
-
         return {
             "updated": True, "previous": current, "current": release.version,
             "latest": release.version, "path": str(destination), "asset": release.asset.name,
@@ -437,18 +442,9 @@ def rollback_backend(
             raise RuntimeError("no previous backend kept; use `smx backend update --version X`")
         target = version_reader(previous)
         current = _current_version(destination, version_reader)
-        incoming, _, _ = _transaction_paths(destination)
-        incoming.parent.mkdir(mode=0o700)
-        try:
+        with _backend_transaction(destination) as incoming:
             _retry_file(lambda: shutil.copy2(previous, incoming), "stage previous backend")
             _commit_transaction(destination, current)
-        except BaseException:
-            try:
-                _recover_transaction(destination)
-            except (OSError, RuntimeError):
-                pass
-            raise
-        _recover_transaction(destination)
         return {"previous": current, "current": target, "path": str(destination)}
 
 

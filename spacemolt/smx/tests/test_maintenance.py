@@ -493,17 +493,23 @@ class MaintenanceTests(unittest.TestCase):
             self.assertEqual(previous_backend_path(destination).read_bytes(), b"older")
             self.assertFalse(recover_backend(destination=destination)["recovered"])
 
+    @staticmethod
+    def _stage_interrupted_transaction(destination, *, committed=False):
+        incoming, backup, ready = _transaction_paths(destination)
+        incoming.parent.mkdir()
+        if not committed:
+            incoming.write_bytes(b"new")
+        backup.write_bytes(b"old" if committed else b"current")
+        ready.touch()
+        return incoming, backup, ready
+
     def test_crash_recovery_discards_uncommitted_transaction(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "spacemolt"
             destination.write_bytes(b"current")
             previous = previous_backend_path(destination)
             previous.write_bytes(b"older")
-            incoming, backup, ready = _transaction_paths(destination)
-            incoming.parent.mkdir()
-            incoming.write_bytes(b"new")
-            backup.write_bytes(b"current")
-            ready.touch()
+            incoming, _, _ = self._stage_interrupted_transaction(destination)
             self.assertTrue(recover_backend(destination=destination)["recovered"])
             self.assertEqual(destination.read_bytes(), b"current")
             self.assertEqual(previous.read_bytes(), b"older")
@@ -516,11 +522,7 @@ class MaintenanceTests(unittest.TestCase):
             destination.write_bytes(b"current")
             previous = previous_backend_path(destination)
             previous.write_bytes(b"older")
-            incoming, backup, ready = _transaction_paths(destination)
-            incoming.parent.mkdir()
-            incoming.write_bytes(b"new")
-            backup.write_bytes(b"current")
-            ready.touch()
+            incoming, _, ready = self._stage_interrupted_transaction(destination)
 
             def locked_stat(path, *args, **kwargs):
                 if path == incoming:
@@ -540,10 +542,7 @@ class MaintenanceTests(unittest.TestCase):
             destination.write_bytes(b"new")
             previous = previous_backend_path(destination)
             previous.write_bytes(b"older")
-            incoming, backup, ready = _transaction_paths(destination)
-            incoming.parent.mkdir()
-            backup.write_bytes(b"old")
-            ready.touch()
+            incoming, _, _ = self._stage_interrupted_transaction(destination, committed=True)
             result = install_backend(
                 destination=destination, release=self._release("1.5.93", b"new"),
                 version_reader=lambda p: "1.5.93",
