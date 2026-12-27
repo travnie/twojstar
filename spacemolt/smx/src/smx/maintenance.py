@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import errno
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -8,11 +10,13 @@ import re
 import shutil
 import stat
 import subprocess
+import time
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from . import __version__
 from .paths import (
@@ -31,6 +35,10 @@ USER_AGENT = f"spacemolt-smx/{__version__}"
 # Do not call source review a binary smoke test.
 TESTED_BACKEND = "1.5.172"
 SOURCE_REVIEWED_BACKEND = "1.5.172"
+LOCK_TIMEOUT = 10.0
+FILE_RETRY_TIMEOUT = 5.0
+DOWNLOAD_TIMEOUT = 180.0
+RETRY_INTERVAL = 0.1
 
 
 @dataclass(frozen=True)
@@ -99,7 +107,7 @@ def _open_json(url: str, opener: Callable[..., Any] = urllib.request.urlopen) ->
         headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
     )
     with opener(request, timeout=10) as response:
-        payload = json.load(response)
+        payload = json.loads(b"".join(_response_chunks(response, 30)))
     if not isinstance(payload, dict):
         raise ValueError("release API returned a non-object payload")
     return payload
@@ -157,6 +165,8 @@ def backend_version(binary: str | Path) -> str:
         [binary_str, "--version"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=15,
     )
@@ -165,6 +175,20 @@ def backend_version(binary: str | Path) -> str:
     if proc.returncode != 0 or not version:
         raise RuntimeError(f"could not verify SpaceMolt backend version: {combined.strip() or proc.returncode}")
     return version
+
+
+def _response_chunks(response: Any, timeout: float) -> Iterator[bytes]:
+    deadline = time.monotonic() + timeout
+    read = getattr(response, "read1", response.read)
+    while True:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("backend HTTP response exceeded its time limit")
+        chunk = read(1024 * 1024)
+        if time.monotonic() >= deadline:
+            raise TimeoutError("backend HTTP response exceeded its time limit")
+        if not chunk:
+            return
+        yield chunk
 
 
 def _download_path(destination: Path) -> Path:
@@ -187,13 +211,12 @@ def download_release_asset(
 
     try:
         with opener(request, timeout=60) as response, temporary.open("wb") as handle:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
+            for chunk in _response_chunks(response, DOWNLOAD_TIMEOUT):
                 handle.write(chunk)
                 hasher.update(chunk)
                 written += len(chunk)
+                if release.asset.size is not None and written > release.asset.size:
+                    raise RuntimeError(f"download exceeds release size for {release.asset.name}")
 
         if release.asset.size is not None and written != release.asset.size:
             raise RuntimeError(
@@ -211,13 +234,124 @@ def download_release_asset(
             mode = temporary.stat().st_mode
             temporary.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         return temporary
-    except Exception:
-        temporary.unlink(missing_ok=True)
+    except BaseException:
+        _discard_download(temporary)
         raise
 
 
 def previous_backend_path(destination: Path) -> Path:
     return destination.with_name(f"{destination.stem}.prev{destination.suffix}")
+
+
+def _file_busy(exc: OSError) -> bool:
+    return (
+        isinstance(exc, PermissionError)
+        or exc.errno in {errno.EAGAIN, errno.EBUSY, errno.ETXTBSY}
+        or getattr(exc, "winerror", None) in {32, 33}
+    )
+
+
+def _retry_file(action: Callable[[], Any], description: str) -> Any:
+    deadline = time.monotonic() + FILE_RETRY_TIMEOUT
+    while True:
+        try:
+            return action()
+        except OSError as exc:
+            if not _file_busy(exc):
+                raise
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    f"{description}: file still locked or inaccessible; close the backend and retry"
+                ) from exc
+            time.sleep(RETRY_INTERVAL)
+
+
+def _discard_download(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass  # do not mask the original failure; transaction cleanup retries later
+
+
+@contextmanager
+def _maintenance_lock(destination: Path) -> Iterator[None]:
+    ensure_private_state_dir(destination.parent)
+    lock = destination.with_name(f".{destination.name}.lock")
+    # Keep the lock inode: unlinking it allows waiters to lock different files.
+    with lock.open("a+b") as handle:
+        deadline = time.monotonic() + LOCK_TIMEOUT
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                if not _file_busy(exc) and exc.errno != errno.EDEADLK:
+                    raise
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("another backend maintenance operation holds the lock; retry later") from exc
+                time.sleep(RETRY_INTERVAL)
+            else:
+                break
+        yield  # closing the handle releases the OS lock, even after a process crash
+
+
+def _transaction_dir(destination: Path) -> Path:
+    return destination.with_name(f".{destination.name}.transaction")
+
+
+def _transaction_paths(destination: Path) -> tuple[Path, Path, Path]:
+    root = _transaction_dir(destination)
+    return root / destination.name, root / previous_backend_path(destination).name, root / "ready"
+
+
+def _recover_transaction(destination: Path) -> None:
+    """Discard uncommitted staging or finish publishing a committed rollback copy."""
+    root = _transaction_dir(destination)
+    if not root.exists():
+        return
+    incoming, backup, ready = _transaction_paths(destination)
+    if ready.is_file() and not incoming.exists():
+        # Atomic replacement consumed incoming; do not discard the only old binary.
+        if backup.exists():
+            try:
+                _retry_file(lambda: os.replace(backup, previous_backend_path(destination)), "publish rollback copy")
+            except (OSError, RuntimeError) as exc:
+                raise RuntimeError(
+                    f"backend already replaced, but rollback copy is pending in {root}; "
+                    f"close the backend and run `smx backend recover`: {exc}"
+                ) from exc
+    # Remove the marker before deleting staging, so interrupted cleanup cannot
+    # make an uncommitted transaction look committed.
+    _retry_file(lambda: ready.unlink(missing_ok=True), "clear backend transaction marker")
+    _retry_file(lambda: shutil.rmtree(root), "clean backend transaction")
+
+
+def _current_version(destination: Path, version_reader: Callable[[str | Path], str]) -> str | None:
+    if not destination.is_file():
+        return None
+    try:
+        return version_reader(destination)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("current backend version check timed out; close the backend and retry") from exc
+    except OSError as exc:
+        if _file_busy(exc):
+            raise RuntimeError("current backend is locked or inaccessible; close it and retry") from exc
+        return None
+    except (RuntimeError, subprocess.SubprocessError):
+        return None
+
+
+def _commit_transaction(destination: Path, current: str | None) -> None:
+    incoming, backup, ready = _transaction_paths(destination)
+    if current is not None:
+        _retry_file(lambda: shutil.copy2(destination, backup), "stage rollback copy")
+    ready.touch(exist_ok=False)
+    _retry_file(lambda: os.replace(incoming, destination), "replace managed backend")
 
 
 def install_backend(
@@ -229,55 +363,45 @@ def install_backend(
     version_reader: Callable[[str | Path], str] = backend_version,
 ) -> dict[str, Any]:
     destination = destination or managed_backend_path()
-    release = release or fetch_release(version, opener=opener)
-    if not release.asset.digest or not release.asset.digest.casefold().startswith("sha256:"):
-        raise RuntimeError(f"release asset {release.asset.name} has no SHA-256 digest; refusing update")
+    with _maintenance_lock(destination):
+        _recover_transaction(destination)
+        release = release or fetch_release(version, opener=opener)
+        if not release.asset.digest or not re.fullmatch(r"sha256:[0-9a-f]{64}", release.asset.digest, re.IGNORECASE):
+            raise RuntimeError(f"release asset {release.asset.name} has no valid SHA-256 digest; refusing update")
 
-    current: str | None = None
-    if destination.is_file():
+        current = _current_version(destination, version_reader)
+        order = None if current is None else compare_versions(current, release.version)
+        if order == 0 or (version is None and order is not None and order > 0):
+            return {
+                "updated": False, "current": current, "latest": release.version,
+                "path": str(destination), "reason": "already current",
+            }
+
+        incoming, _, _ = _transaction_paths(destination)
+        incoming.parent.mkdir(mode=0o700)
         try:
-            current = version_reader(destination)
-        except (OSError, RuntimeError, subprocess.SubprocessError):
-            current = None
+            temporary = download_release_asset(release, incoming, opener=opener)
+            downloaded = version_reader(temporary)
+            if compare_versions(downloaded, release.version) != 0:
+                raise RuntimeError(
+                    f"downloaded backend version {downloaded} does not match release {release.version}"
+                )
+            _retry_file(lambda: os.replace(temporary, incoming), "stage verified backend")
+            _commit_transaction(destination, current)
+        except BaseException:
+            # Leave recoverable staging on cleanup failure, preserving the original error.
+            try:
+                _recover_transaction(destination)
+            except (OSError, RuntimeError):
+                pass
+            raise
+        _recover_transaction(destination)
 
-    order = None if current is None else compare_versions(current, release.version)
-    if order == 0 or (version is None and order is not None and order > 0):
         return {
-            "updated": False,
-            "current": current,
-            "latest": release.version,
-            "path": str(destination),
-            "reason": "already current",
+            "updated": True, "previous": current, "current": release.version,
+            "latest": release.version, "path": str(destination), "asset": release.asset.name,
+            "digest": release.asset.digest,
         }
-
-    temporary = download_release_asset(release, destination, opener=opener)
-    previous = previous_backend_path(destination)
-    staged = previous.with_name(f".{previous.name}.{os.getpid()}.tmp")
-    try:
-        downloaded = version_reader(temporary)
-        if compare_versions(downloaded, release.version) != 0:
-            raise RuntimeError(
-                f"downloaded backend version {downloaded} does not match release {release.version}"
-            )
-        if current is not None:  # unreadable binary is not worth keeping
-            shutil.copy2(destination, staged)
-        os.replace(temporary, destination)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        staged.unlink(missing_ok=True)  # old rollback copy stays valid
-        raise
-    if current is not None:
-        os.replace(staged, previous)
-
-    return {
-        "updated": True,
-        "previous": current,
-        "current": release.version,
-        "latest": release.version,
-        "path": str(destination),
-        "asset": release.asset.name,
-        "digest": release.asset.digest,
-    }
 
 
 def rollback_backend(
@@ -287,29 +411,35 @@ def rollback_backend(
 ) -> dict[str, Any]:
     """Swap managed and kept binaries, so a second rollback undoes the first."""
     destination = destination or managed_backend_path()
-    previous = previous_backend_path(destination)
-    if not previous.is_file():
-        raise RuntimeError("no previous backend kept; use `smx backend update --version X`")
-    target = version_reader(previous)
-
-    current: str | None = None
-    if destination.is_file():
+    with _maintenance_lock(destination):
+        _recover_transaction(destination)
+        previous = previous_backend_path(destination)
+        if not previous.is_file():
+            raise RuntimeError("no previous backend kept; use `smx backend update --version X`")
+        target = version_reader(previous)
+        current = _current_version(destination, version_reader)
+        incoming, _, _ = _transaction_paths(destination)
+        incoming.parent.mkdir(mode=0o700)
         try:
-            current = version_reader(destination)
-        except (OSError, RuntimeError, subprocess.SubprocessError):
-            current = None
+            _retry_file(lambda: shutil.copy2(previous, incoming), "stage previous backend")
+            _commit_transaction(destination, current)
+        except BaseException:
+            try:
+                _recover_transaction(destination)
+            except (OSError, RuntimeError):
+                pass
+            raise
+        _recover_transaction(destination)
+        return {"previous": current, "current": target, "path": str(destination)}
 
-    swap = previous.with_name(f".{previous.name}.{os.getpid()}.swap")
-    try:
-        if current is not None:
-            shutil.copy2(destination, swap)
-        os.replace(previous, destination)
-    except Exception:
-        swap.unlink(missing_ok=True)
-        raise
-    if current is not None:
-        os.replace(swap, previous)  # on failure swap is the only copy, so it stays
-    return {"previous": current, "current": target, "path": str(destination)}
+
+def recover_backend(*, destination: Path | None = None) -> dict[str, Any]:
+    """Recover without downloading or accidentally reversing a completed swap."""
+    destination = destination or managed_backend_path()
+    with _maintenance_lock(destination):
+        pending = _transaction_dir(destination).exists()
+        _recover_transaction(destination)
+        return {"recovered": pending, "path": str(destination)}
 
 
 def backend_status(*, online: bool = True) -> dict[str, Any]:
@@ -331,6 +461,7 @@ def backend_status(*, online: bool = True) -> dict[str, Any]:
         "resolved": resolved,
         "managed": str(managed),
         "managed_exists": managed.is_file(),
+        "maintenance_pending": _transaction_dir(managed).exists(),
         "current": current,
         "tested": TESTED_BACKEND,
         "source_reviewed": SOURCE_REVIEWED_BACKEND,
@@ -338,10 +469,13 @@ def backend_status(*, online: bool = True) -> dict[str, Any]:
         "error": error,
     }
     if online:
-        latest = fetch_release()
-        payload["latest"] = latest.version
-        payload["asset"] = latest.asset.name
-        payload["update_available"] = current is None or compare_versions(current, latest.version) < 0
+        try:
+            latest = fetch_release()
+            payload["latest"] = latest.version
+            payload["asset"] = latest.asset.name
+            payload["update_available"] = current is None or compare_versions(current, latest.version) < 0
+        except (OSError, RuntimeError, ValueError, http.client.HTTPException) as exc:
+            payload["check_error"] = str(exc)
     return payload
 
 
@@ -374,6 +508,19 @@ def doctor_report(*, online: bool = False) -> dict[str, Any]:
         },
     ]
 
+    if backend.get("maintenance_pending"):
+        checks.append({
+            "name": "backend maintenance",
+            "ok": True,
+            "warning": True,
+            "detail": "transaction active or interrupted; run `smx backend recover` when idle",
+        })
+    if backend.get("check_error"):
+        checks.append({
+            "name": "backend release check",
+            "ok": False,
+            "detail": backend["check_error"],
+        })
     if backend.get("newer_than_tested"):
         advice = (
             "`smx backend rollback` undoes the last update"

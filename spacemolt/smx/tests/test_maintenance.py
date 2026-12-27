@@ -3,12 +3,16 @@ import io
 import json
 import os
 import tempfile
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from smx.maintenance import (
     backend_status,
+    _maintenance_lock,
+    _transaction_paths,
     ReleaseAsset,
     ReleaseInfo,
     compare_versions,
@@ -19,6 +23,7 @@ from smx.maintenance import (
     parse_backend_version,
     platform_asset_name,
     previous_backend_path,
+    recover_backend,
     rollback_backend,
 )
 
@@ -327,7 +332,7 @@ class MaintenanceTests(unittest.TestCase):
 
             rollback_backend(destination=destination, version_reader=reader)
             self.assertEqual(destination.read_bytes(), b"new")
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["spacemolt", "spacemolt.prev"])
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [".spacemolt.lock", "spacemolt", "spacemolt.prev"])
 
     def test_failed_replace_keeps_old_rollback_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -343,7 +348,7 @@ class MaintenanceTests(unittest.TestCase):
                     version_reader=lambda path: "1.5.93" if Path(path).read_bytes() == b"fresh" else "1.5.80",
                 )
             self.assertEqual(previous_backend_path(destination).read_bytes(), b"older")
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["spacemolt", "spacemolt.prev"])
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [".spacemolt.lock", "spacemolt", "spacemolt.prev"])
 
     def test_interrupted_rollback_keeps_only_copy_of_current(self):
         real_replace = os.replace
@@ -360,13 +365,179 @@ class MaintenanceTests(unittest.TestCase):
             destination = Path(tmp) / "spacemolt"
             destination.write_bytes(b"new")
             previous_backend_path(destination).write_bytes(b"old")
-            with patch("smx.maintenance.os.replace", side_effect=replace), self.assertRaises(OSError):
+            with patch("smx.maintenance.os.replace", side_effect=replace), self.assertRaisesRegex(RuntimeError, "rollback copy is pending"):
                 rollback_backend(
                     destination=destination,
                     version_reader=lambda path: versions[Path(path).read_bytes()],
                 )
             self.assertEqual(destination.read_bytes(), b"old")
             self.assertEqual(Path(calls[1]).read_bytes(), b"new")
+            self.assertTrue(recover_backend(destination=destination)["recovered"])
+            self.assertEqual(previous_backend_path(destination).read_bytes(), b"new")
+            self.assertFalse(recover_backend(destination=destination)["recovered"])
+            rollback_backend(destination=destination, version_reader=lambda path: versions[Path(path).read_bytes()])
+            self.assertEqual(destination.read_bytes(), b"new")
+
+    def test_lock_excludes_another_process_and_is_reusable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            code = (
+                "from pathlib import Path; import sys; "
+                "import smx.maintenance as m; m.LOCK_TIMEOUT = 0; "
+                "with_lock = m._maintenance_lock(Path(sys.argv[1])); "
+                "with_lock.__enter__(); with_lock.__exit__(None, None, None)"
+            )
+            with _maintenance_lock(destination):
+                blocked = subprocess.run(
+                    [sys.executable, "-c", code, str(destination)],
+                    capture_output=True, text=True, timeout=10,
+                )
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("holds the lock", blocked.stderr)
+            unlocked = subprocess.run(
+                [sys.executable, "-c", code, str(destination)],
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(unlocked.returncode, 0, unlocked.stderr)
+
+    def test_lock_releases_after_process_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            code = (
+                "from pathlib import Path; import sys, os; "
+                "from smx.maintenance import _maintenance_lock; "
+                "lock = _maintenance_lock(Path(sys.argv[1])); "
+                "lock.__enter__(); os._exit(7)"
+            )
+            crashed = subprocess.run([sys.executable, "-c", code, str(destination)], timeout=10)
+            self.assertEqual(crashed.returncode, 7)
+            with patch("smx.maintenance.LOCK_TIMEOUT", 0):
+                self.assertFalse(recover_backend(destination=destination)["recovered"])
+
+    def test_transient_replace_lock_is_retried(self):
+        versions = {b"new": "1.5.93", b"old": "1.5.80"}
+        real_replace = os.replace
+        attempts = 0
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"old")
+
+            def replace(source, target):
+                nonlocal attempts
+                if Path(target) == destination:
+                    attempts += 1
+                    if attempts == 1:
+                        raise PermissionError("sharing violation")
+                real_replace(source, target)
+
+            with patch("smx.maintenance.os.replace", side_effect=replace), patch("smx.maintenance.time.sleep"):
+                result = install_backend(
+                    destination=destination, release=self._release("1.5.93", b"new"),
+                    opener=lambda *a, **k: Response(b"new"),
+                    version_reader=lambda p: versions[Path(p).read_bytes()],
+                )
+            self.assertTrue(result["updated"])
+            self.assertEqual(attempts, 2)
+            self.assertEqual(previous_backend_path(destination).read_bytes(), b"old")
+
+    def test_persistent_replace_lock_preserves_both_versions(self):
+        versions = {b"new": "1.5.93", b"old": "1.5.80"}
+        real_replace = os.replace
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"old")
+            previous_backend_path(destination).write_bytes(b"older")
+
+            def replace(source, target):
+                if Path(target) == destination:
+                    raise PermissionError("sharing violation")
+                real_replace(source, target)
+
+            with patch("smx.maintenance.os.replace", side_effect=replace), \
+                 patch("smx.maintenance.FILE_RETRY_TIMEOUT", 0), \
+                 self.assertRaisesRegex(RuntimeError, "still locked"):
+                install_backend(
+                    destination=destination, release=self._release("1.5.93", b"new"),
+                    opener=lambda *a, **k: Response(b"new"),
+                    version_reader=lambda p: versions[Path(p).read_bytes()],
+                )
+            self.assertEqual(destination.read_bytes(), b"old")
+            self.assertEqual(previous_backend_path(destination).read_bytes(), b"older")
+            self.assertFalse(recover_backend(destination=destination)["recovered"])
+
+    def test_crash_recovery_discards_uncommitted_transaction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+            previous = previous_backend_path(destination)
+            previous.write_bytes(b"older")
+            incoming, backup, ready = _transaction_paths(destination)
+            incoming.parent.mkdir()
+            incoming.write_bytes(b"new")
+            backup.write_bytes(b"current")
+            ready.touch()
+            self.assertTrue(recover_backend(destination=destination)["recovered"])
+            self.assertEqual(destination.read_bytes(), b"current")
+            self.assertEqual(previous.read_bytes(), b"older")
+            self.assertFalse(incoming.parent.exists())
+
+    def test_install_recovers_committed_transaction_before_current_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"new")
+            previous = previous_backend_path(destination)
+            previous.write_bytes(b"older")
+            incoming, backup, ready = _transaction_paths(destination)
+            incoming.parent.mkdir()
+            backup.write_bytes(b"old")
+            ready.touch()
+            result = install_backend(
+                destination=destination, release=self._release("1.5.93", b"new"),
+                version_reader=lambda p: "1.5.93",
+                opener=lambda *a, **k: self.fail("already current; no asset download"),
+            )
+            self.assertFalse(result["updated"])
+            self.assertEqual(previous.read_bytes(), b"old")
+            self.assertFalse(incoming.parent.exists())
+
+    def test_download_timeout_preserves_current_and_previous(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+            previous = previous_backend_path(destination)
+            previous.write_bytes(b"older")
+            with patch("smx.maintenance.DOWNLOAD_TIMEOUT", 0), self.assertRaises(TimeoutError):
+                install_backend(
+                    destination=destination, release=self._release("1.5.93", b"new"),
+                    opener=lambda *a, **k: Response(b"new"),
+                    version_reader=lambda p: "1.5.80",
+                )
+            self.assertEqual(destination.read_bytes(), b"current")
+            self.assertEqual(previous.read_bytes(), b"older")
+            self.assertFalse(_transaction_paths(destination)[0].parent.exists())
+
+    def test_version_probe_timeout_preserves_backend(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+            with self.assertRaisesRegex(RuntimeError, "version check timed out"):
+                install_backend(
+                    destination=destination, release=self._release("1.5.93", b"new"),
+                    opener=lambda *a, **k: self.fail("should not download"),
+                    version_reader=lambda p: (_ for _ in ()).throw(subprocess.TimeoutExpired("backend", 15)),
+                )
+            self.assertEqual(destination.read_bytes(), b"current")
+
+    def test_online_check_failure_preserves_local_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+            with patch("smx.maintenance.resolve_backend", return_value=str(destination)), \
+                 patch("smx.maintenance.backend_version", return_value="1.5.80"), \
+                 patch("smx.maintenance.fetch_release", side_effect=TimeoutError("offline")):
+                result = backend_status()
+            self.assertEqual(result["current"], "1.5.80")
+            self.assertEqual(result["check_error"], "offline")
 
     def test_doctor_offers_rollback_only_when_copy_exists(self):
         def advice(kept, override=None):
