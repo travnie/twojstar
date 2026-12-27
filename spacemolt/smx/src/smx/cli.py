@@ -715,7 +715,10 @@ def _backend_status(ns: argparse.Namespace) -> int:
         if payload.get("error"):
             print(f"error     {payload['error']}")
         if payload.get("maintenance_pending"):
-            print("warning   backend maintenance active or interrupted; run `smx backend recover` when idle")
+            if payload.get("maintenance_error"):
+                print(f"warning   backend maintenance state inaccessible: {payload['maintenance_error']}")
+            else:
+                print("warning   backend maintenance active or interrupted; run `smx backend recover` when idle")
         if ns.action == "check":
             if payload.get("check_error"):
                 print(f"check error: {payload['check_error']}")

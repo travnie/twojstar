@@ -87,6 +87,11 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(release.asset.digest, "sha256:abc")
         self.assertEqual(release.asset.size, 123)
 
+    def test_release_manifest_size_limit(self):
+        with patch("smx.maintenance.RELEASE_RESPONSE_MAX_BYTES", 8), \
+             self.assertRaisesRegex(RuntimeError, "exceeded its size limit"):
+            fetch_release(opener=lambda *a, **k: Response(b" " * 9))
+
     def test_download_verifies_sha256_and_size(self):
         data = b"official-client"
         digest = hashlib.sha256(data).hexdigest()
@@ -587,6 +592,27 @@ class MaintenanceTests(unittest.TestCase):
                     version_reader=lambda p: (_ for _ in ()).throw(subprocess.TimeoutExpired("backend", 15)),
                 )
             self.assertEqual(destination.read_bytes(), b"current")
+
+    def test_status_reports_inaccessible_transaction_state(self):
+        real_stat = Path.stat
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "spacemolt"
+            destination.write_bytes(b"current")
+            transaction = _transaction_paths(destination)[0].parent
+
+            def locked_stat(path, *args, **kwargs):
+                if path == transaction:
+                    raise PermissionError("locked transaction")
+                return real_stat(path, *args, **kwargs)
+
+            with patch("smx.maintenance.managed_backend_path", return_value=destination), \
+                 patch("smx.maintenance.resolve_backend", return_value=str(destination)), \
+                 patch("smx.maintenance.backend_version", return_value="1.5.80"), \
+                 patch.object(Path, "stat", locked_stat):
+                result = backend_status(online=False)
+            self.assertTrue(result["maintenance_pending"])
+            self.assertIn("locked transaction", result["maintenance_error"])
+            self.assertEqual(result["current"], "1.5.80")
 
     def test_online_check_failure_preserves_local_status(self):
         with tempfile.TemporaryDirectory() as tmp:
