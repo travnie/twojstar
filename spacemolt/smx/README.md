@@ -210,7 +210,7 @@ smx backend recover
 
 Managed updates only use official `SpaceMolt/client-v2` releases: before replacing the backend, smx selects the matching asset, requires its published SHA-256 digest, verifies the download, executes `--version`, then replaces the binary atomically. An explicit `SMX_BACKEND` override is never silently replaced.
 
-Each update keeps the replaced working binary next to the managed one; `rollback` swaps the two, so running it twice undoes it. `update --version X` installs that exact official release, including downgrades; plain `update` only moves forward.
+Each update keeps the replaced version-verified binary next to the managed one (if verification fails, the existing rollback copy is preserved); `rollback` swaps the two, so running it twice undoes it. `update --version X` installs that exact official release, including downgrades; plain `update` only moves forward.
 
 Updates, rollbacks and recovery share a cross-process file lock (10 s wait). Temporary file locks are retried for up to 5 s per operation; HTTP responses and version probes have bounded timeouts. Close running backend processes if replacement remains blocked. The active binary is never removed before its replacement is ready.
 

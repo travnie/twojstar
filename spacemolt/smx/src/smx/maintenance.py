@@ -38,6 +38,7 @@ SOURCE_REVIEWED_BACKEND = "1.5.172"
 LOCK_TIMEOUT = 10.0
 FILE_RETRY_TIMEOUT = 5.0
 DOWNLOAD_TIMEOUT = 180.0
+RELEASE_RESPONSE_MAX_BYTES = 5 * 1024 * 1024
 RETRY_INTERVAL = 0.1
 
 
@@ -107,7 +108,7 @@ def _open_json(url: str, opener: Callable[..., Any] = urllib.request.urlopen) ->
         headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT},
     )
     with opener(request, timeout=10) as response:
-        payload = json.loads(b"".join(_response_chunks(response, 30)))
+        payload = json.loads(b"".join(_response_chunks(response, 30, max_bytes=RELEASE_RESPONSE_MAX_BYTES)))
     if not isinstance(payload, dict):
         raise ValueError("release API returned a non-object payload")
     return payload
@@ -177,8 +178,9 @@ def backend_version(binary: str | Path) -> str:
     return version
 
 
-def _response_chunks(response: Any, timeout: float) -> Iterator[bytes]:
+def _response_chunks(response: Any, timeout: float, *, max_bytes: int | None = None) -> Iterator[bytes]:
     deadline = time.monotonic() + timeout
+    received = 0
     read = getattr(response, "read1", response.read)
     while True:
         if time.monotonic() >= deadline:
@@ -188,6 +190,9 @@ def _response_chunks(response: Any, timeout: float) -> Iterator[bytes]:
             raise TimeoutError("backend HTTP response exceeded its time limit")
         if not chunk:
             return
+        received += len(chunk)
+        if max_bytes is not None and received > max_bytes:
+            raise RuntimeError("backend HTTP response exceeded its size limit")
         yield chunk
 
 
@@ -471,17 +476,26 @@ def backend_status(*, online: bool = True) -> dict[str, Any]:
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         error = str(exc)
 
+    maintenance_error: str | None = None
+    try:
+        maintenance_pending = _exists_strict(_transaction_dir(managed))
+    except OSError as exc:
+        maintenance_pending = True  # cannot rule out an interrupted transaction
+        maintenance_error = str(exc)
+
     payload: dict[str, Any] = {
         "resolved": resolved,
         "managed": str(managed),
         "managed_exists": managed.is_file(),
-        "maintenance_pending": _transaction_dir(managed).exists(),
+        "maintenance_pending": maintenance_pending,
         "current": current,
         "tested": TESTED_BACKEND,
         "source_reviewed": SOURCE_REVIEWED_BACKEND,
         "newer_than_tested": current is not None and compare_versions(current, TESTED_BACKEND) > 0,
         "error": error,
     }
+    if maintenance_error is not None:
+        payload["maintenance_error"] = maintenance_error
     if online:
         try:
             latest = fetch_release()
@@ -527,7 +541,11 @@ def doctor_report(*, online: bool = False) -> dict[str, Any]:
             "name": "backend maintenance",
             "ok": True,
             "warning": True,
-            "detail": "transaction active or interrupted; run `smx backend recover` when idle",
+            "detail": (
+                f"transaction state inaccessible: {backend['maintenance_error']}"
+                if backend.get("maintenance_error")
+                else "transaction active or interrupted; run `smx backend recover` when idle"
+            ),
         })
     if backend.get("check_error"):
         checks.append({
