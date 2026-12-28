@@ -54,11 +54,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out VST3 SDK 3.8.0
+      - name: Check out VST3 SDK 3.8.1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: steinbergmedia/vst3sdk
-          ref: 9fad9770f2ae8542ab1a548a68c1ad1ac690abe0
+          ref: 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
           path: vst3sdk
           submodules: recursive
           persist-credentials: false

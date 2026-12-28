@@ -166,7 +166,7 @@ cmake --build addons/audacity/vst3/build-sdk --config Release \
   --target TravnyAutoDeclip TravnySmartTransition
 ```
 
-CI pins Steinberg VST3 SDK **3.8.0** by commit and checks its submodules recursively on both Windows and Linux. VSTGUI and SDK examples are disabled because neither effect needs them.
+CI pins Steinberg VST3 SDK **3.8.1** by commit and checks its submodules recursively on both Windows and Linux. VSTGUI and SDK examples are disabled because neither effect needs them.
 
 ## Product rules
 
