@@ -12,7 +12,7 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 | `/feed.atom` | All change events, including weather, air quality and IMGW alerts |
 | `/warnings.atom` | IMGW alerts |
 | `/events/:id` | Readable, permanent-while-retained page for an individual Atom event |
-| `/state.json` | Ensemble, warnings, air quality, station reference |
+| `/state.json` | Ensemble, 7-day forecast, warnings, air quality, station reference |
 | `/healthz` | 503 for stale/unhealthy **current** cycle; forecast health reported separately in JSON body |
 
 - Atom feeds expose strong ETags and revision-aware Last-Modified validators for conditional requests. Last-Modified for legacy warning records may be absent until the next KV update; ETags remain authoritative.
@@ -27,7 +27,7 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 
 ## Schedule / behavior
 
-- `0 */2 * * *`: current observations, air quality and IMGW warnings. `0 5 * * *`: forecast revisions.
+- `0 */2 * * *`: current observations, air quality and IMGW warnings. `0 5 * * *`: 7-day forecast (`state:forecast`, every successful run) and forecast revisions (`baseline:forecast`, only on a revision).
 - Ensemble: median and spread. Change triggers include ≥3 °C, rain start/stop, major forecast revision. OpenWeather 3-hour slots use `Europe/Warsaw` days.
 - IMGW meteo limited to powiat `1203`, hydro to Małopolskie. Partial outages preserve still-valid alerts and **never fabricate an alert-cleared event**. Station readings are reference only, not blended.
 - Read-only HTTP paths; scheduled events own KV writes. Quotas cap refresh frequency.

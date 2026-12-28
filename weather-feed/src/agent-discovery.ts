@@ -7,7 +7,7 @@ const SKILL = [
   "",
   "# Kościelec Weather",
   "",
-  "- GET " + BASE + "/state.json for the latest published ensemble, warnings, air quality and station reference.",
+  "- GET " + BASE + "/state.json for the latest published ensemble, 7-day forecast (forecast.days), warnings, air quality and station reference.",
   "- GET " + BASE + "/healthz to check the freshness of the current update (503 means stale/degraded).",
   "- GET " + BASE + "/feed.atom for significant weather changes; /warnings.atom for IMGW warning changes.",
   "- In a WebMCP-capable browser, use read_weather_state on the site's open page.",

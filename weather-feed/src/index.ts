@@ -9,7 +9,7 @@ import {
   fetchOpenMeteoAirQuality, fetchOpenWeather, fetchPirateWeather, fetchVisualCrossing, fetchXweather,
 } from "./sources";
 import type {
-  AirQuality, CurrentState, DayEnsemble, Ensemble, FeedEntry, Reading, SourceId, Warning,
+  AirQuality, CurrentState, DayEnsemble, Ensemble, FeedEntry, ForecastState, Reading, SourceId, Warning,
 } from "./types";
 import { reconcileWarnings } from "./warnings";
 import { WEBMCP_SCRIPT } from "./webmcp";
@@ -104,7 +104,7 @@ The dashboard combines several weather sources instead of presenting a single-pr
 const LLMS_RESOURCES = `## Resources
 
 - [Dashboard](${SITE_ORIGIN}/index.md): Markdown description of the local weather dashboard.
-- [Current state JSON](${SITE_ORIGIN}/state.json): machine-readable current ensemble.
+- [Current state JSON](${SITE_ORIGIN}/state.json): machine-readable current ensemble and 7-day forecast.
 - [Weather changes feed](${SITE_ORIGIN}/feed.atom): Atom feed of meaningful changes.
 - [IMGW warnings feed](${SITE_ORIGIN}/warnings.atom): warning-only Atom feed.
 - [ARD manifest](${SITE_ORIGIN}/.well-known/ard.json): public agent resources.
@@ -151,6 +151,7 @@ const K = {
   baselineAir: "baseline:air",
   warnings: "warnings:active",
   current: "state:current",
+  forecast: "state:forecast",
   lastGood: "lastgood:current",
   statusCurrent: "status:current",
   statusForecast: "status:forecast",
@@ -183,6 +184,18 @@ interface PendingForecast {
 
 async function load<T>(env: Env, key: string): Promise<T | null> {
   return env.WEATHER_KV.get(key, "json") as Promise<T | null>;
+}
+
+/** Upcoming days only, so a stalled forecast cycle shrinks instead of showing the past. */
+async function loadForecast(env: Env): Promise<ForecastState> {
+  const stored = await load<ForecastState>(env, K.forecast);
+  // Before the first cycle writes state:forecast: the baseline differs only below revision thresholds.
+  const days = stored?.days ?? (await load<DayEnsemble[]>(env, K.baselineForecast)) ?? [];
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: CONFIG.tz }).format(new Date());
+  return {
+    updatedAt: stored?.updatedAt ?? null,
+    days: days.filter((day) => day.date >= today).slice(0, CONFIG.forecastDays),
+  };
 }
 
 interface EntriesMetadata {
@@ -386,6 +399,8 @@ async function runForecast(env: Env): Promise<void> {
   }
 
   const next = buildDayEnsembles(perSource);
+  const forecast: ForecastState = { updatedAt: new Date().toISOString(), days: next };
+  await env.WEATHER_KV.put(K.forecast, JSON.stringify(forecast));
   const prev = await load<DayEnsemble[]>(env, K.baselineForecast);
   const entry = forecastRevision(prev, next);
   if (entry) {
@@ -468,8 +483,8 @@ export default {
         ), req, updated);
       }
       case "/state.json": {
-        const state = await load<CurrentState>(env, K.current);
-        return json({ place: CONFIG.place, ...state, entryCount: entries.length });
+        const [state, forecast] = await Promise.all([load<CurrentState>(env, K.current), loadForecast(env)]);
+        return json({ place: CONFIG.place, ...state, forecast, entryCount: entries.length });
       }
       case "/healthz": {
         const [current, forecast] = await Promise.all([
@@ -481,8 +496,8 @@ export default {
         return json({ ok: healthy, entries: entries.length, current, forecast, currentAgeMs }, healthy ? 200 : 503);
       }
       case "/": {
-        const state = await load<CurrentState>(env, K.current);
-        return new Response(renderPage(SITE_ORIGIN, state, entries), {
+        const [state, forecast] = await Promise.all([load<CurrentState>(env, K.current), loadForecast(env)]);
+        return new Response(renderPage(SITE_ORIGIN, state, entries, forecast), {
           headers: {
             "content-type": "text/html; charset=utf-8",
             "cache-control": "public, max-age=300, stale-while-revalidate=600",

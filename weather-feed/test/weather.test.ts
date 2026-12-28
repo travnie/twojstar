@@ -605,3 +605,63 @@ test("agent discovery describes real local weather endpoints and hashes the skil
   const denied = await worker.fetch(new Request(base + "/openapi.json", { method: "POST" }), {} as Env);
   assert.equal(denied.status, 405);
 });
+
+const day = (date: string, tMax: number) => {
+  const stat = (median: number | null) => ({ median, min: median, max: median === null ? null : median + 2, n: median === null ? 0 : 5 });
+  return {
+    date, tMaxC: stat(tMax), tMinC: stat(tMax - 5), precipMm: stat(1), precipProb: stat(40), uvMax: stat(null),
+    condition: "rain" as const, sources: ["openmeteo" as const],
+  };
+};
+const warsawDate = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" })
+  .format(Date.now() + offset * 86_400_000);
+const kvEnv = (store: Map<string, string>) => ({
+  WEATHER_KV: {
+    get: async (key: string) => store.has(key) ? JSON.parse(store.get(key)!) : null,
+    put: async (key: string, value: string) => { store.set(key, value); },
+    delete: async (key: string) => { store.delete(key); },
+  },
+}) as unknown as Env;
+
+test("dashboard and state.json publish upcoming forecast days only", async () => {
+  const days = [day(warsawDate(-1), -9), ...Array.from({ length: 9 }, (_, i) => day(warsawDate(i), 10 + i))];
+  const env = kvEnv(new Map([["state:forecast", JSON.stringify({ updatedAt: "2026-12-28T05:00:10.000Z", days })]]));
+  const state = await (await worker.fetch(new Request("https://weather.bartek.lol/state.json"), env)).json() as
+    { forecast: { updatedAt: string; days: { date: string }[] } };
+  assert.deepEqual(state.forecast.days.map((d) => d.date), days.slice(1, 8).map((d) => d.date));
+  const html = await (await worker.fetch(new Request("https://weather.bartek.lol/"), env)).text();
+  assert.match(html, />dziś<\/time>[\s\S]*<b>10°<\/b> 5°[\s\S]*40%[\s\S]*max 10…12°/);
+  assert.match(html, />jutro<\/time>/);
+  assert.equal(html.match(/<time class="fd"/g)?.length, 7);
+});
+
+test("forecast falls back to the revision baseline and hides when empty", async () => {
+  const baseline = kvEnv(new Map([["baseline:forecast", JSON.stringify([day(warsawDate(1), 4)])]]));
+  assert.match(await (await worker.fetch(new Request("https://weather.bartek.lol/"), baseline)).text(), />jutro<\/time>/);
+  assert.doesNotMatch(renderPage("https://weather.bartek.lol"), /id="forecast"/);
+});
+
+test("forecast cycle stores the latest forecast even without a revision", async () => {
+  const today = warsawDate(0);
+  const store = new Map([["baseline:forecast", JSON.stringify([day(today, 7)])]]);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => String(input).includes("open-meteo.com")
+    ? Response.json({
+      utc_offset_seconds: 3600,
+      daily: {
+        time: [today], temperature_2m_max: [8], temperature_2m_min: [1], precipitation_sum: [0],
+        precipitation_probability_max: [10], uv_index_max: [1], weather_code: [3],
+      },
+    })
+    : new Response("no", { status: 404 })) as typeof fetch;
+  try {
+    let job: Promise<unknown> = Promise.resolve();
+    await worker.scheduled({ cron: "0 5 * * *" } as ScheduledController, kvEnv(store),
+      { waitUntil: (p: Promise<unknown>) => { job = p; } } as unknown as ExecutionContext);
+    await job;
+    assert.equal(JSON.parse(store.get("state:forecast")!).days[0].tMaxC.median, 8);
+    assert.equal(JSON.parse(store.get("baseline:forecast")!)[0].tMaxC.median, 7);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
