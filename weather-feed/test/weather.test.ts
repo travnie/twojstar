@@ -645,7 +645,7 @@ test("forecast cycle stores the latest forecast even without a revision", async 
   const today = warsawDate(0);
   const store = new Map([["baseline:forecast", JSON.stringify([day(today, 7)])]]);
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL) => String(input).includes("open-meteo.com")
+  globalThis.fetch = (async (input: RequestInfo | URL) => new URL(String(input)).hostname === "api.open-meteo.com"
     ? Response.json({
       utc_offset_seconds: 3600,
       daily: {
