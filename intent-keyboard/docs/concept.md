@@ -224,6 +224,7 @@ Open work: one logical slice per PR. Android-first; preserve shared core and nat
 ### P0 — typing, ergonomics and customization
 
 - [x] Selectable layouts: existing Polish QWERTY, English QWERTY, QWERTZ, AZERTY; optional number row (hidden in short windows). Software implementation; physical validation pending.
+- [x] Symbols page (`#+=`) covering all printable ASCII on Android; physical validation pending.
 - [ ] Long-press locale accents and symbols; complete locale-specific coverage (German umlauts/ß and common French accents available directly; remaining French accents pending).
 - [x] Themes: Classic, light, dark, AMOLED, Material You (Android 12+; light/dark fallback), custom background/key/toolbar colors. Automatic foreground contrast; physical validation pending.
 - [x] Built-in fonts: system/Sans/Serif/Monospace, independent key and preview family, key label size. Physical glyph fallback validation pending.

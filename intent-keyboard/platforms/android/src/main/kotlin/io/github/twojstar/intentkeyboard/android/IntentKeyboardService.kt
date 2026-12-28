@@ -424,9 +424,7 @@ class IntentKeyboardService : InputMethodService() {
         themePainter.paint(container, activePalette)
         applyKeyTypography(container)
 
-        pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
-        shiftButton?.isEnabled = characterPage == CharacterPage.LETTERS
-        shiftButton?.text = if (uppercase) "⇧ ON" else "⇧"
+        refreshPageButtons()
     }
 
     private fun keyRow(keys: String): LinearLayout = LinearLayout(this).apply {
@@ -445,7 +443,7 @@ class IntentKeyboardService : InputMethodService() {
             addView(button, weighted(barHeight()))
         }
 
-        shiftButton = keyButton("⇧") { toggleUppercase() }.also { button ->
+        shiftButton = keyButton("⇧") { toggleShift() }.also { button ->
             addView(button, weighted(barHeight()))
         }
 
@@ -552,16 +550,29 @@ class IntentKeyboardService : InputMethodService() {
     private fun toggleCharacterPage() {
         characterPage = when (characterPage) {
             CharacterPage.LETTERS -> CharacterPage.NUMBERS
-            CharacterPage.NUMBERS -> CharacterPage.LETTERS
+            CharacterPage.NUMBERS, CharacterPage.SYMBOLS -> CharacterPage.LETTERS
         }
-        if (characterPage == CharacterPage.NUMBERS) uppercase = false
+        if (characterPage != CharacterPage.LETTERS) uppercase = false
         rebuildCharacterRows()
     }
 
-    private fun toggleUppercase() {
-        if (characterPage != CharacterPage.LETTERS) return
-        uppercase = !uppercase
+    private fun toggleShift() {
+        when (characterPage) {
+            CharacterPage.LETTERS -> uppercase = !uppercase
+            CharacterPage.NUMBERS -> characterPage = CharacterPage.SYMBOLS
+            CharacterPage.SYMBOLS -> characterPage = CharacterPage.NUMBERS
+        }
         rebuildCharacterRows()
+    }
+
+    private fun refreshPageButtons() {
+        pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
+        shiftButton?.isEnabled = true
+        shiftButton?.text = when (characterPage) {
+            CharacterPage.LETTERS -> if (uppercase) "⇧ ON" else "⇧"
+            CharacterPage.NUMBERS -> "#+="
+            CharacterPage.SYMBOLS -> "123"
+        }
     }
 
     private fun append(text: String) {
@@ -946,9 +957,7 @@ class IntentKeyboardService : InputMethodService() {
         modeButton?.text = register.name.lowercase().replaceFirstChar { it.titlecase() }
         revertButton?.isEnabled =
             !sensitiveField && renderedSource == buffer.toString() && renderedText.isNotBlank()
-        pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
-        shiftButton?.isEnabled = characterPage == CharacterPage.LETTERS
-        shiftButton?.text = if (uppercase) "⇧ ON" else "⇧"
+        refreshPageButtons()
         enterButton?.text = enterLabel(activeEditorInfo)
         refreshEngineView()
 

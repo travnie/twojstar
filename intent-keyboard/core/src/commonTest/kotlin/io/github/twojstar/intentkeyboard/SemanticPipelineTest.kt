@@ -224,6 +224,37 @@ class SemanticPipelineTest {
     }
 
     @Test
+    fun everyPrintableAsciiCharacterIsTypeable() {
+        val typeable = listOf(
+            PrototypeKeyboardLayout.layout(CharacterPage.LETTERS),
+            PrototypeKeyboardLayout.layout(CharacterPage.LETTERS, uppercase = true),
+            PrototypeKeyboardLayout.layout(CharacterPage.NUMBERS),
+            PrototypeKeyboardLayout.layout(CharacterPage.SYMBOLS),
+        ).flatMap { it.rows }.joinToString("") + ",."
+
+        for (code in 0x21..0x7E) {
+            val char = code.toChar()
+            assertTrue(char in typeable, "Printable ASCII 0x${code.toString(16)} ($char) not typeable")
+        }
+    }
+
+    @Test
+    fun noLayoutRowHasMoreThanTenKeys() {
+        for (preset in KeyboardLayoutPreset.entries) {
+            for (page in CharacterPage.entries) {
+                for (uppercase in listOf(false, true)) {
+                    for (numberRow in listOf(false, true)) {
+                        PrototypeKeyboardLayout.layoutFor(preset, page, uppercase, numberRow)
+                            .rows.forEach { row ->
+                                assertTrue(row.length <= 10, "Row of ${row.length} keys: $row")
+                            }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun selectableLayoutsPreserveDefaultAndSymbolPage() {
         val homeRow = "asdfghjkl"
         val qwerty = listOf("qwertyuiop", homeRow, "zxcvbnm")
@@ -235,6 +266,7 @@ class SemanticPipelineTest {
         )
         val digitRow = listOf("1234567890")
         val symbols = PrototypeKeyboardLayout.layout(CharacterPage.NUMBERS)
+        val symbolPage = PrototypeKeyboardLayout.layout(CharacterPage.SYMBOLS)
         assertTrue('\'' in symbols.rows.joinToString(""))
         expected.forEach { (preset, rows) ->
             val capitals = rows.map { it.uppercase().replace("ÄÖÜSS", "ÄÖÜẞ") }
@@ -249,6 +281,10 @@ class SemanticPipelineTest {
                     assertEquals(
                         symbols,
                         PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.NUMBERS, uppercase, numberRow),
+                    )
+                    assertEquals(
+                        symbolPage,
+                        PrototypeKeyboardLayout.layoutFor(preset, CharacterPage.SYMBOLS, uppercase, numberRow),
                     )
                 }
             }

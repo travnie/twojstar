@@ -3,6 +3,7 @@ package io.github.twojstar.intentkeyboard
 enum class CharacterPage {
     LETTERS,
     NUMBERS,
+    SYMBOLS,
 }
 
 enum class KeyboardLayoutPreset {
@@ -24,14 +25,20 @@ object PrototypeKeyboardLayout {
 
     private val numbersAndSymbols = listOf(
         "1234567890",
-        ":;!?-_/@'",
-        "€$+%=()",
+        ":;!?-_/@'\"",
+        "€\$+%=()#&*",
+    )
+
+    private val symbolPage = listOf(
+        "[]{}<>\\|~^",
+        "`„”“‘’«»•¿",
+        "–—…£¥°§×÷±",
     )
 
     fun layout(page: CharacterPage, uppercase: Boolean = false): CharacterLayout =
         layoutFor(KeyboardLayoutPreset.POLISH_QWERTY, page, uppercase, false)
 
-    /** Number page independent of preset, case and optional digit row. */
+    /** Number and symbol pages independent of preset, case and optional digit row. */
     fun layoutFor(
         preset: KeyboardLayoutPreset,
         page: CharacterPage,
@@ -39,6 +46,7 @@ object PrototypeKeyboardLayout {
         numberRow: Boolean,
     ): CharacterLayout {
         if (page == CharacterPage.NUMBERS) return CharacterLayout(numbersAndSymbols)
+        if (page == CharacterPage.SYMBOLS) return CharacterLayout(symbolPage)
 
         val letters = when (preset) {
             KeyboardLayoutPreset.POLISH_QWERTY -> polishLetters
