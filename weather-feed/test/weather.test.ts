@@ -613,7 +613,7 @@ const day = (date: string, tMax: number) => {
     condition: "rain" as const, sources: ["openmeteo" as const],
   };
 };
-const warsawDate = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" })
+const warsawDate = (offset: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" })
   .format(Date.now() + offset * 86_400_000);
 const kvEnv = (store: Map<string, string>) => ({
   WEATHER_KV: {

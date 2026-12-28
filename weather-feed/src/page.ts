@@ -179,7 +179,7 @@ function renderDay(day: DayEnsemble, today: string): string {
 
 function renderForecast(forecast: ForecastState | null): string {
   if (!forecast?.days.length) return "";
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: CONFIG.tz }).format(new Date());
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
   const updated = forecast.updatedAt ? ` · aktualizacja ${escapeHtml(formatDate(forecast.updatedAt))}` : "";
   return `<h2>Prognoza</h2>
   <div class="card" id="forecast">

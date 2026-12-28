@@ -191,7 +191,7 @@ async function loadForecast(env: Env): Promise<ForecastState> {
   const stored = await load<ForecastState>(env, K.forecast);
   // Before the first cycle writes state:forecast: the baseline differs only below revision thresholds.
   const days = stored?.days ?? (await load<DayEnsemble[]>(env, K.baselineForecast)) ?? [];
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: CONFIG.tz }).format(new Date());
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
   return {
     updatedAt: stored?.updatedAt ?? null,
     days: days.filter((day) => day.date >= today).slice(0, CONFIG.forecastDays),
