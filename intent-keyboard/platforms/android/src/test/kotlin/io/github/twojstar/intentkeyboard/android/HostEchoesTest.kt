@@ -5,7 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HostEchoesTest {
-    private val echoes = HostEchoes()
+    private var time = 0L
+    private val echoes = HostEchoes { time }
 
     private fun composing(length: Int) = echoes.matches(0, length)
 
@@ -49,6 +50,16 @@ class HostEchoesTest {
 
         assertTrue(none())
         assertTrue(none())
+    }
+
+    @Test
+    fun editLeftByAMergedReportExpires() {
+        // "a", Commit, "x", reported as one: the commit's "none" is never settled.
+        listOf(1, 0, 1).forEach(echoes::expect)
+        assertTrue(composing(1))
+
+        time = 1_001
+        assertFalse(none())
     }
 
     @Test

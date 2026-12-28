@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.SystemClock
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -55,7 +56,7 @@ class IntentKeyboardService : InputMethodService() {
     private var hostCompositionOwned = false
     private var hostCompositionConnection: InputConnection? = null
     private var hostCompositionText = ""
-    private val hostEchoes = HostEchoes()
+    private val hostEchoes = HostEchoes(SystemClock::uptimeMillis)
     private var hostCompositionMutationInProgress = false
 
     private var rawView: TextView? = null
