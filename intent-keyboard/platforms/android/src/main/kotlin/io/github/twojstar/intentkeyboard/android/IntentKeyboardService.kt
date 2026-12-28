@@ -55,6 +55,7 @@ class IntentKeyboardService : InputMethodService() {
     private var hostCompositionOwned = false
     private var hostCompositionConnection: InputConnection? = null
     private var hostCompositionText = ""
+    private var hostCompositionConfirmed = false
     private var hostCompositionMutationInProgress = false
 
     private var rawView: TextView? = null
@@ -326,12 +327,20 @@ class IntentKeyboardService : InputMethodService() {
             candidatesEnd,
         )
 
+        if (
+            ownsCurrentHostComposition() &&
+            HostCompositionPolicy.confirmsComposition(candidatesStart, candidatesEnd, hostCompositionText.length)
+        ) {
+            hostCompositionConfirmed = true
+        }
+
         when (
             HostCompositionPolicy.selectionAction(
                 mutationInProgress = hostCompositionMutationInProgress,
                 ownsCurrentComposition = ownsCurrentHostComposition(),
                 sensitiveField = sensitiveField,
                 hasDraft = buffer.isNotEmpty(),
+                compositionConfirmed = hostCompositionConfirmed,
                 candidatesStart = candidatesStart,
                 candidatesEnd = candidatesEnd,
                 newSelectionStart = newSelStart,
@@ -340,7 +349,9 @@ class IntentKeyboardService : InputMethodService() {
         ) {
             HostCompositionPolicy.SelectionAction.IGNORE -> Unit
             HostCompositionPolicy.SelectionAction.HOST_FINALIZED -> {
-                resetHostCompositionTracking()
+                // A no-op if the host really finalized; otherwise the next letter must not
+                // replace a region the host is still composing.
+                if (!finishOwnedHostComposition()) resetHostCompositionTracking()
                 clearInternalBuffer()
                 statusView?.text = "Draft finalized by the app."
             }
@@ -898,6 +909,7 @@ class IntentKeyboardService : InputMethodService() {
         hostCompositionOwned = false
         hostCompositionConnection = null
         hostCompositionText = ""
+        hostCompositionConfirmed = false
     }
 
     private fun cycleRegister() {

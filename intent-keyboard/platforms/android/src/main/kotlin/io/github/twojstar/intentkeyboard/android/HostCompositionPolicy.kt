@@ -14,11 +14,17 @@ internal object HostCompositionPolicy {
         restarting: Boolean,
     ): Boolean = hostCompositionOwned && (nextFieldSensitive || !restarting)
 
+    /** Length must match, so a late report of the previous, longer composition does not count. */
+    fun confirmsComposition(candidatesStart: Int, candidatesEnd: Int, ownedLength: Int): Boolean =
+        candidatesStart >= 0 && candidatesEnd >= 0 &&
+            maxOf(candidatesStart, candidatesEnd) - minOf(candidatesStart, candidatesEnd) == ownedLength
+
     fun selectionAction(
         mutationInProgress: Boolean,
         ownsCurrentComposition: Boolean,
         sensitiveField: Boolean,
         hasDraft: Boolean,
+        compositionConfirmed: Boolean,
         candidatesStart: Int,
         candidatesEnd: Int,
         newSelectionStart: Int,
@@ -34,7 +40,9 @@ internal object HostCompositionPolicy {
         }
 
         if (candidatesStart < 0 || candidatesEnd < 0) {
-            return SelectionAction.HOST_FINALIZED
+            // Callbacks arrive late: until the host has reported this composition, "no composing
+            // region" describes an earlier edit (the commit or delete before it).
+            return if (compositionConfirmed) SelectionAction.HOST_FINALIZED else SelectionAction.IGNORE
         }
 
         val compositionEnd = maxOf(candidatesStart, candidatesEnd)

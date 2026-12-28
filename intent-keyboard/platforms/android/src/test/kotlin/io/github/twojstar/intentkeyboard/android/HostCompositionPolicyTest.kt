@@ -76,6 +76,22 @@ class HostCompositionPolicyTest {
     }
 
     @Test
+    fun lateCallbackBeforeHostReportsNewCompositionIsIgnored() {
+        assertEquals(
+            SelectionAction.IGNORE,
+            action(SelectionInput(compositionConfirmed = false, candidatesStart = -1, candidatesEnd = -1)),
+        )
+    }
+
+    @Test
+    fun onlyMatchingCandidateLengthConfirmsComposition() {
+        assertTrue(HostCompositionPolicy.confirmsComposition(4, 9, ownedLength = 5))
+        assertTrue(HostCompositionPolicy.confirmsComposition(9, 4, ownedLength = 5))
+        assertFalse(HostCompositionPolicy.confirmsComposition(0, 3, ownedLength = 1))
+        assertFalse(HostCompositionPolicy.confirmsComposition(-1, -1, ownedLength = 0))
+    }
+
+    @Test
     fun caretAtCompositionEndKeepsOwnership() {
         assertEquals(
             SelectionAction.IGNORE,
@@ -133,6 +149,7 @@ class HostCompositionPolicyTest {
             ownsCurrentComposition = input.ownsCurrentComposition,
             sensitiveField = input.sensitiveField,
             hasDraft = input.hasDraft,
+            compositionConfirmed = input.compositionConfirmed,
             candidatesStart = input.candidatesStart,
             candidatesEnd = input.candidatesEnd,
             newSelectionStart = input.newSelectionStart,
@@ -144,6 +161,7 @@ class HostCompositionPolicyTest {
         val ownsCurrentComposition: Boolean = true,
         val sensitiveField: Boolean = false,
         val hasDraft: Boolean = true,
+        val compositionConfirmed: Boolean = true,
         val candidatesStart: Int = 4,
         val candidatesEnd: Int = 9,
         val newSelectionStart: Int = 9,
