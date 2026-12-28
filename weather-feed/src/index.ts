@@ -194,7 +194,7 @@ async function loadForecast(env: Env): Promise<ForecastState> {
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
   return {
     updatedAt: stored?.updatedAt ?? null,
-    days: days.filter((day) => day.date >= today).slice(0, CONFIG.forecastDays),
+    days: days.filter((day) => day.date >= today).slice(0, CONFIG.visibleForecastDays),
   };
 }
 
@@ -399,8 +399,6 @@ async function runForecast(env: Env): Promise<void> {
   }
 
   const next = buildDayEnsembles(perSource);
-  const forecast: ForecastState = { updatedAt: new Date().toISOString(), days: next };
-  await env.WEATHER_KV.put(K.forecast, JSON.stringify(forecast));
   const prev = await load<DayEnsemble[]>(env, K.baselineForecast);
   const entry = forecastRevision(prev, next);
   if (entry) {
@@ -408,6 +406,9 @@ async function runForecast(env: Env): Promise<void> {
     await env.WEATHER_KV.put(K.pendingForecast, JSON.stringify(pending));
     await completePendingForecast(env);
   }
+  // After the revision: a failed write here must not lose a feed entry.
+  const forecast: ForecastState = { updatedAt: new Date().toISOString(), days: next };
+  await env.WEATHER_KV.put(K.forecast, JSON.stringify(forecast));
   const sources = [om, ow, vc, xw, pw]
     .flatMap((result) => result?.days[0]?.source ? [result.days[0].source] : []);
   const status: CycleStatus = { ok: true, completedAt: new Date().toISOString(), sources };
