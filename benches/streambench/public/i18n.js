@@ -96,6 +96,8 @@
     ["Treat as radio", "Traktuj jako radio"],
     ["Restore original", "Przywróć oryginał"],
     ["Save", "Zapisz"],
+    ["Your saved library belongs to this browser and site address. The bartek.lol and workers.dev addresses store favorites, edits, history and preferences separately; they do not sync.", "Zapisana biblioteka należy do tej przeglądarki i adresu strony. Adresy bartek.lol i workers.dev przechowują ulubione, edycje, historię i ustawienia osobno; nie synchronizują się."],
+    ["TRAVNY hub", "Hub TRAVNY"],
     ["Public catalogs are fetched by the Worker; your own M3U, XMLTV and library never leave the device.", "Publiczne katalogi pobiera Worker; własne M3U, XMLTV i biblioteka nie opuszczają urządzenia."],
     ["Sources and data", "Źródła i dane"],
     ["Catalog, own M3U and XMLTV", "Katalog, własna M3U i XMLTV"],

@@ -91,6 +91,7 @@
   ["Bar height", "Wysokość kresek"],
   ["Bars / dots", "Kreski / kropki"],
   ["Code Bench — a local, offline-capable studio. Built with qr-code-styling, bwip-js & ZXing.", "Code Bench — lokalne studio działające także offline. Oparte na qr-code-styling, bwip-js i ZXing."],
+  ["TRAVNY hub", "Hub TRAVNY"],
   ["Print — size & position", "Druk — rozmiar i pozycja"],
   ["Close", "Zamknij"],
   ["Paper", "Papier"],
