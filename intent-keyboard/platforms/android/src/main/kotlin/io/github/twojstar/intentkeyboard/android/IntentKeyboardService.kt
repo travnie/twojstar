@@ -845,7 +845,7 @@ class IntentKeyboardService : InputMethodService() {
                 if (text.isEmpty()) {
                     resetHostCompositionTracking()
                 } else {
-                    hostCompositionText = text
+                    rememberHostCompositionText(text)
                 }
             }
             updated
@@ -875,7 +875,7 @@ class IntentKeyboardService : InputMethodService() {
                 } else {
                     hostCompositionOwned = true
                     hostCompositionConnection = connection
-                    hostCompositionText = text
+                    rememberHostCompositionText(text)
                 }
             }
             updated
@@ -903,6 +903,12 @@ class IntentKeyboardService : InputMethodService() {
         } finally {
             hostCompositionMutationInProgress = false
         }
+    }
+
+    private fun rememberHostCompositionText(text: String) {
+        // A new length gets a new report from the host; until then "no composing region" is old news.
+        if (text.length != hostCompositionText.length) hostCompositionConfirmed = false
+        hostCompositionText = text
     }
 
     private fun resetHostCompositionTracking() {
