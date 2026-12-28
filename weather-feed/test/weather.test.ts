@@ -661,6 +661,20 @@ test("forecast cycle stores the latest forecast even without a revision", async 
     await job;
     assert.equal(JSON.parse(store.get("state:forecast")!).days[0].tMaxC.median, 8);
     assert.equal(JSON.parse(store.get("baseline:forecast")!)[0].tMaxC.median, 7);
+
+    // A baseline with no overlapping day must recover instead of staying expired.
+    store.set("baseline:forecast", JSON.stringify([day("2026-01-01", 7)]));
+    await worker.scheduled({ cron: "0 5 * * *" } as ScheduledController, kvEnv(store),
+      { waitUntil: (p: Promise<unknown>) => { job = p; } } as unknown as ExecutionContext);
+    await job;
+    assert.deepEqual(JSON.parse(store.get("baseline:forecast")!).map((d: { date: string }) => d.date), [today]);
+
+    // Days missing from a shorter forecast keep their reference values.
+    store.set("baseline:forecast", JSON.stringify([day(today, 7), day(warsawDate(3), 20)]));
+    await worker.scheduled({ cron: "0 5 * * *" } as ScheduledController, kvEnv(store),
+      { waitUntil: (p: Promise<unknown>) => { job = p; } } as unknown as ExecutionContext);
+    await job;
+    assert.deepEqual(JSON.parse(store.get("baseline:forecast")!).map((d: { tMaxC: { median: number } }) => d.tMaxC.median), [7, 20]);
   } finally {
     globalThis.fetch = originalFetch;
   }
