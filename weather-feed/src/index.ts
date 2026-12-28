@@ -408,8 +408,11 @@ async function runForecast(env: Env): Promise<void> {
   } else {
     // Keep reference values for known days, add new ones. Otherwise the baseline
     // expires after a quiet week and no later revision can ever match a date.
-    const known = new Map((prev ?? []).map((day) => [day.date, day]));
-    const baseline = next.map((day) => known.get(day.date) ?? day);
+    // Future days absent from a partial cycle stay, so restored coverage is still compared.
+    const days = new Map([...next, ...(prev ?? [])].map((day) => [day.date, day]));
+    const first = next[0]?.date ?? "";
+    const baseline = [...days.values()].filter((day) => day.date >= first)
+      .sort((a, b) => a.date.localeCompare(b.date));
     await env.WEATHER_KV.put(K.baselineForecast, JSON.stringify(baseline));
   }
   // After the revision: a failed write here must not lose a feed entry.
