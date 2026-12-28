@@ -55,7 +55,7 @@ class IntentKeyboardService : InputMethodService() {
     private var hostCompositionOwned = false
     private var hostCompositionConnection: InputConnection? = null
     private var hostCompositionText = ""
-    private var hostCompositionConfirmed = false
+    private val hostEchoes = HostEchoes()
     private var hostCompositionMutationInProgress = false
 
     private var rawView: TextView? = null
@@ -255,6 +255,7 @@ class IntentKeyboardService : InputMethodService() {
             restarting = restarting,
         )
         val previousFinalized = !mustFinalizePrevious || finishOwnedHostComposition()
+        if (!restarting) hostEchoes.clear()
 
         sensitiveField = nextSensitive
         fieldMode = nextMode
@@ -327,12 +328,8 @@ class IntentKeyboardService : InputMethodService() {
             candidatesEnd,
         )
 
-        if (
-            ownsCurrentHostComposition() &&
-            HostCompositionPolicy.confirmsComposition(candidatesStart, candidatesEnd, hostCompositionText.length)
-        ) {
-            hostCompositionConfirmed = true
-        }
+        // Every report counts, owned or not, to stay in step with our edits.
+        val ownEcho = hostEchoes.matches(candidatesStart, candidatesEnd)
 
         when (
             HostCompositionPolicy.selectionAction(
@@ -340,7 +337,7 @@ class IntentKeyboardService : InputMethodService() {
                 ownsCurrentComposition = ownsCurrentHostComposition(),
                 sensitiveField = sensitiveField,
                 hasDraft = buffer.isNotEmpty(),
-                compositionConfirmed = hostCompositionConfirmed,
+                ownEcho = ownEcho,
                 candidatesStart = candidatesStart,
                 candidatesEnd = candidatesEnd,
                 newSelectionStart = newSelStart,
@@ -612,6 +609,7 @@ class IntentKeyboardService : InputMethodService() {
         } else {
             connection.deleteSurroundingTextInCodePoints(1, 0)
         }
+        hostEchoes.expect(0)
     }
 
     private fun handleEnter() {
@@ -824,7 +822,9 @@ class IntentKeyboardService : InputMethodService() {
                 statusView?.text = STATUS_COMMIT_FAILED
                 return false
             }
-        } else if (!connection.commitText(output, 1)) {
+        } else if (connection.commitText(output, 1)) {
+            hostEchoes.expect(0)
+        } else {
             statusView?.text = STATUS_COMMIT_FAILED
             return false
         }
@@ -842,10 +842,11 @@ class IntentKeyboardService : InputMethodService() {
         return try {
             val updated = connection.setComposingText(text, 1)
             if (updated) {
+                hostEchoes.expect(text.length)
                 if (text.isEmpty()) {
                     resetHostCompositionTracking()
                 } else {
-                    rememberHostCompositionText(text)
+                    hostCompositionText = text
                 }
             }
             updated
@@ -870,12 +871,13 @@ class IntentKeyboardService : InputMethodService() {
         return try {
             val updated = connection.setComposingText(text, 1)
             if (updated) {
+                hostEchoes.expect(text.length)
                 if (text.isEmpty()) {
                     resetHostCompositionTracking()
                 } else {
                     hostCompositionOwned = true
                     hostCompositionConnection = connection
-                    rememberHostCompositionText(text)
+                    hostCompositionText = text
                 }
             }
             updated
@@ -897,6 +899,7 @@ class IntentKeyboardService : InputMethodService() {
         return try {
             val finished = connection.finishComposingText()
             if (finished) {
+                hostEchoes.expect(0)
                 resetHostCompositionTracking()
             }
             finished
@@ -905,17 +908,10 @@ class IntentKeyboardService : InputMethodService() {
         }
     }
 
-    private fun rememberHostCompositionText(text: String) {
-        // A new length gets a new report from the host; until then "no composing region" is old news.
-        if (text.length != hostCompositionText.length) hostCompositionConfirmed = false
-        hostCompositionText = text
-    }
-
     private fun resetHostCompositionTracking() {
         hostCompositionOwned = false
         hostCompositionConnection = null
         hostCompositionText = ""
-        hostCompositionConfirmed = false
     }
 
     private fun cycleRegister() {
