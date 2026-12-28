@@ -27,7 +27,7 @@ Cloudflare Worker for Kościelec/Chrzanów (50.14 N, 19.42 E). Normalizes up to 
 
 ## Schedule / behavior
 
-- `0 */2 * * *`: current observations, air quality and IMGW warnings. `0 5 * * *`: 7-day forecast (`state:forecast`, every successful run) and forecast revisions (`baseline:forecast`, only on a revision).
+- `0 */2 * * *`: current observations, air quality and IMGW warnings. `0 5 * * *`: 7-day forecast (`state:forecast`, every successful run) and forecast revisions (`baseline:forecast`: replaced on a revision, otherwise only extended with new days).
 - Ensemble: median and spread. Change triggers include ≥3 °C, rain start/stop, major forecast revision. OpenWeather 3-hour slots use `Europe/Warsaw` days.
 - IMGW meteo limited to powiat `1203`, hydro to Małopolskie. Partial outages preserve still-valid alerts and **never fabricate an alert-cleared event**. Station readings are reference only, not blended.
 - Read-only HTTP paths; scheduled events own KV writes. Quotas cap refresh frequency.

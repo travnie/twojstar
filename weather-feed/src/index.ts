@@ -189,7 +189,7 @@ async function load<T>(env: Env, key: string): Promise<T | null> {
 /** Upcoming days only, so a stalled forecast cycle shrinks instead of showing the past. */
 async function loadForecast(env: Env): Promise<ForecastState> {
   const stored = await load<ForecastState>(env, K.forecast);
-  // Before the first cycle writes state:forecast: the baseline differs only below revision thresholds.
+  // Before the first cycle writes state:forecast, the baseline is the closest thing available.
   const days = stored?.days ?? (await load<DayEnsemble[]>(env, K.baselineForecast)) ?? [];
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
   return {
@@ -405,6 +405,12 @@ async function runForecast(env: Env): Promise<void> {
     const pending: PendingForecast = { entries: [entry], baselineForecast: next };
     await env.WEATHER_KV.put(K.pendingForecast, JSON.stringify(pending));
     await completePendingForecast(env);
+  } else {
+    // Keep reference values for known days, add new ones. Otherwise the baseline
+    // expires after a quiet week and no later revision can ever match a date.
+    const known = new Map((prev ?? []).map((day) => [day.date, day]));
+    const baseline = next.map((day) => known.get(day.date) ?? day);
+    await env.WEATHER_KV.put(K.baselineForecast, JSON.stringify(baseline));
   }
   // After the revision: a failed write here must not lose a feed entry.
   const forecast: ForecastState = { updatedAt: new Date().toISOString(), days: next };
