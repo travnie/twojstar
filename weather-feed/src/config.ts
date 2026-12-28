@@ -16,7 +16,9 @@ export const CONFIG = {
   // NOT blended into the point ensemble, since it's a different location.
   imgwStation: "Kraków",
 
-  forecastDays: 7,
+  // One spare day: local midnight precedes the 05:00 UTC cycle.
+  forecastDays: 8,
+  visibleForecastDays: 7,
 
   // Pollen species fetched from the Open-Meteo Air Quality API (CAMS European
   // domain). Olive omitted — Mediterranean, irrelevant at this latitude.

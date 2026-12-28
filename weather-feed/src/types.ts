@@ -70,6 +70,12 @@ export interface DayEnsemble {
   sources: SourceId[];
 }
 
+// Latest daily cycle. Unlike the revision baseline, rewritten on every success.
+export interface ForecastState {
+  updatedAt: string | null;
+  days: DayEnsemble[];
+}
+
 export interface Warning {
   id: string;
   category: "meteo" | "hydro";

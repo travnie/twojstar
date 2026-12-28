@@ -1,4 +1,5 @@
-import type { AirQuality, CurrentState, FeedEntry, Warning } from "./types";
+import type { AirQuality, CurrentState, DayEnsemble, FeedEntry, ForecastState, Warning } from "./types";
+import { CONFIG } from "./config";
 import { entryUrl } from "./feed";
 
 // Landing page served at GET /. The current KV snapshot is rendered into HTML
@@ -15,11 +16,23 @@ const CONDITION_LABELS: Record<string, string> = {
   unknown: "brak danych",
 };
 
+const CONDITION_ICONS: Record<string, string> = {
+  clear: "☀️",
+  clouds: "☁️",
+  fog: "🌫️",
+  drizzle: "🌦️",
+  rain: "🌧️",
+  snow: "❄️",
+  storm: "⛈️",
+  unknown: "·",
+};
+
 const SOURCE_LABELS: Record<string, string> = {
   openmeteo: "Open-Meteo",
   openweather: "OpenWeather",
   visualcrossing: "Visual Crossing",
   xweather: "Vaisala Xweather",
+  pirateweather: "Pirate Weather",
 };
 
 const VISIBLE_ITEMS = 3;
@@ -75,6 +88,10 @@ function fmt(value: number | null | undefined): string {
   return String(Math.round(value * 10) / 10);
 }
 
+function sourceCount(n: number): string {
+  return `${n} ${n === 1 ? "źródło" : n < 5 ? "źródła" : "źródeł"}`;
+}
+
 function formatDate(value: string | null | undefined): string {
   if (!value) return "";
   const date = new Date(value);
@@ -106,7 +123,7 @@ function renderNow(state: CurrentState | null): {
   const ensemble = state.ensemble;
   const condition = CONDITION_LABELS[ensemble.condition] ?? ensemble.condition;
   const spread = ensemble.tempC.n > 1
-    ? `rozrzut ${fmt(ensemble.tempC.min)}–${fmt(ensemble.tempC.max)}° · ${ensemble.tempC.n} źródła`
+    ? `rozrzut ${fmt(ensemble.tempC.min)}–${fmt(ensemble.tempC.max)}° · ${sourceCount(ensemble.tempC.n)}`
     : "1 źródło";
   const metrics = [
     `<span>wiatr <b>${fmt(ensemble.windMs.median)}</b> m/s</span>`,
@@ -132,6 +149,43 @@ function renderNow(state: CurrentState | null): {
     metrics,
     source,
   };
+}
+
+function dayLabel(date: string, today: string): string {
+  const day = Date.parse(`${date}T00:00:00Z`);
+  const diff = (day - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  if (diff === 0) return "dziś";
+  if (diff === 1) return "jutro";
+  return new Intl.DateTimeFormat("pl-PL", {
+    weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC",
+  }).format(day).replace(",", "");
+}
+
+function degrees(value: number | null): string {
+  return value == null ? "—" : `${Math.round(value)}°`;
+}
+
+function renderDay(day: DayEnsemble, today: string): string {
+  const condition = CONDITION_LABELS[day.condition] ?? day.condition;
+  const { min, max, n } = day.tMaxC;
+  const spread = n > 1 && min != null && max != null && Math.round(min) !== Math.round(max)
+    ? `max ${Math.round(min)}…${degrees(max)}` : sourceCount(day.sources.length);
+  return `<li><time class="fd" datetime="${escapeHtml(day.date)}">${escapeHtml(dayLabel(day.date, today))}</time>`
+    + `<span class="fi" role="img" aria-label="${escapeHtml(condition)}" title="${escapeHtml(condition)}">${CONDITION_ICONS[day.condition] ?? "·"}</span>`
+    + `<span class="ft"><b>${degrees(day.tMaxC.median)}</b> ${degrees(day.tMinC.median)}</span>`
+    + `<span class="fp">${day.precipProb.median == null ? "&nbsp;" : `💧 ${Math.round(day.precipProb.median)}%`}</span>`
+    + `<span class="fs">${escapeHtml(spread)}</span></li>`;
+}
+
+function renderForecast(forecast: ForecastState | null): string {
+  if (!forecast?.days.length) return "";
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
+  const updated = forecast.updatedAt ? ` · aktualizacja ${escapeHtml(formatDate(forecast.updatedAt))}` : "";
+  return `<h2>Prognoza</h2>
+  <div class="card" id="forecast">
+    <ol class="days">${forecast.days.map((day) => renderDay(day, today)).join("")}</ol>
+    <div class="src">Mediana źródeł, pod spodem rozrzut maksimum między nimi${updated}</div>
+  </div>`;
 }
 
 function renderMoreButton(target: string, total: number): string {
@@ -200,6 +254,7 @@ export function renderPage(
   origin: string,
   state: CurrentState | null = null,
   entries: FeedEntry[] = [],
+  forecast: ForecastState | null = null,
 ): string {
   const now = renderNow(state);
   const condition = state?.ensemble
@@ -315,6 +370,12 @@ export function renderPage(
   .entry .em{font-size:.86rem; color:var(--muted); margin-top:2px}
   .entry time{font-size:.75rem; color:var(--silver)}
   .empty{color:var(--muted); font-style:italic}
+  .days{list-style:none; margin:0; padding:0; display:grid; gap:14px 4px;
+    grid-template-columns:repeat(auto-fit,minmax(66px,1fr))}
+  .days li{display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center}
+  .fd{font-size:.76rem; font-weight:600; white-space:nowrap} .fi{font-size:1.5rem; line-height:1.3}
+  .ft{color:var(--muted)} .ft b{color:var(--steel-dark)}
+  .fp{font-size:.8rem; color:var(--steel)} .fs{font-size:.72rem; color:var(--muted)}
   .list-extra{display:none}
   .is-expanded .list-extra{display:block}
   button.show-more{
@@ -355,6 +416,8 @@ export function renderPage(
     <div class="metrics" id="metrics">${now.metrics}</div>
     <div class="src" id="src">${now.source}</div>
   </div>
+
+  ${renderForecast(forecast)}
 
   <h2>Powietrze i pyłki</h2>
   <div class="card" id="airCard">${renderAir(state?.airQuality)}</div>
@@ -435,7 +498,7 @@ export function renderPage(
     var e=s.ensemble;
     el("temp").textContent = fmt(e.tempC.median)+"°";
     el("cond").textContent = PL[e.condition] || e.condition;
-    if(e.tempC.n>1){ el("spread").textContent = "rozrzut "+fmt(e.tempC.min)+"–"+fmt(e.tempC.max)+"° · "+e.tempC.n+" źródła"; }
+    if(e.tempC.n>1){ el("spread").textContent = "rozrzut "+fmt(e.tempC.min)+"–"+fmt(e.tempC.max)+"° · "+e.tempC.n+(e.tempC.n<5?" źródła":" źródeł"); }
     else { el("spread").textContent = "1 źródło"; }
     el("metrics").innerHTML =
       "<span>wiatr <b>"+fmt(e.windMs.median)+"</b> m/s</span>"+
