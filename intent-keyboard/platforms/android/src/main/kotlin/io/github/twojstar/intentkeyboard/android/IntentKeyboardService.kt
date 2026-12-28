@@ -161,6 +161,8 @@ class IntentKeyboardService : InputMethodService() {
 
         keysContainer = LinearLayout(context).also { container ->
             container.orientation = LinearLayout.VERTICAL
+            // Keys keep their order and brackets their shape on right-to-left locales.
+            container.layoutDirection = View.LAYOUT_DIRECTION_LTR
             addView(container, matchWidth())
         }
         addView(bottomRow())
@@ -436,6 +438,7 @@ class IntentKeyboardService : InputMethodService() {
 
     private fun bottomRow(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
 
         addView(keyButton("🌐") { switchToNextInputMethod(false) }, weighted(barHeight()))
 
