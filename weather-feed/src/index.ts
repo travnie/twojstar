@@ -186,12 +186,17 @@ async function load<T>(env: Env, key: string): Promise<T | null> {
   return env.WEATHER_KV.get(key, "json") as Promise<T | null>;
 }
 
+/** YYYY-MM-DD in the forecast time zone. */
+function localToday(): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
+}
+
 /** Upcoming days only, so a stalled forecast cycle shrinks instead of showing the past. */
 async function loadForecast(env: Env): Promise<ForecastState> {
   const stored = await load<ForecastState>(env, K.forecast);
   // Before the first cycle writes state:forecast, the baseline is the closest thing available.
   const days = stored?.days ?? (await load<DayEnsemble[]>(env, K.baselineForecast)) ?? [];
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: CONFIG.tz }).format(new Date());
+  const today = localToday();
   return {
     updatedAt: stored?.updatedAt ?? null,
     days: days.filter((day) => day.date >= today).slice(0, CONFIG.visibleForecastDays),
@@ -410,8 +415,8 @@ async function runForecast(env: Env): Promise<void> {
     // expires after a quiet week and no later revision can ever match a date.
     // Future days absent from a partial cycle stay, so restored coverage is still compared.
     const days = new Map([...next, ...(prev ?? [])].map((day) => [day.date, day]));
-    const first = next[0]?.date ?? "";
-    const baseline = [...days.values()].filter((day) => day.date >= first)
+    const today = localToday();
+    const baseline = [...days.values()].filter((day) => day.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date));
     await env.WEATHER_KV.put(K.baselineForecast, JSON.stringify(baseline));
   }
