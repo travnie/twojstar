@@ -3,7 +3,17 @@
   "name": "spacemolt-gateway",
   "main": "worker.ts",
   "build": {"command": "node build-skills.js", "watch_dir": ["skills", "../../plugins/spacemolt/skills/spacemolt"]},
-  "compatibility_date": "2026-09-22",
+  "compatibility_date": "2026-12-16",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": false
+    }
+  },
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
