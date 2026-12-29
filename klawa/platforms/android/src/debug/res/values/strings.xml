@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- tells a debug build apart from a release in the keyboard picker -->
+    <string name="app_name">Klawa dev</string>
+    <string name="ime_name">Klawa dev</string>
+</resources>
