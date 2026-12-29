@@ -31,7 +31,7 @@
 | 📱 **Xiaomi ADB Tools** | [`xiaomi-adb-tools/`](xiaomi-adb-tools/) · [![下载 Xiaomi ADB Tools ZIP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/xiaomi-adb-tools.zip) | 维护中的桌面 ADB/Fastboot 工具，含平台特定 JavaFX 构建。 |
 | 🎨 **Paint.NET plugins** | [`addons/paintdotnet/`](addons/paintdotnet/) · [`ICO`](addons/paintdotnet/ico/) · [`AI Restore`](addons/paintdotnet/ai/) | ICO 导入/导出，以及本地 AI Restore、DeJPEG 与 Denoise 效果。 |
 | 🎚️ **Audacity plugins** | [`addons/audacity/`](addons/audacity/) · [`VST3`](addons/audacity/vst3/) · [![下载 Audacity Windows ZIP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20Windows%20ZIP-238636?style=flat-square&logo=github&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-windows.zip) · [![下载 Audacity Linux ZIP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20Linux%20ZIP-238636?style=flat-square&logo=linux&logoColor=white)](https://github.com/travnie/twojstar/releases/latest/download/audacity-auto-declip-linux.zip) | 本地音频修复与工作流效果，从 Auto Declip 开始。 |
-| ⌨️ **Klawa** | [`intent-keyboard/`](intent-keyboard/) | 多平台语义输入实验：粗略意图进入，自然文本输出，含语气、翻译与保护事实。 |
+| ⌨️ **Klawa** | [`klawa/`](klawa/) | 多平台语义输入实验：粗略意图进入，自然文本输出，含语气、翻译与保护事实。 |
 | 💾 **Remotely Save GDrive patch** | [`addons/remotely-save-gdrive-patch/`](addons/remotely-save-gdrive-patch/) | 个人使用的 Google Drive 去重/更新补丁，含非再分发验证套件。 |
 
 ## 📦 统一滚动发布
