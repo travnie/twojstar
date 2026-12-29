@@ -266,6 +266,6 @@ Open work: one logical slice per PR. Android-first; preserve shared core and nat
 - [ ] Model-backed iOS runtime; preserve extension privacy and resource limits.
 - [ ] Native desktop insertion adapters, Windows first; explicit clipboard fallback.
 
-## Working-name note
+## Name note
 
-`IntentIME` conflicts with an unrelated current product named **Intentime**. The repository folder uses the neutral working name `klawa` until branding is decided.
+The product is **Klawa**. `IntentIME` was rejected: an unrelated current product is named **Intentime**. Trademark registers for `klawa` / `klava` are still unchecked; do that before a store release.
