@@ -33,7 +33,7 @@ Shared engine in Kotlin Multiplatform `commonMain`; platform input hooks stay na
 
 ## Android flow
 
-1. Install the debug APK produced by **Klawa CI**.
+1. Install the debug APK produced by **Klawa CI** (`io.github.travnie.klawa.dev`, installs next to a release).
 2. Install the recommended offline model or import a `.litertlm` model.
 3. Enable Klawa in Android settings.
 4. Type into the keyboard-owned draft, choose a render mode, review the preview, then Commit.
