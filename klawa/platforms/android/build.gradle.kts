@@ -4,6 +4,13 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Release signing comes from the environment. Without it the release APK stays unsigned, as in PR CI.
+val signingValues = listOf("KEYSTORE_PATH", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+    .map { providers.environmentVariable("KLAWA_$it").orNull?.takeIf(String::isNotBlank) }
+require(signingValues.all { it == null } || signingValues.none { it == null }) {
+    "Set all four KLAWA_ signing variables, or none"
+}
+
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
@@ -29,8 +36,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        val (path, storeSecret, alias, keySecret) = signingValues
+        if (path != null) {
+            create("release") {
+                storeFile = file(path)
+                storePassword = storeSecret
+                keyAlias = alias
+                keyPassword = keySecret
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
