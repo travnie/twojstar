@@ -58,14 +58,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Intent Keyboard JDK
+      - name: Set up Klawa JDK
         if: matrix.language == 'swift' || (matrix.language == 'java-kotlin' && matrix.keyboard)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Intent Keyboard Gradle
+      - name: Set up Klawa Gradle
         if: matrix.language == 'swift' || (matrix.language == 'java-kotlin' && matrix.keyboard)
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
@@ -74,14 +74,14 @@ jobs:
 
       - name: Build shared iOS framework
         if: matrix.language == 'swift'
-        working-directory: intent-keyboard
+        working-directory: klawa
         run: >-
           gradle --no-daemon --no-build-cache --no-configuration-cache --stacktrace
-          :core:assembleIntentKeyboardCoreDebugXCFramework
+          :core:assembleKlawaCoreDebugXCFramework
 
       - name: Generate Xcode project
         if: matrix.language == 'swift'
-        working-directory: intent-keyboard
+        working-directory: klawa
         run: |
           brew install xcodegen
           xcodegen generate --spec platforms/ios/project.yml --project platforms/ios
@@ -93,9 +93,9 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
-      - name: Compile Intent Keyboard Kotlin
+      - name: Compile Klawa Kotlin
         if: matrix.language == 'java-kotlin' && matrix.keyboard
-        working-directory: intent-keyboard
+        working-directory: klawa
         run: >-
           gradle --no-daemon --no-build-cache --no-configuration-cache --stacktrace
           "-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=768m"
@@ -117,11 +117,11 @@ jobs:
 
       - name: Build native iOS app and extension
         if: matrix.language == 'swift'
-        working-directory: intent-keyboard
+        working-directory: klawa
         run: >-
           xcodebuild
-          -project platforms/ios/IntentKeyboard.xcodeproj
-          -scheme IntentKeyboard
+          -project platforms/ios/Klawa.xcodeproj
+          -scheme Klawa
           -configuration Debug
           -sdk iphonesimulator
           -destination 'generic/platform=iOS Simulator'
@@ -133,11 +133,11 @@ jobs:
 
       - name: Compile Swift preferences tests
         if: matrix.language == 'swift'
-        working-directory: intent-keyboard
+        working-directory: klawa
         run: >-
           xcodebuild
-          -project platforms/ios/IntentKeyboard.xcodeproj
-          -scheme IntentKeyboardPreferencesTests
+          -project platforms/ios/Klawa.xcodeproj
+          -scheme KlawaPreferencesTests
           -configuration Debug -destination 'platform=macOS'
           CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
           COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO

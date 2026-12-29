@@ -1,0 +1,199 @@
+name: Klawa CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "klawa/**"
+      - ".github/workflows/klawa-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "klawa/**"
+      - ".github/workflows/klawa-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: klawa-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Select Klawa jobs
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      core_android: ${{ steps.filter.outputs.core_android }}
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Match changed files
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+
+          core_android=false
+          ios=false
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            core_android=true
+            ios=true
+          else
+            base="$BEFORE_SHA"
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base="$BASE_SHA"
+            fi
+            head="$HEAD_SHA"
+
+            if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+              base="$(git rev-parse "$head^" 2>/dev/null || printf '%s' "$head")"
+            fi
+
+            while IFS= read -r changed; do
+              case "$changed" in
+                .github/workflows/klawa-ci.yml)
+                  core_android=true
+                  ios=true
+                  ;;
+                klawa/core/*)
+                  core_android=true
+                  ios=true
+                  ;;
+                klawa/platforms/android/*|klawa/platforms/desktop/*)
+                  core_android=true
+                  ;;
+                klawa/platforms/ios/*)
+                  ios=true
+                  ;;
+                klawa/build.gradle.kts|klawa/settings.gradle.kts|klawa/gradle.properties|klawa/gradle/*|klawa/gradlew|klawa/gradlew.bat)
+                  core_android=true
+                  ios=true
+                  ;;
+              esac
+            done < <(git diff --name-only "$base" "$head")
+          fi
+
+          echo "core_android=$core_android" >> "$GITHUB_OUTPUT"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+
+  core-and-android:
+    needs: changes
+    if: needs.changes.outputs.core_android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: klawa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.4"
+
+      - run: >-
+          gradle
+          "-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=768m"
+          :core:desktopTest
+          :core:testAndroidHostTest
+          :platforms:android:testDebugUnitTest
+          :platforms:android:assembleDebug
+          :platforms:android:assembleRelease
+          :platforms:desktop:test
+          :platforms:desktop:distZip
+          --stacktrace
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: klawa-android-debug
+          path: klawa/platforms/android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: klawa-desktop
+          path: klawa/platforms/desktop/build/distributions/*.zip
+          if-no-files-found: error
+
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: klawa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.4"
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            konan
+
+      - name: Test and assemble shared iOS core
+        run: >-
+          gradle
+          "-Pkonan.data.dir=$GRADLE_USER_HOME/konan"
+          :core:iosSimulatorArm64Test
+          :core:assembleKlawaCoreDebugXCFramework
+          --stacktrace
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec platforms/ios/project.yml --project platforms/ios
+
+      - name: Test keyboard preferences
+        run: >-
+          xcodebuild
+          -project platforms/ios/Klawa.xcodeproj
+          -scheme KlawaPreferencesTests
+          -configuration Debug
+          -destination 'platform=macOS'
+          CODE_SIGNING_ALLOWED=NO
+          test
+
+      - name: Build host and keyboard extension
+        run: >-
+          xcodebuild
+          -project platforms/ios/Klawa.xcodeproj
+          -scheme Klawa
+          -configuration Debug
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          ARCHS=arm64
+          ONLY_ACTIVE_ARCH=YES
+          CODE_SIGNING_ALLOWED=NO
+          build
