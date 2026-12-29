@@ -1,4 +1,6 @@
-# Intent Keyboard
+# Klawa
+
+Formerly Intent Keyboard; directory, packages, IDs and CI names keep `intent-keyboard`.
 
 [![intent-keyboard-ci CI](https://github.com/travnie/twojstar/actions/workflows/intent-keyboard-ci.yml/badge.svg?branch=main)](https://github.com/travnie/twojstar/actions/workflows/intent-keyboard-ci.yml) [![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin_Multiplatform-7F52FF?logo=kotlin&logoColor=white&style=flat-square)](https://kotlinlang.org/docs/multiplatform.html) [![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white&style=flat-square)](https://developer.android.com/develop)
 
@@ -32,7 +34,7 @@ Shared engine in Kotlin Multiplatform `commonMain`; platform input hooks stay na
 
 1. Install the debug APK produced by **Intent keyboard CI**.
 2. Install the recommended offline model or import a `.litertlm` model.
-3. Enable Intent Keyboard in Android settings.
+3. Enable Klawa in Android settings.
 4. Type into the keyboard-owned draft, choose a render mode, review the preview, then Commit.
 5. Configure a remote provider only as a failure fallback: used when no local model is ready or local rendering fails, not to replace a successful local render based on quality.
 

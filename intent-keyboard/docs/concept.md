@@ -1,8 +1,8 @@
-# Intent Keyboard concept
+# Klawa concept
 
 ## Product model
 
-Intent Keyboard separates **what the user means** from **how the final text is written**.
+Klawa separates **what the user means** from **how the final text is written**.
 
 - Raw input remains the editable source.
 - The rendered message is an output artifact that may be regenerated with another register, language or recipient context.

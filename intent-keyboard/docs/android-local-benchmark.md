@@ -39,7 +39,7 @@ Do not enable GPU/NPU or reduce `maxNumTokens` merely to improve a single result
 ## Benchmark pass
 
 1. Run two representative local renders as warm-up.
-2. Open **Intent Keyboard → Local runtime diagnostics** and reset the samples.
+2. Open **Klawa → Local runtime diagnostics** and reset the samples.
 3. Run 10–20 keyboard renders covering the cases below.
 4. Return to setup and tap **Refresh local performance**.
 5. Record successful/failed sample counts, median latency and p95 latency.
