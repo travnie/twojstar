@@ -1,0 +1,5 @@
+# Temporary compatibility for actionlint's outdated GitHub-hosted runner list.
+# https://blog.github.com/changelog/2026-10-15-xcode-27-runner-image-generally-available/
+self-hosted-runner:
+  labels:
+    - xcode-27
