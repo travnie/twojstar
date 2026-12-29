@@ -1,0 +1,3157 @@
+{
+  "schemaVersion": 1,
+  "name": "Clawd Mix",
+  "author": "Allan Oliveira Miraballes + alwinecor (personal mix)",
+  "version": "1.0.0",
+  "license": "CC BY-NC-SA 4.0",
+  "description": "Personal mix of Clawd Alive (SVG moments, original Clawd art) and Clawd Dev Life (APNG dev scenes). Unofficial, non-commercial.",
+  "rendering": {
+    "objectChannelFiles": [
+      "clawd-outlaw-bender.svg",
+      "clawd-working-thinking.svg",
+      "clawd-idle-follow.svg",
+      "clawd-idle-doze.svg",
+      "clawd-idle-look.svg",
+      "clawd-idle-reading.svg",
+      "clawd-idle-bubble.svg",
+      "clawd-idle-yawn.svg",
+      "clawd-working-debugger.svg",
+      "clawd-working-juggling.svg",
+      "clawd-working-sweeping.svg",
+      "clawd-headphones-groove.svg",
+      "clawd-designing.svg",
+      "clawd-heart-eyes.svg",
+      "clawd-mini-idle.svg",
+      "clawd-mini-sleep.svg",
+      "clawd-mini-peek.svg",
+      "clawd-mini-crabwalk.svg",
+      "clawd-working-typing.svg",
+      "clawd-mini-typing.svg",
+      "clawd-working-building.svg",
+      "clawd-alive-content.svg",
+      "clawd-alive-tired.svg",
+      "clawd-alive-shy.svg",
+      "clawd-alive-grumpy.svg",
+      "clawd-alive-curious.svg",
+      "clawd-alive-fake-nap.svg",
+      "clawd-alive-boo.svg",
+      "clawd-alive-sit-edge.svg",
+      "clawd-alive-morning-stretch.svg",
+      "clawd-alive-coffee.svg",
+      "clawd-alive-night-sleepy.svg",
+      "clawd-alive-stretch-back.svg",
+      "clawd-alive-toy-ball.svg",
+      "clawd-alive-toy-yoyo.svg",
+      "clawd-alive-toy-plane.svg",
+      "clawd-alive-walk-bouncy.svg",
+      "clawd-alive-sleep-twitch.svg",
+      "clawd-alive-collapse-sleep-twitch.svg",
+      "clawd-alive-work-coffee.svg",
+      "clawd-alive-work-dual.svg",
+      "clawd-alive-work-trio.svg",
+      "clawd-alive-work-control-room.svg",
+      "clawd-alive-work-swamped.svg",
+      "clawd-alive-work-chaos.svg",
+      "clawd-alive-juggle-laptops.svg",
+      "clawd-alive-juggle-chaos.svg"
+    ],
+    "discreteSampling": {
+      "clawd-working-thinking.svg": 24,
+      "clawd-idle-follow.svg": 24,
+      "clawd-idle-doze.svg": 24,
+      "clawd-idle-look.svg": 24,
+      "clawd-idle-reading.svg": 24,
+      "clawd-idle-bubble.svg": 24,
+      "clawd-idle-yawn.svg": 24,
+      "clawd-working-debugger.svg": 24,
+      "clawd-working-juggling.svg": 24,
+      "clawd-working-sweeping.svg": 24,
+      "clawd-headphones-groove.svg": 24,
+      "clawd-designing.svg": 24,
+      "clawd-heart-eyes.svg": 24,
+      "clawd-mini-idle.svg": 24,
+      "clawd-mini-sleep.svg": 24,
+      "clawd-mini-peek.svg": 24,
+      "clawd-mini-crabwalk.svg": 24,
+      "clawd-outlaw-bender.svg": 24,
+      "clawd-working-typing.svg": 24,
+      "clawd-mini-typing.svg": 24,
+      "clawd-working-building.svg": 24,
+      "clawd-alive-content.svg": 24,
+      "clawd-alive-tired.svg": 24,
+      "clawd-alive-shy.svg": 24,
+      "clawd-alive-grumpy.svg": 24,
+      "clawd-alive-curious.svg": 24,
+      "clawd-alive-fake-nap.svg": 24,
+      "clawd-alive-boo.svg": 24,
+      "clawd-alive-sit-edge.svg": 24,
+      "clawd-alive-morning-stretch.svg": 24,
+      "clawd-alive-coffee.svg": 24,
+      "clawd-alive-night-sleepy.svg": 24,
+      "clawd-alive-stretch-back.svg": 24,
+      "clawd-alive-toy-ball.svg": 24,
+      "clawd-alive-toy-yoyo.svg": 24,
+      "clawd-alive-toy-plane.svg": 24,
+      "clawd-alive-walk-bouncy.svg": 24,
+      "clawd-alive-sleep-twitch.svg": 24,
+      "clawd-alive-collapse-sleep-twitch.svg": 24,
+      "clawd-alive-work-coffee.svg": 24,
+      "clawd-alive-work-dual.svg": 24,
+      "clawd-alive-work-trio.svg": 24,
+      "clawd-alive-work-control-room.svg": 24,
+      "clawd-alive-work-swamped.svg": 24,
+      "clawd-alive-work-chaos.svg": 24,
+      "clawd-alive-juggle-laptops.svg": 24,
+      "clawd-alive-juggle-chaos.svg": 24
+    }
+  },
+  "customization": {
+    "petTint": true,
+    "accessories": {
+      "default": {
+        "staticFrame": {
+          "cx": 7.5,
+          "baseY": 6.5,
+          "width": 16
+        }
+      },
+      "files": {
+        "clawd-alive-content.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-tired.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-shy.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-grumpy.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-curious.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-fake-nap.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-boo.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-sit-edge.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 8.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 8.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-morning-stretch.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-coffee.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-night-sleepy.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-stretch-back.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-toy-ball.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-toy-yoyo.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-toy-plane.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-walk-bouncy.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-idle-follow.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-dizzy.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "upper-body",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-happy.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-designing.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          }
+        },
+        "clawd-heart-eyes.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          }
+        },
+        "clawd-idle-look.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-idle-yawn.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-idle.svg": {
+          "staticFrame": {
+            "cx": 5.733,
+            "baseY": 6.686,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-alert.svg": {
+          "staticFrame": {
+            "cx": 5.733,
+            "baseY": 6.686,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-happy.svg": {
+          "staticFrame": {
+            "cx": 5.733,
+            "baseY": 6.686,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-peek.svg": {
+          "staticFrame": {
+            "cx": 5.733,
+            "baseY": 6.686,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-typing.svg": {
+          "staticFrame": {
+            "cx": 5.733,
+            "baseY": 6.686,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-crabwalk.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-mini-enter.svg": {
+          "staticFrame": {
+            "cx": 5.733,
+            "baseY": 6.686,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-working-thinking.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-working-typing.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "hitBoxPadding": {
+            "left": 1,
+            "top": 1,
+            "right": 1,
+            "bottom": 1
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-notification.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-working-building.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 1,
+            "width": 16
+          },
+          "hitBoxPadding": {
+            "left": 2,
+            "top": 4,
+            "right": 2,
+            "bottom": 4
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 1,
+              "width": 16
+            }
+          }
+        },
+        "clawd-headphones-groove.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-working-juggling.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-idle-bubble.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-idle-reading.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-error.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-idle-doze.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-react-drag.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-react-left.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-react-right.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-react-double.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-react-double-jump.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-working-sweeping.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-working-carrying.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-working-debugger.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-collapse-sleep-twitch.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-work-coffee.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-work-dual.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-work-trio.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-work-control-room.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-work-swamped.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-work-chaos.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-juggle-laptops.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 6.5,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 6.5,
+              "width": 16
+            }
+          }
+        },
+        "clawd-alive-juggle-chaos.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-outlaw-bender.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-sleep-twitch.svg": {
+          "staticFrame": {
+            "cx": 7.5,
+            "baseY": 10,
+            "width": 16
+          },
+          "followTarget": {
+            "id": "torso-sploot",
+            "frame": {
+              "cx": 7.5,
+              "baseY": 10,
+              "width": 16
+            }
+          }
+        },
+        "clawd-wake.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-enter-sleep.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-sleep.svg": {
+          "visibility": "hidden"
+        },
+        "banned_long.apng": {
+          "visibility": "hidden"
+        },
+        "blame.apng": {
+          "visibility": "hidden"
+        },
+        "bug.apng": {
+          "visibility": "hidden"
+        },
+        "bye_long.apng": {
+          "visibility": "hidden"
+        },
+        "cherry.apng": {
+          "visibility": "hidden"
+        },
+        "clear.apng": {
+          "visibility": "hidden"
+        },
+        "clone.apng": {
+          "visibility": "hidden"
+        },
+        "coffee.apng": {
+          "visibility": "hidden"
+        },
+        "compact.apng": {
+          "visibility": "hidden"
+        },
+        "conflict.apng": {
+          "visibility": "hidden"
+        },
+        "deadline.apng": {
+          "visibility": "hidden"
+        },
+        "deploy.apng": {
+          "visibility": "hidden"
+        },
+        "detached_long.apng": {
+          "visibility": "hidden"
+        },
+        "dizzy.apng": {
+          "visibility": "hidden"
+        },
+        "duck.apng": {
+          "visibility": "hidden"
+        },
+        "error.apng": {
+          "visibility": "hidden"
+        },
+        "esc.apng": {
+          "visibility": "hidden"
+        },
+        "fish.apng": {
+          "visibility": "hidden"
+        },
+        "forcepush.apng": {
+          "visibility": "hidden"
+        },
+        "hello.apng": {
+          "visibility": "hidden"
+        },
+        "leak.apng": {
+          "visibility": "hidden"
+        },
+        "lgtm.apng": {
+          "visibility": "hidden"
+        },
+        "loop.apng": {
+          "visibility": "hidden"
+        },
+        "mini-alert.apng": {
+          "visibility": "hidden"
+        },
+        "mini-enter-sleep.apng": {
+          "visibility": "hidden"
+        },
+        "mini-enter.apng": {
+          "visibility": "hidden"
+        },
+        "mini-happy.apng": {
+          "visibility": "hidden"
+        },
+        "mini-peek-hold.apng": {
+          "visibility": "hidden"
+        },
+        "mini-peek.apng": {
+          "visibility": "hidden"
+        },
+        "mini-sleep-peek.apng": {
+          "visibility": "hidden"
+        },
+        "mini-sleep.apng": {
+          "visibility": "hidden"
+        },
+        "mini-working.apng": {
+          "visibility": "hidden"
+        },
+        "notfound.apng": {
+          "visibility": "hidden"
+        },
+        "offwork.apng": {
+          "visibility": "hidden"
+        },
+        "overflow.apng": {
+          "visibility": "hidden"
+        },
+        "overtime.apng": {
+          "visibility": "hidden"
+        },
+        "passed_long.apng": {
+          "visibility": "hidden"
+        },
+        "plan.apng": {
+          "visibility": "hidden"
+        },
+        "proceed.apng": {
+          "visibility": "hidden"
+        },
+        "right.apng": {
+          "visibility": "hidden"
+        },
+        "rmrf.apng": {
+          "visibility": "hidden"
+        },
+        "simple.apng": {
+          "visibility": "hidden"
+        },
+        "sleep.apng": {
+          "visibility": "hidden"
+        },
+        "stash.apng": {
+          "visibility": "hidden"
+        },
+        "subagents.apng": {
+          "visibility": "hidden"
+        },
+        "team2.apng": {
+          "visibility": "hidden"
+        },
+        "team3.apng": {
+          "visibility": "hidden"
+        },
+        "thinking.apng": {
+          "visibility": "hidden"
+        },
+        "todo.apng": {
+          "visibility": "hidden"
+        },
+        "ultrathink.apng": {
+          "visibility": "hidden"
+        },
+        "wake.apng": {
+          "visibility": "hidden"
+        },
+        "works.apng": {
+          "visibility": "hidden"
+        },
+        "yawn.apng": {
+          "visibility": "hidden"
+        }
+      },
+      "itemOverrides": {
+        "western-cowboy-hat": {
+          "files": {
+            "clawd-alive-collapse-sleep-twitch.svg": {
+              "visibility": "hidden"
+            },
+            "clawd-error.svg": {
+              "staticFrame": {
+                "cx": 7.5,
+                "baseY": 10.5,
+                "width": 16
+              },
+              "hitBoxPadding": {
+                "left": 3,
+                "top": 6,
+                "right": 2.4,
+                "bottom": 2.4
+              },
+              "followTarget": {
+                "id": "accessory-anchor",
+                "frame": {
+                  "cx": 7.5,
+                  "baseY": 10.5,
+                  "width": 16
+                }
+              }
+            },
+            "clawd-wake.svg": {
+              "staticFrame": {
+                "cx": 7.5,
+                "baseY": 6.5,
+                "width": 16
+              },
+              "hitBoxPadding": {
+                "left": 2,
+                "top": 8,
+                "right": 2,
+                "bottom": 4.3
+              },
+              "followTarget": {
+                "id": "accessory-anchor",
+                "frame": {
+                  "cx": 7.5,
+                  "baseY": 6.5,
+                  "width": 16
+                }
+              }
+            },
+            "clawd-working-carrying.svg": {
+              "visibility": "hidden"
+            },
+            "clawd-alive-sleep-twitch.svg": {
+              "visibility": "hidden"
+            },
+            "clawd-working-building.svg": {
+              "visibility": "hidden"
+            }
+          }
+        }
+      }
+    },
+    "mouthAccessories": {
+      "default": {
+        "staticFrame": {
+          "cx": 14,
+          "baseY": 13,
+          "width": 5
+        }
+      },
+      "files": {
+        "clawd-alive-content.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-tired.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-shy.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-grumpy.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-curious.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-fake-nap.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-boo.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-sit-edge.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 15,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 15,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-morning-stretch.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-coffee.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-night-sleepy.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-stretch-back.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-toy-ball.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-toy-yoyo.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-toy-plane.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-walk-bouncy.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-idle-follow.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-dizzy.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "upper-body",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-happy.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-designing.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-heart-eyes.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-idle-look.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-idle-yawn.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-mini-idle.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-alert.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-happy.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-peek.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-typing.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-crabwalk.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-enter.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-working-thinking.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-working-typing.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-notification.svg": {
+          "staticFrame": {
+            "cx": 13.5,
+            "baseY": 11,
+            "width": 5
+          },
+          "hitBoxPadding": {
+            "left": 2,
+            "top": 1,
+            "right": 2,
+            "bottom": 1
+          },
+          "followTarget": {
+            "id": "mouth-anchor-right",
+            "frame": {
+              "cx": 1,
+              "baseY": 11,
+              "width": 5
+            },
+            "normalizeReflection": "x"
+          }
+        },
+        "clawd-working-building.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-headphones-groove.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-working-juggling.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-idle-bubble.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-idle-reading.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-error.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-idle-doze.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-react-drag.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-react-left.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-react-right.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-react-double.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-react-double-jump.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-working-sweeping.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-working-carrying.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-working-debugger.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-collapse-sleep-twitch.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-work-coffee.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-work-dual.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-work-trio.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-work-control-room.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-work-swamped.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-work-chaos.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-juggle-laptops.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-alive-juggle-chaos.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "followTarget": {
+            "id": "torso",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-outlaw-bender.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-alive-sleep-twitch.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-wake.svg": {
+          "staticFrame": {
+            "cx": 14,
+            "baseY": 13,
+            "width": 5
+          },
+          "hitBoxPadding": {
+            "left": 2,
+            "top": 6.4,
+            "right": 2,
+            "bottom": 4.1
+          },
+          "followTarget": {
+            "id": "accessory-anchor",
+            "frame": {
+              "cx": 14,
+              "baseY": 13,
+              "width": 5
+            }
+          }
+        },
+        "clawd-mini-enter-sleep.svg": {
+          "visibility": "hidden"
+        },
+        "clawd-mini-sleep.svg": {
+          "visibility": "hidden"
+        },
+        "banned_long.apng": {
+          "visibility": "hidden"
+        },
+        "blame.apng": {
+          "visibility": "hidden"
+        },
+        "bug.apng": {
+          "visibility": "hidden"
+        },
+        "bye_long.apng": {
+          "visibility": "hidden"
+        },
+        "cherry.apng": {
+          "visibility": "hidden"
+        },
+        "clear.apng": {
+          "visibility": "hidden"
+        },
+        "clone.apng": {
+          "visibility": "hidden"
+        },
+        "coffee.apng": {
+          "visibility": "hidden"
+        },
+        "compact.apng": {
+          "visibility": "hidden"
+        },
+        "conflict.apng": {
+          "visibility": "hidden"
+        },
+        "deadline.apng": {
+          "visibility": "hidden"
+        },
+        "deploy.apng": {
+          "visibility": "hidden"
+        },
+        "detached_long.apng": {
+          "visibility": "hidden"
+        },
+        "dizzy.apng": {
+          "visibility": "hidden"
+        },
+        "duck.apng": {
+          "visibility": "hidden"
+        },
+        "error.apng": {
+          "visibility": "hidden"
+        },
+        "esc.apng": {
+          "visibility": "hidden"
+        },
+        "fish.apng": {
+          "visibility": "hidden"
+        },
+        "forcepush.apng": {
+          "visibility": "hidden"
+        },
+        "hello.apng": {
+          "visibility": "hidden"
+        },
+        "leak.apng": {
+          "visibility": "hidden"
+        },
+        "lgtm.apng": {
+          "visibility": "hidden"
+        },
+        "loop.apng": {
+          "visibility": "hidden"
+        },
+        "mini-alert.apng": {
+          "visibility": "hidden"
+        },
+        "mini-enter-sleep.apng": {
+          "visibility": "hidden"
+        },
+        "mini-enter.apng": {
+          "visibility": "hidden"
+        },
+        "mini-happy.apng": {
+          "visibility": "hidden"
+        },
+        "mini-peek-hold.apng": {
+          "visibility": "hidden"
+        },
+        "mini-peek.apng": {
+          "visibility": "hidden"
+        },
+        "mini-sleep-peek.apng": {
+          "visibility": "hidden"
+        },
+        "mini-sleep.apng": {
+          "visibility": "hidden"
+        },
+        "mini-working.apng": {
+          "visibility": "hidden"
+        },
+        "notfound.apng": {
+          "visibility": "hidden"
+        },
+        "offwork.apng": {
+          "visibility": "hidden"
+        },
+        "overflow.apng": {
+          "visibility": "hidden"
+        },
+        "overtime.apng": {
+          "visibility": "hidden"
+        },
+        "passed_long.apng": {
+          "visibility": "hidden"
+        },
+        "plan.apng": {
+          "visibility": "hidden"
+        },
+        "proceed.apng": {
+          "visibility": "hidden"
+        },
+        "right.apng": {
+          "visibility": "hidden"
+        },
+        "rmrf.apng": {
+          "visibility": "hidden"
+        },
+        "simple.apng": {
+          "visibility": "hidden"
+        },
+        "sleep.apng": {
+          "visibility": "hidden"
+        },
+        "stash.apng": {
+          "visibility": "hidden"
+        },
+        "subagents.apng": {
+          "visibility": "hidden"
+        },
+        "team2.apng": {
+          "visibility": "hidden"
+        },
+        "team3.apng": {
+          "visibility": "hidden"
+        },
+        "thinking.apng": {
+          "visibility": "hidden"
+        },
+        "todo.apng": {
+          "visibility": "hidden"
+        },
+        "ultrathink.apng": {
+          "visibility": "hidden"
+        },
+        "wake.apng": {
+          "visibility": "hidden"
+        },
+        "works.apng": {
+          "visibility": "hidden"
+        },
+        "yawn.apng": {
+          "visibility": "hidden"
+        }
+      }
+    }
+  },
+  "viewBox": {
+    "x": -15,
+    "y": -25,
+    "width": 45,
+    "height": 45
+  },
+  "layout": {
+    "contentBox": {
+      "x": -4,
+      "y": -3,
+      "width": 23,
+      "height": 20
+    },
+    "marginBox": {
+      "x": -8,
+      "y": -7,
+      "width": 30,
+      "height": 24
+    },
+    "centerX": 7.5,
+    "baselineY": 17,
+    "visibleHeightRatio": 0.58,
+    "baselineBottomRatio": 0.05
+  },
+  "eyeTracking": {
+    "enabled": true,
+    "states": [
+      "idle",
+      "dozing",
+      "mini-idle"
+    ],
+    "eyeRatioX": 0.489,
+    "eyeRatioY": 0.756,
+    "maxOffset": 3,
+    "bodyScale": 0.33,
+    "shadowStretch": 0.15,
+    "shadowShift": 0.3,
+    "ids": {
+      "eyes": "eyes-js",
+      "body": "body-js",
+      "shadow": "shadow-js",
+      "dozeEyes": "eyes-doze"
+    },
+    "shadowOrigin": "7.5px 15px"
+  },
+  "states": {
+    "idle": [
+      "clawd-idle-follow.svg"
+    ],
+    "roam": [
+      "clawd-alive-walk-bouncy.svg"
+    ],
+    "yawning": [
+      "clawd-idle-yawn.svg"
+    ],
+    "dozing": [
+      "clawd-idle-doze.svg"
+    ],
+    "collapsing": [
+      "clawd-alive-collapse-sleep-twitch.svg"
+    ],
+    "thinking": [
+      "clawd-working-thinking.svg",
+      "thinking.apng",
+      "ultrathink.apng",
+      "plan.apng"
+    ],
+    "working": [
+      "clawd-working-typing.svg"
+    ],
+    "juggling": [
+      "clawd-headphones-groove.svg"
+    ],
+    "sweeping": [
+      "clawd-working-sweeping.svg",
+      "compact.apng"
+    ],
+    "error": [
+      "clawd-error.svg",
+      "error.apng"
+    ],
+    "attention": [
+      "clawd-happy.svg",
+      "passed_long.apng",
+      "lgtm.apng"
+    ],
+    "notification": [
+      "clawd-notification.svg",
+      "proceed.apng"
+    ],
+    "carrying": [
+      "clawd-working-carrying.svg",
+      "clone.apng"
+    ],
+    "sleeping": [
+      "clawd-alive-sleep-twitch.svg"
+    ],
+    "waking": [
+      "clawd-wake.svg"
+    ],
+    "dizzy": [
+      "clawd-dizzy.svg",
+      "dizzy.apng"
+    ]
+  },
+  "workingTiers": [
+    {
+      "minSessions": 6,
+      "file": "clawd-alive-work-chaos.svg"
+    },
+    {
+      "minSessions": 5,
+      "file": "clawd-alive-work-swamped.svg"
+    },
+    {
+      "minSessions": 4,
+      "file": "clawd-alive-work-control-room.svg"
+    },
+    {
+      "minSessions": 3,
+      "files": [
+        "clawd-working-building.svg",
+        "clawd-alive-work-trio.svg",
+        "team3.apng"
+      ]
+    },
+    {
+      "minSessions": 2,
+      "files": [
+        "clawd-headphones-groove.svg",
+        "clawd-alive-work-dual.svg",
+        "team2.apng",
+        "conflict.apng"
+      ]
+    },
+    {
+      "minSessions": 1,
+      "files": [
+        "clawd-working-typing.svg",
+        "clawd-alive-work-coffee.svg",
+        "todo.apng",
+        "simple.apng",
+        "bug.apng",
+        "loop.apng",
+        "deadline.apng"
+      ]
+    }
+  ],
+  "jugglingTiers": [
+    {
+      "minSessions": 4,
+      "file": "clawd-alive-juggle-chaos.svg"
+    },
+    {
+      "minSessions": 3,
+      "file": "clawd-alive-juggle-laptops.svg"
+    },
+    {
+      "minSessions": 2,
+      "file": "clawd-working-juggling.svg"
+    },
+    {
+      "minSessions": 1,
+      "file": "clawd-headphones-groove.svg",
+      "files": [
+        "clawd-headphones-groove.svg",
+        "subagents.apng"
+      ]
+    }
+  ],
+  "idleAnimations": [
+    {
+      "file": "clawd-idle-look.svg",
+      "duration": 6500
+    },
+    {
+      "file": "clawd-idle-bubble.svg",
+      "duration": 13500,
+      "mirrorOnRightSide": true
+    },
+    {
+      "file": "clawd-idle-reading.svg",
+      "duration": 14000
+    },
+    {
+      "file": "clawd-alive-content.svg",
+      "duration": 3500
+    },
+    {
+      "file": "clawd-alive-curious.svg",
+      "duration": 4000
+    },
+    {
+      "file": "clawd-alive-tired.svg",
+      "duration": 4000
+    },
+    {
+      "file": "clawd-alive-shy.svg",
+      "duration": 3000
+    },
+    {
+      "file": "clawd-alive-morning-stretch.svg",
+      "duration": 2800
+    },
+    {
+      "file": "clawd-alive-coffee.svg",
+      "duration": 3000
+    },
+    {
+      "file": "clawd-alive-night-sleepy.svg",
+      "duration": 3000
+    },
+    {
+      "file": "clawd-alive-stretch-back.svg",
+      "duration": 2600
+    },
+    {
+      "file": "clawd-alive-toy-ball.svg",
+      "duration": 3000,
+      "mirrorOnRightSide": true
+    },
+    {
+      "file": "clawd-alive-toy-yoyo.svg",
+      "duration": 3000,
+      "mirrorOnRightSide": true
+    },
+    {
+      "file": "clawd-alive-toy-plane.svg",
+      "duration": 3000,
+      "mirrorOnRightSide": true
+    },
+    {
+      "file": "clawd-alive-sit-edge.svg",
+      "duration": 2000
+    },
+    {
+      "file": "clawd-alive-fake-nap.svg",
+      "duration": 3000
+    },
+    {
+      "file": "fish.apng",
+      "duration": 3920
+    },
+    {
+      "file": "coffee.apng",
+      "duration": 4710
+    },
+    {
+      "file": "duck.apng",
+      "duration": 4320
+    },
+    {
+      "file": "works.apng",
+      "duration": 4200
+    },
+    {
+      "file": "blame.apng",
+      "duration": 4420
+    },
+    {
+      "file": "deploy.apng",
+      "duration": 4480
+    },
+    {
+      "file": "overtime.apng",
+      "duration": 5120
+    },
+    {
+      "file": "offwork.apng",
+      "duration": 4280
+    },
+    {
+      "file": "leak.apng",
+      "duration": 3940
+    },
+    {
+      "file": "overflow.apng",
+      "duration": 4370
+    },
+    {
+      "file": "cherry.apng",
+      "duration": 3940
+    },
+    {
+      "file": "esc.apng",
+      "duration": 3660
+    },
+    {
+      "file": "forcepush.apng",
+      "duration": 4180
+    },
+    {
+      "file": "stash.apng",
+      "duration": 3840
+    },
+    {
+      "file": "clear.apng",
+      "duration": 4080
+    },
+    {
+      "file": "bye_long.apng",
+      "duration": 5180
+    }
+  ],
+  "idleEasterEggs": [
+    {
+      "file": "clawd-outlaw-bender.svg",
+      "duration": 15000,
+      "chance": 0.5,
+      "cooldownMs": 1800000,
+      "requiresAccessories": {
+        "head": "western-cowboy-hat",
+        "mouth": "cigarette"
+      }
+    }
+  ],
+  "displayHintMap": {
+    "claude-design": "clawd-designing.svg",
+    "clawd-working-building.svg": "clawd-working-building.svg",
+    "clawd-working-typing.svg": "clawd-working-typing.svg",
+    "clawd-headphones-groove.svg": "clawd-headphones-groove.svg",
+    "clawd-working-juggling.svg": "clawd-working-juggling.svg",
+    "clawd-working-conducting.svg": "clawd-working-juggling.svg",
+    "clawd-idle-reading.svg": "clawd-idle-reading.svg",
+    "clawd-idle-bubble.svg": "clawd-idle-bubble.svg",
+    "clawd-working-debugger.svg": "clawd-working-debugger.svg",
+    "clawd-working-thinking.svg": "clawd-working-thinking.svg"
+  },
+  "completionVisualMap": {
+    "claude-design": "clawd-heart-eyes.svg"
+  },
+  "updateVisuals": {
+    "checking": "clawd-working-debugger.svg"
+  },
+  "timings": {
+    "minDisplay": {
+      "attention": 4460,
+      "error": 5000,
+      "sweeping": 5500,
+      "notification": 5000,
+      "carrying": 4420,
+      "working": 1000,
+      "thinking": 1000
+    },
+    "autoReturn": {
+      "attention": 4460,
+      "error": 5000,
+      "sweeping": 300000,
+      "notification": 5000,
+      "carrying": 4420,
+      "dizzy": 6000
+    },
+    "yawnDuration": 3000,
+    "wakeDuration": 1500,
+    "deepSleepTimeout": 600000,
+    "mouseIdleTimeout": 20000,
+    "mouseSleepTimeout": 60000
+  },
+  "hitBoxes": {
+    "default": {
+      "x": -1,
+      "y": 5,
+      "w": 17,
+      "h": 12
+    },
+    "sleeping": {
+      "x": -2,
+      "y": 9,
+      "w": 19,
+      "h": 7
+    },
+    "wide": {
+      "x": -3,
+      "y": 3,
+      "w": 21,
+      "h": 14
+    }
+  },
+  "fileViewBoxes": {
+    "clawd-outlaw-bender.svg": {
+      "x": -15,
+      "y": -25,
+      "width": 45,
+      "height": 46
+    },
+    "banned_long.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "blame.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "bug.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "bye_long.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "cherry.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "clear.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "clone.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "coffee.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "compact.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "conflict.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "deadline.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "deploy.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "detached_long.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "dizzy.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "duck.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "error.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "esc.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "fish.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "forcepush.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "hello.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "leak.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "lgtm.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "loop.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-alert.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-enter-sleep.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-enter.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-happy.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-peek-hold.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-peek.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-sleep-peek.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-sleep.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "mini-working.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "notfound.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "offwork.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "overflow.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "overtime.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "passed_long.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "plan.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "proceed.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "right.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "rmrf.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "simple.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "sleep.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "stash.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "subagents.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "team2.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "team3.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "thinking.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "todo.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "ultrathink.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "wake.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "works.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    },
+    "yawn.apng": {
+      "x": -4.5,
+      "y": -6,
+      "width": 24,
+      "height": 24
+    }
+  },
+  "fileHitBoxes": {
+    "clawd-working-typing.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "clawd-working-building.svg": {
+      "x": -1,
+      "y": -2,
+      "w": 17,
+      "h": 19
+    },
+    "clawd-outlaw-bender.svg": {
+      "x": -1,
+      "y": 1,
+      "w": 27,
+      "h": 20
+    },
+    "clawd-alive-sit-edge.svg": {
+      "x": -1,
+      "y": 8,
+      "w": 17,
+      "h": 7
+    },
+    "clawd-alive-work-coffee.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "clawd-alive-work-dual.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "clawd-alive-work-trio.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "clawd-alive-work-control-room.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "clawd-alive-work-swamped.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "clawd-alive-work-chaos.svg": {
+      "x": -2,
+      "y": -7,
+      "w": 20,
+      "h": 24
+    },
+    "banned_long.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "blame.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "bug.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "bye_long.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "cherry.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "clear.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "clone.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "coffee.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "compact.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "conflict.apng": {
+      "x": -4,
+      "y": 6,
+      "w": 23,
+      "h": 11
+    },
+    "deadline.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "deploy.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "detached_long.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "dizzy.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "duck.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "error.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "esc.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "fish.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "forcepush.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "hello.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "leak.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "lgtm.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "loop.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-alert.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-enter-sleep.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-enter.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-happy.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-peek-hold.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-peek.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-sleep-peek.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-sleep.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "mini-working.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "notfound.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "offwork.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "overflow.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "overtime.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "passed_long.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "plan.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "proceed.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "right.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "rmrf.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "simple.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "sleep.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "stash.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "subagents.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "team2.apng": {
+      "x": -3,
+      "y": 3,
+      "w": 21,
+      "h": 14
+    },
+    "team3.apng": {
+      "x": -3,
+      "y": -3,
+      "w": 21,
+      "h": 20
+    },
+    "thinking.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "todo.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "ultrathink.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "wake.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "works.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    },
+    "yawn.apng": {
+      "x": -1,
+      "y": 6,
+      "w": 17,
+      "h": 11
+    }
+  },
+  "wideHitboxFiles": [
+    "clawd-error.svg",
+    "clawd-notification.svg"
+  ],
+  "sleepingHitboxFiles": [
+    "clawd-alive-sleep-twitch.svg",
+    "clawd-alive-collapse-sleep-twitch.svg"
+  ],
+  "reactions": {
+    "drag": {
+      "file": "clawd-react-drag.svg"
+    },
+    "clickLeft": {
+      "file": "clawd-react-left.svg",
+      "duration": 2500
+    },
+    "clickRight": {
+      "file": "clawd-react-right.svg",
+      "duration": 2500
+    },
+    "annoyed": {
+      "file": "clawd-alive-grumpy.svg",
+      "duration": 3500
+    },
+    "double": {
+      "files": [
+        "clawd-react-double.svg",
+        "clawd-react-double-jump.svg",
+        "clawd-alive-boo.svg",
+        "rmrf.apng",
+        "detached_long.apng",
+        "banned_long.apng"
+      ],
+      "duration": 5430
+    }
+  },
+  "miniMode": {
+    "supported": true,
+    "offsetRatio": 0.486,
+    "states": {
+      "mini-idle": [
+        "clawd-mini-idle.svg"
+      ],
+      "mini-alert": [
+        "clawd-mini-alert.svg"
+      ],
+      "mini-happy": [
+        "clawd-mini-happy.svg"
+      ],
+      "mini-enter": [
+        "clawd-mini-enter.svg"
+      ],
+      "mini-peek": [
+        "clawd-mini-peek.svg"
+      ],
+      "mini-working": [
+        "clawd-mini-typing.svg"
+      ],
+      "mini-crabwalk": [
+        "clawd-mini-crabwalk.svg"
+      ],
+      "mini-enter-sleep": [
+        "clawd-mini-enter-sleep.svg"
+      ],
+      "mini-sleep": [
+        "clawd-mini-sleep.svg"
+      ]
+    },
+    "timings": {
+      "minDisplay": {
+        "mini-alert": 4000,
+        "mini-happy": 4000
+      },
+      "autoReturn": {
+        "mini-alert": 4000,
+        "mini-happy": 4000
+      }
+    },
+    "glyphFlips": {
+      "pixel-z": 4,
+      "pixel-z-small": 3
+    }
+  },
+  "objectScale": {
+    "widthRatio": 1.9,
+    "heightRatio": 1.3,
+    "offsetX": -0.45,
+    "offsetY": -0.25
+  }
+}
