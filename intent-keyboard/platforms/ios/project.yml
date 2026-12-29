@@ -22,6 +22,7 @@ targets:
     info:
       path: Host/Info.plist
       properties:
+        CFBundleDisplayName: Klawa
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -44,6 +45,7 @@ targets:
     info:
       path: KeyboardExtension/Info.plist
       properties:
+        CFBundleDisplayName: Klawa
         NSExtension:
           NSExtensionAttributes:
             IsASCIICapable: true

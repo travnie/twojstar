@@ -1,6 +1,6 @@
 # iOS / iPadOS adapter
 
-Native keyboard-extension adapter for the shared Intent Keyboard core. Checked-in source of truth: [`project.yml`](project.yml); the generated `IntentKeyboard.xcodeproj` is intentionally not committed.
+Native keyboard-extension adapter for the shared Klawa core. Checked-in source of truth: [`project.yml`](project.yml); the generated `IntentKeyboard.xcodeproj` is intentionally not committed.
 
 ## Build
 

@@ -13,9 +13,9 @@ private struct SetupView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Enable Intent Keyboard") {
+                Section("Enable Klawa") {
                     step("1", "Open Settings → General → Keyboard → Keyboards.")
-                    step("2", "Tap Add New Keyboard and choose Intent Keyboard.")
+                    step("2", "Tap Add New Keyboard and choose Klawa.")
                     step("3", "Switch keyboards with the globe key in any text field.")
                 }
 
@@ -27,7 +27,7 @@ private struct SetupView: View {
                     Text("Type rough text into the keyboard's private intent buffer, choose Raw, Natural or Civilized, render a preview, then commit it into the host app.")
                 }
             }
-            .navigationTitle("Intent Keyboard")
+            .navigationTitle("Klawa")
         }
     }
 

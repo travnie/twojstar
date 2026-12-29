@@ -40,7 +40,7 @@ private class DesktopIntentWindow(
     private var renderJob: Job? = null
     private var uiGeneration = 0L
 
-    private val frame = JFrame("Intent Keyboard")
+    private val frame = JFrame("Klawa")
     private val rawArea = JTextArea(8, 64)
     private val previewArea = JTextArea(8, 64)
     private val registerBox = JComboBox(Register.entries.toTypedArray())

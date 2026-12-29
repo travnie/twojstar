@@ -43,7 +43,7 @@ Expected invariants:
 
 - characters go directly to the host field,
 - no semantic/private draft buffering is active,
-- no composing mirror owned by Intent Keyboard is created,
+- no composing mirror owned by Klawa is created,
 - no local or remote semantic render is requested,
 - switching back to a normal field does not resurrect sensitive text.
 
