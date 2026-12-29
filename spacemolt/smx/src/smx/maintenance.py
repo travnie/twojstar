@@ -23,6 +23,7 @@ from . import __version__
 from .paths import (
     _is_safe_backend_executable,
     ensure_private_state_dir,
+    make_private_dir,
     managed_backend_path,
     resolve_backend,
     state_dir,
@@ -352,7 +353,7 @@ def _recover_transaction(destination: Path) -> None:
 @contextmanager
 def _backend_transaction(destination: Path) -> Iterator[Path]:
     incoming, _, _ = _transaction_paths(destination)
-    incoming.parent.mkdir(mode=0o700)
+    make_private_dir(incoming.parent)
     try:
         yield incoming
     except BaseException:

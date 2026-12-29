@@ -99,8 +99,52 @@ def resolve_backend(
     return "spacemolt"
 
 
+def own_what_we_create() -> None:
+    """On Windows, make new files and directories belong to the account, also when elevated.
+
+    Mode 0o700 allows SYSTEM, Administrators and the owner only. An elevated process owns what it creates
+    as Administrators, so the same account could not open it unelevated.
+    """
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.SetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+
+    token_query, token_adjust_default, token_user, token_owner = 0x0008, 0x0080, 1, 4
+    token = wintypes.HANDLE()
+    access = token_query | token_adjust_default
+    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), access, ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        user = ctypes.create_string_buffer(256)  # TOKEN_USER and its SID
+        size = wintypes.DWORD()
+        if not advapi32.GetTokenInformation(token, token_user, user, len(user), ctypes.byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        # TOKEN_OWNER is one SID pointer, the first field of TOKEN_USER
+        if not advapi32.SetTokenInformation(token, token_owner, user, ctypes.sizeof(ctypes.c_void_p)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel32.CloseHandle(token)
+
+
+def make_private_dir(path: Path, *, parents: bool = False, exist_ok: bool = False) -> None:
+    """Create a 0o700 directory that its account can open, elevated or not."""
+    own_what_we_create()
+    path.mkdir(parents=parents, exist_ok=exist_ok, mode=0o700)
+
+
 def ensure_private_state_dir(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    make_private_dir(path, parents=True, exist_ok=True)
     if os.name != "nt":
         try:
             path.chmod(0o700)
