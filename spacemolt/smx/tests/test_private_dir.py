@@ -22,10 +22,10 @@ class PrivateDirTests(unittest.TestCase):
             env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
             for target in (path, session):
                 owner = subprocess.run(
-                    ["powershell", "-NoProfile", "-Command", f"(Get-Acl -LiteralPath '{target}').Owner"],
+                    ["powershell", "-NoProfile", "-Command", "(Get-Acl -LiteralPath $env:SMX_TARGET).Owner"],
                     capture_output=True,
                     check=True,
-                    env=env,
+                    env={**env, "SMX_TARGET": str(target)},
                     text=True,
                 ).stdout.strip()
                 self.assertEqual(owner.lower(), account)
