@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Mapping
@@ -100,44 +99,20 @@ def resolve_backend(
     return "spacemolt"
 
 
-def _grant_current_user(path: Path) -> None:
+def _is_elevated_windows() -> bool:
+    if os.name != "nt":
+        return False
+    import ctypes
+
+    return bool(ctypes.windll.shell32.IsUserAnAdmin())
+
+
+def make_private_dir(path: Path, *, parents: bool = False, exist_ok: bool = False) -> None:
+    """Create a private directory that its account can still open unelevated."""
     # On Windows, mode 0o700 allows SYSTEM, Administrators and the owner only. An elevated process owns
-    # what it creates as Administrators, so the same account could not open it unelevated.
-    user = os.environ.get("USERNAME")
-    if not user:
-        return
-    domain = os.environ.get("USERDOMAIN")
-    account = f"{domain}\\{user}" if domain else user
-    icacls = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "icacls.exe"
-    try:
-        result = subprocess.run(
-            [str(icacls), str(path), "/grant", f"{account}:(OI)(CI)F"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-            timeout=30,
-        )
-        granted = result.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        granted = False
-    if not granted:
-        print(f"smx: could not grant {account} access to {path}", file=sys.stderr)
-
-
-def make_private_dir(
-    path: Path,
-    *,
-    parents: bool = False,
-    exist_ok: bool = False,
-    platform: str | None = None,
-) -> None:
-    """Create a 0o700 directory that the current account can open, elevated or not."""
-    created = not path.exists()
-    path.mkdir(parents=parents, exist_ok=exist_ok, mode=0o700)
-    platform = sys.platform if platform is None else platform
-    if created and platform.startswith("win"):
-        _grant_current_user(path)
+    # what it creates as Administrators, so it inherits the parent's permissions instead.
+    mode = 0o777 if _is_elevated_windows() else 0o700
+    path.mkdir(parents=parents, exist_ok=exist_ok, mode=mode)
 
 
 def ensure_private_state_dir(path: Path) -> None:

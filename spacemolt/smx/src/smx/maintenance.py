@@ -353,7 +353,7 @@ def _recover_transaction(destination: Path) -> None:
 @contextmanager
 def _backend_transaction(destination: Path) -> Iterator[Path]:
     incoming, _, _ = _transaction_paths(destination)
-    make_private_dir(incoming.parent)  # the backend moved out of here keeps these permissions
+    make_private_dir(incoming.parent)
     try:
         yield incoming
     except BaseException:
