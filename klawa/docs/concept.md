@@ -265,7 +265,3 @@ Open work: one logical slice per PR. Android-first; preserve shared core and nat
 
 - [ ] Model-backed iOS runtime; preserve extension privacy and resource limits.
 - [ ] Native desktop insertion adapters, Windows first; explicit clipboard fallback.
-
-## Name note
-
-The product is **Klawa**. `IntentIME` was rejected: an unrelated current product is named **Intentime**. Trademark registers for `klawa` / `klava` are still unchecked; do that before a store release.
