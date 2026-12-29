@@ -26,11 +26,11 @@ claude.ai only consults a skill based on its `description`, and Claude tends to 
 
 ## 3. Body — rewrite Claude Code assumptions for chat
 
-Bartek's claude.ai chat (verified Oct 2026) runs a **Claude Code harness in a cloud container** (`CLAUDE_CODE_SESSION_ORIGIN=claude_ai_chat`): `Bash`/`Read`/`Write`, `Skill`, `Agent` (subagents — only when the user asks), `SendUserFile`, `AskUserQuestion`, proxied `git`/`gh`. Still absent: persistent checkout, `settings.json`/hooks, `claude -p`. Other surfaces (mobile, older chats, Codex) may lack the harness — write skills that degrade, don't hard-require it:
+claude.ai chat (verified Oct 2026; may vary by account) runs a **Claude Code harness in a cloud container** (`CLAUDE_CODE_SESSION_ORIGIN=claude_ai_chat`): `Bash`/`Read`/`Write`, `Skill`, `Agent` (subagents — only when the user asks), `SendUserFile`, `AskUserQuestion`, proxied `git`/`gh`. Still absent: persistent checkout, `settings.json`/hooks, `claude -p`. Other surfaces (mobile, older chats, Codex) may lack the harness — write skills that degrade, don't hard-require it:
 - **Subagent fan-out** → default inline; fan out only on explicit request.
 - **`/slash-command` references** → describe the action; skills are model-invoked by description (a user typing `/name` is just a request to load it).
 - **`gh ...`** → fine in the chat sandbox via the proxy, REST only (`gh api`; `gh pr …` uses GraphQL and fails), repo must be attached via `add_repo`. Point to `github-ops` instead of restating rules; MCP connector as fallback. Never paste a token.
-- **Builds/tests/deploys** → the repo's Actions workflows, not local runs (user rule: a workflow beats grinding locally).
+- **Builds/tests/deploys** → the repo's Actions workflows, not local runs by default.
 - **`claude -p` / eval-runner loops / browser eval-viewer** → not available; rely on inline review.
 - **Filesystem persistence between sessions** → none; don't assume prior outputs survive.
 - **Tool names:** use current ones (`WebSearch`, `WebFetch`, `SendUserFile`, `AskUserQuestion`, `mcp__visualize__show_widget`) and say "or the host's equivalent" — names drift per surface.

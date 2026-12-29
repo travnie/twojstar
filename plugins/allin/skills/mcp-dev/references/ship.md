@@ -13,7 +13,7 @@
 
 Server side: RFC 8414 AS metadata + protected-resource metadata, validate audience, refresh tokens, no token passthrough. SDK helpers (`mcpAuthRouter`, `bearerAuth`, proxy provider) or a host that runs the AS (Cloudflare `workers-oauth-provider`). Token storage: stateless remote → none; MCPB/local → OS keychain, never plaintext.
 
-Bartek note: a connector URL with a token in the query string can't go into a plugin `.mcp.json` — move auth to OAuth or keep it a personal connector.
+A connector URL with a token in the query string can't go into a plugin `.mcp.json` — move auth to OAuth or keep it a personal connector.
 
 ## MCPB (local bundles)
 
@@ -37,4 +37,4 @@ Reach an MCP server inside a private network with no inbound port: Anthropic's `
 
 ## Deploy
 
-Cloudflare Worker via CI (`cloudflare` skill). Health: probe with `scripts/mcp_probe.py` after each deploy; for Bartek's servers, add the endpoint to `status-mcp`.
+Default: Cloudflare Worker via CI (`cloudflare` skill if installed). Health: probe with `scripts/mcp_probe.py` after each deploy; add the endpoint to the project's status check if it has one.

@@ -33,7 +33,7 @@ Skills over MCP (server-served skills): chat ✓, Claude Code local ✓ (v2.1.33
 
 Design rule: put the value in **skills + remote MCP**; everything else is an add-on for Claude Code. Never put tokens in `.mcp.json` URLs (user connects/auths per surface). Static non-secret `headers` are how a plugin tunes a remote server in chat, e.g. GitHub's `X-MCP-Toolsets` (one connector, several toolsets; a URL path takes only one). Never a credential there: auth stays with the host's OAuth.
 
-## Portable layout (house convention)
+## Portable layout (default)
 
 ```
 plugin/
@@ -45,7 +45,7 @@ plugin/
 └── README.md
 ```
 
-In `travnie/twojstar` the convention is inverted: root Agent Plugins `plugin.json` + `mcp.json` + `branding.json` are canonical, the Claude marketplace, Codex overlay and Antigravity/Gemini adapters (`_shared/host_overlays.py`) are generated (`plugins/_shared/`); follow that repo's README there.
+Some repos invert this: root Agent Plugins `plugin.json` + `mcp.json` are canonical and the Claude, Codex, Antigravity and Gemini files are generated. Check the repo's README first and edit only the canonical files.
 
 Optional overlays for Antigravity (`.antigravity-plugin/plugin.json` + `mcp_config.json`) and Gemini CLI (`gemini-extension.json`) sit beside these — full seven-host layout in `references/hosts.md`.
 
