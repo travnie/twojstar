@@ -68,3 +68,4 @@ https://code.claude.com/docs
 https://learn.chatgpt.com
 https://developers.openai.com
 https://help.openai.com
+https://docs.grok.com
