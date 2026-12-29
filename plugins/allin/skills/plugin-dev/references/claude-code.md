@@ -47,7 +47,7 @@ The agent starts cold: its prompt must carry everything. Reusable procedure that
 ## Marketplace (`.claude-plugin/marketplace.json`)
 
 ```json
-{ "name": "trvny-plugins", "owner": { "name": "Bartek" },
+{ "name": "my-plugins", "owner": { "name": "Your Name" },
   "plugins": [ { "name": "google", "source": "./plugins/google", "description": "…" } ] }
 ```
 

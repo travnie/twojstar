@@ -8,7 +8,7 @@ From developers.openai.com/plugins, 2026-11. Re-check with the `openai-docs` MCP
 2. **Codex overlay** — `.codex-plugin/plugin.json` with `skills`, `mcpServers`, `apps`, `hooks`, `interface`. Used only when root `extensions.com.openai` is absent (never merged).
 3. **Claude format** — `.claude-plugin/plugin.json`; the submission portal converts it to `.codex-plugin/plugin.json`.
 
-House default: (2)+(3) side by side — every surface already reads it. Add (1) when publishing to OpenAI's directory; then either keep (1) as source and generate (2) + `.mcp.json` at packaging, or maintain both by hand — never let them drift. Careful: a root Agent Plugins `plugin.json` also flips Copilot CLI into strict mode (`references/hosts.md`).
+Default: (2)+(3) side by side — every surface already reads it. Add (1) when publishing to OpenAI's directory; then either keep (1) as source and generate (2) + `.mcp.json` at packaging, or maintain both by hand — never let them drift. Careful: a root Agent Plugins `plugin.json` also flips Copilot CLI into strict mode (`references/hosts.md`).
 
 ## Portable `mcp.json`
 

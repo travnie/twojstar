@@ -1,6 +1,6 @@
 # Other agent hosts
 
-How a house-layout plugin (`.claude-plugin/` + `.codex-plugin/` + `.mcp.json` + `skills/`) lands outside Claude and Codex. Checked 2026-11 against each vendor's docs; Antigravity re-checked 2026-12-13 (`build-plugins`, `plugins`, `mcp`).
+How a default-layout plugin (`.claude-plugin/` + `.codex-plugin/` + `.mcp.json` + `skills/`) lands outside Claude and Codex. Checked 2026-11 against each vendor's docs; Antigravity re-checked 2026-12-13 (`build-plugins`, `plugins`, `mcp`).
 
 ## Where to look things up
 
@@ -37,7 +37,7 @@ allin/
 └── skills/  assets/  README.md
 ```
 
-Three MCP files, one server list: change them together (`.mcp.json` `type`+`url` / Gemini `httpUrl` / Antigravity `serverUrl`) — or, as in `travnie/twojstar`, keep one portable `mcp.json` and generate the rest at packaging. Gemini's `name` must equal the install directory name. Don't add a root Agent Plugins `plugin.json` here — it would win in Copilot and Codex and change their behavior.
+Three MCP files, one server list: change them together (`.mcp.json` `type`+`url` / Gemini `httpUrl` / Antigravity `serverUrl`) — or keep one portable `mcp.json` and generate the rest at packaging. Gemini's `name` must equal the install directory name. Don't add a root Agent Plugins `plugin.json` here — it would win in Copilot and Codex and change their behavior.
 
 ## Cross-host traps
 

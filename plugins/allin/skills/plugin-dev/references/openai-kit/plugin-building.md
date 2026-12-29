@@ -173,9 +173,9 @@ Return:
 - unresolved hosting, auth, marketplace, or submission requirements,
 - packaged artifact when requested.
 
-The scaffolds target general ChatGPT/Codex plugin contracts, not the stricter
-`twojstar` catalog packager. Dotted names and local stdio are supported by the
-generic scaffold; the repository catalog requires kebab-case names and remote
+The scaffolds target general ChatGPT/Codex plugin contracts, not any stricter
+packager a catalog repo may have. Dotted names and local stdio are supported by the
+generic scaffold; a catalog may require kebab-case names and remote
 HTTPS MCPs. `--command` takes a bare executable path/name; repeat
 `--command-arg` for arguments. Public ChatGPT packages require remote MCP
 servers.
