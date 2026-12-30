@@ -75,8 +75,8 @@ internal sealed class CustomizationHandoff
     // True when a previously deactivated handoff has expired (board closed).
     internal bool ExpiredOnActivate(long now)
     {
-        if (!_deactivated) return false;
-        var expired = _startedAt is long started && System.Diagnostics.Stopwatch.GetElapsedTime(started, now) > Window;
+        var expired = _deactivated && _startedAt is long started &&
+            System.Diagnostics.Stopwatch.GetElapsedTime(started, now) > Window;
         Clear();
         return expired;
     }

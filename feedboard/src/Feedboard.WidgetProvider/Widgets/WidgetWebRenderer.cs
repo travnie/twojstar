@@ -61,13 +61,22 @@ public static class WidgetWebRenderer
                 {
                     x.Id, x.Title, x.FeedTitle,
                     summary = x.Id == state.ExpandedArticleId ? x.Summary :
-                        state.SlideshowEnabled && x.Summary is { } preview ? preview[..Math.Min(preview.Length, 500)] : null,
+                        state.SlideshowEnabled ? PreviewSummary(x.Summary) : null,
                     date = x.Published?.LocalDateTime.ToString("dd MMM HH:mm"),
                     image = state.WebImages ? SafeImage(x.ThumbnailUrl) ?? SafeImage(x.FaviconUrl) : null,
                     thumbnail = state.WebImages && SafeImage(x.ThumbnailUrl) is not null,
                     read = read.Contains(x.Id)
                 })
         }, JsonOptions);
+    }
+
+    private static string? PreviewSummary(string? value)
+    {
+        const int limit = 500;
+        if (value is null || value.Length <= limit) return value;
+        var length = char.IsHighSurrogate(value[limit - 1]) && char.IsLowSurrogate(value[limit])
+            ? limit - 1 : limit;
+        return value[..length];
     }
 
     private static string? SafeImage(string? value) =>
