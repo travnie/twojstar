@@ -6,6 +6,7 @@ Formerly Intent Keyboard.
 
 > **Agent entry:** `core/` is the Kotlin Multiplatform intent engine; `platforms/android/`, `platforms/desktop/` and `platforms/ios/` are platform adapters.
 > **Validate / distribution:** [Klawa CI](../.github/workflows/klawa-ci.yml) runs affected Android/core and iOS jobs.
+> **Signed APK:** [Klawa signed APK](../.github/workflows/klawa-release.yml), manual, from `main` (`gh workflow run klawa-release.yml`); the key lives in the `klawa-release` environment.
 > **Boundary:** early prototype; local LiteRT-LM first, remote fallback explicitly opt-in; Android IME and iOS extension must preserve input/privacy semantics.
 
 Semantic input layer: typed text is **intent**, not final copy; rough, abbreviated or multilingual input can render into cleaner text while preserving protected facts. Example: `tomorrow maybe 6 not sure yet` can become `I should be there around 6 PM tomorrow, but I am not certain yet.`
@@ -32,7 +33,7 @@ Shared engine in Kotlin Multiplatform `commonMain`; platform input hooks stay na
 
 ## Android flow
 
-1. Install the debug APK produced by **Klawa CI**.
+1. Install the debug APK produced by **Klawa CI** (`io.github.travnie.klawa.dev`, installs next to a release).
 2. Install the recommended offline model or import a `.litertlm` model.
 3. Enable Klawa in Android settings.
 4. Type into the keyboard-owned draft, choose a render mode, review the preview, then Commit.
