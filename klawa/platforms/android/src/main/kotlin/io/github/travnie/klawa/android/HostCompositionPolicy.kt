@@ -19,6 +19,7 @@ internal object HostCompositionPolicy {
         ownsCurrentComposition: Boolean,
         sensitiveField: Boolean,
         hasDraft: Boolean,
+        ownEcho: Boolean,
         candidatesStart: Int,
         candidatesEnd: Int,
         newSelectionStart: Int,
@@ -34,7 +35,8 @@ internal object HostCompositionPolicy {
         }
 
         if (candidatesStart < 0 || candidatesEnd < 0) {
-            return SelectionAction.HOST_FINALIZED
+            // Our own commit or delete, reported late, must not end the draft typed after it.
+            return if (ownEcho) SelectionAction.IGNORE else SelectionAction.HOST_FINALIZED
         }
 
         val compositionEnd = maxOf(candidatesStart, candidatesEnd)

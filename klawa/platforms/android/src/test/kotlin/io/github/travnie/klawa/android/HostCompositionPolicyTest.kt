@@ -76,6 +76,14 @@ class HostCompositionPolicyTest {
     }
 
     @Test
+    fun lateEchoOfOurOwnEditKeepsTheNewDraft() {
+        assertEquals(
+            SelectionAction.IGNORE,
+            action(SelectionInput(ownEcho = true, candidatesStart = -1, candidatesEnd = -1)),
+        )
+    }
+
+    @Test
     fun caretAtCompositionEndKeepsOwnership() {
         assertEquals(
             SelectionAction.IGNORE,
@@ -133,6 +141,7 @@ class HostCompositionPolicyTest {
             ownsCurrentComposition = input.ownsCurrentComposition,
             sensitiveField = input.sensitiveField,
             hasDraft = input.hasDraft,
+            ownEcho = input.ownEcho,
             candidatesStart = input.candidatesStart,
             candidatesEnd = input.candidatesEnd,
             newSelectionStart = input.newSelectionStart,
@@ -144,6 +153,7 @@ class HostCompositionPolicyTest {
         val ownsCurrentComposition: Boolean = true,
         val sensitiveField: Boolean = false,
         val hasDraft: Boolean = true,
+        val ownEcho: Boolean = false,
         val candidatesStart: Int = 4,
         val candidatesEnd: Int = 9,
         val newSelectionStart: Int = 9,

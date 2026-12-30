@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.SystemClock
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -55,6 +56,7 @@ class KlawaService : InputMethodService() {
     private var hostCompositionOwned = false
     private var hostCompositionConnection: InputConnection? = null
     private var hostCompositionText = ""
+    private val hostEchoes = HostEchoes(SystemClock::uptimeMillis)
     private var hostCompositionMutationInProgress = false
 
     private var rawView: TextView? = null
@@ -254,6 +256,7 @@ class KlawaService : InputMethodService() {
             restarting = restarting,
         )
         val previousFinalized = !mustFinalizePrevious || finishOwnedHostComposition()
+        if (!restarting) hostEchoes.clear()
 
         sensitiveField = nextSensitive
         fieldMode = nextMode
@@ -326,12 +329,16 @@ class KlawaService : InputMethodService() {
             candidatesEnd,
         )
 
+        // Every report counts, owned or not, to stay in step with our edits.
+        val ownEcho = hostEchoes.matches(candidatesStart, candidatesEnd)
+
         when (
             HostCompositionPolicy.selectionAction(
                 mutationInProgress = hostCompositionMutationInProgress,
                 ownsCurrentComposition = ownsCurrentHostComposition(),
                 sensitiveField = sensitiveField,
                 hasDraft = buffer.isNotEmpty(),
+                ownEcho = ownEcho,
                 candidatesStart = candidatesStart,
                 candidatesEnd = candidatesEnd,
                 newSelectionStart = newSelStart,
@@ -340,7 +347,9 @@ class KlawaService : InputMethodService() {
         ) {
             HostCompositionPolicy.SelectionAction.IGNORE -> Unit
             HostCompositionPolicy.SelectionAction.HOST_FINALIZED -> {
-                resetHostCompositionTracking()
+                // A no-op if the host really finalized; otherwise the next letter must not
+                // replace a region the host is still composing.
+                if (!finishOwnedHostComposition()) resetHostCompositionTracking()
                 clearInternalBuffer()
                 statusView?.text = "Draft finalized by the app."
             }
@@ -566,7 +575,7 @@ class KlawaService : InputMethodService() {
 
     private fun append(text: String) {
         if (sensitiveField) {
-            currentInputConnection?.commitText(text, 1)
+            if (currentInputConnection?.commitText(text, 1) == true) hostEchoes.expect(0)
             return
         }
 
@@ -596,11 +605,12 @@ class KlawaService : InputMethodService() {
         val connection = currentInputConnection ?: return
         val selected = connection.getSelectedText(0)
 
-        if (selected != null && selected.isNotEmpty()) {
+        val deleted = if (selected != null && selected.isNotEmpty()) {
             connection.commitText("", 1)
         } else {
             connection.deleteSurroundingTextInCodePoints(1, 0)
         }
+        if (deleted) hostEchoes.expect(0)
     }
 
     private fun handleEnter() {
@@ -813,7 +823,9 @@ class KlawaService : InputMethodService() {
                 statusView?.text = STATUS_COMMIT_FAILED
                 return false
             }
-        } else if (!connection.commitText(output, 1)) {
+        } else if (connection.commitText(output, 1)) {
+            hostEchoes.expect(0)
+        } else {
             statusView?.text = STATUS_COMMIT_FAILED
             return false
         }
@@ -831,6 +843,7 @@ class KlawaService : InputMethodService() {
         return try {
             val updated = connection.setComposingText(text, 1)
             if (updated) {
+                hostEchoes.expect(text.length)
                 if (text.isEmpty()) {
                     resetHostCompositionTracking()
                 } else {
@@ -859,6 +872,7 @@ class KlawaService : InputMethodService() {
         return try {
             val updated = connection.setComposingText(text, 1)
             if (updated) {
+                hostEchoes.expect(text.length)
                 if (text.isEmpty()) {
                     resetHostCompositionTracking()
                 } else {
@@ -886,6 +900,7 @@ class KlawaService : InputMethodService() {
         return try {
             val finished = connection.finishComposingText()
             if (finished) {
+                hostEchoes.expect(0)
                 resetHostCompositionTracking()
             }
             finished
