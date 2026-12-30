@@ -315,17 +315,22 @@
     register({
       name: "analyze_audio_signal",
       title: "Analyze a workspace file's primary audio signal",
-      description: "Decode a bounded prefix of the primary audio track and return per-channel peak, RMS, DC, quiet runs, near-full-scale samples, impulse candidates and timestamp gaps. No PCM or waveform bytes; browser codec support varies. Findings are not proof of damage.",
+      description: "Decode a bounded prefix, selected timestamp window, or full-track pass of the primary audio track and return per-channel peak, RMS, DC, quiet runs, near-full-scale samples, impulse candidates and timestamp gaps. No PCM or waveform bytes; browser codec support varies. Findings are not proof of damage.",
       inputSchema: {
         type: "object",
-        properties: { id: { type: "string", maxLength: 128 } },
+        properties: {
+          id: { type: "string", maxLength: 128 },
+          mode: { type: "string", enum: ["prefix", "window", "full"], default: "prefix" },
+          startSeconds: { type: "number", minimum: 0, maximum: 86400 },
+          durationSeconds: { type: "number", minimum: 1, maximum: 300 },
+        },
         required: ["id"],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
-      execute({ id } = {}, { signal } = {}) {
+      execute({ id, mode = "prefix", startSeconds, durationSeconds } = {}, { signal } = {}) {
         if (typeof id !== "string" || !id || id.length > 128) return { ok: false, error: "Invalid file ID." };
-        return files.analyzeAudioSignal(id, signal);
+        return files.analyzeAudioSignal(id, signal, { mode, startSeconds, durationSeconds });
       },
     });
   }

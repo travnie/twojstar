@@ -730,6 +730,12 @@
 
 #files-audio-signal { scroll-margin-block-start: 72px; }
 #files-signal-status { padding-inline: 14px; }
+.files-signal-options { display: grid; gap: 8px; padding: 10px 14px 0; min-width: 0; }
+.files-signal-options label { display: grid; gap: 4px; min-width: 0; font-size: .8rem; }
+.files-signal-options input, .files-signal-options select { width: 100%; min-width: 0; }
+#files-signal-window { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.files-signal-options[hidden], #files-signal-window[hidden], #files-signal-progress[hidden] { display: none; }
+#files-signal-progress { display: block; width: calc(100% - 28px); margin: 8px 14px 0; accent-color: var(--accent); }
 .files-signal-channels {
   display: grid;
   gap: 12px;

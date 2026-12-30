@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAudioSignalSummary, inspectAudioSignal } from "../public/audio-signal.mjs";
-import { signalWaveFixture } from "./audio-signal-fixture.mjs";
+import { Input, ALL_FORMATS, BlobSource, AudioSampleSink } from "mediabunny";
+import { signalWaveFixture, repeatedSignalWaveFixture } from "./audio-signal-fixture.mjs";
 
 const near = (value, expected, tolerance = 0.000001) => assert.ok(Math.abs(value - expected) < tolerance, value + " != " + expected);
 function append(summary, start, ...planes) {
@@ -164,4 +165,91 @@ test("decoded-block budget stops and closes the next block", async () => {
   assert.equal(result.decodedFrames, 2048);
   assert.ok(blocks[2048].closed);
   assert.equal(blocks[2049].closed, false);
+});
+
+test("selected window starts at the requested track timestamp and clips both boundaries", async () => {
+  const first = fakeSample(10.49, 20, 0.5);
+  const last = fakeSample(10.51, 1100, 0.25);
+  class SeekSink {
+    async *samples(start, end) {
+      assert.equal(start, 10.5);
+      assert.equal(end, 11.5);
+      yield first;
+      yield last;
+    }
+  }
+  const progress = [];
+  const input = { getPrimaryAudioTrack: async () => fakeTrack() };
+  const result = await inspectAudioSignal(input, SeekSink, Infinity,
+    { mode: "window", startSeconds: 10.5, durationSeconds: 1 }, value => progress.push(value));
+  assert.equal(result.scanMode, "window");
+  assert.equal(result.start, 10.5);
+  assert.equal(result.decodedFrames, 1000);
+  assert.equal(result.stop, "window end");
+  assert.equal(result.gaps, 0);
+  near(result.channels[0].dc, 0.2525);
+  assert.equal(progress[0].timestamp, 10.51);
+  assert.ok(first.closed && last.closed);
+});
+
+test("full-track scan exceeds quick sample limit and caps individual PCM copies", async () => {
+  const rate = 8000;
+  let maxCopy = 0;
+  const sample = fakeSample(0, 2_100_000, 0.25, {
+    sampleRate: rate,
+    copyTo(dst, opts) {
+      maxCopy = Math.max(maxCopy, opts.frameCount);
+      assert.equal(dst.length, opts.frameCount);
+      dst.fill(0.25);
+    },
+  });
+  const input = { getPrimaryAudioTrack: async () => fakeTrack({ getSampleRate: async () => rate }) };
+  class FullSink {
+    async *samples(start, end) {
+      assert.equal(start, 0);
+      assert.equal(end, undefined);
+      yield sample;
+    }
+  }
+  const result = await inspectAudioSignal(input, FullSink, Infinity, { mode: "full" });
+  assert.equal(result.scanMode, "full");
+  assert.equal(result.stop, "iterator ended");
+  assert.equal(result.decodedFrames, 2_100_000);
+  assert.equal(maxCopy, 2_000_000);
+  assert.equal(result.channels[0].dc, 0.25);
+  assert.ok(result.channels[0].waveform.length <= 256);
+  assert.ok(sample.closed);
+});
+
+test("invalid options rejected; extended scan retains a hard timestamp/value cap", async () => {
+  const input = { getPrimaryAudioTrack: async () => assert.fail("decoder opened for invalid options") };
+  for (const options of [{ mode: "unknown" }, { mode: "window", startSeconds: -1 },
+    { mode: "window", startSeconds: null }, { mode: "window", durationSeconds: 301 },
+    { mode: "window", durationSeconds: NaN }, { mode: "full", startSeconds: 1 }]) {
+    await assert.rejects(inspectAudioSignal(input, fakeSink([]), Infinity, options), /mode|Window/);
+  }
+  const full = createAudioSignalSummary(192000, 8, { mode: "full" });
+  assert.equal(full.maxFrames, 15_000_000);
+  const plan = full.plan(full.maxFrames - 10, 100);
+  assert.equal(plan.count, 10);
+  assert.equal(plan.truncated, true);
+});
+
+test("real PCM decoder: 18-second fixture, later window and complete iterator", async () => {
+  const file = new Blob([repeatedSignalWaveFixture(18)]);
+  for (const [options, expectedFrames, expectedImpulses] of [
+    [{ mode: "prefix" }, 120000, 15],
+    [{ mode: "window", startSeconds: 16.5, durationSeconds: 1 }, 8000, 1],
+    [{ mode: "full" }, 144000, 18],
+  ]) {
+    const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+    try {
+      const result = await inspectAudioSignal(input, AudioSampleSink, Infinity, options);
+      assert.equal(result.decodedFrames, expectedFrames);
+      assert.equal(result.channels[0].impulses, expectedImpulses);
+      assert.equal(result.gaps, 0);
+      if (options.mode === "full") assert.equal(result.stop, "iterator ended");
+      if (options.mode === "window") assert.equal(result.channels[0].firstImpulseFrame, 2000);
+    } finally { input.dispose(); }
+  }
 });
