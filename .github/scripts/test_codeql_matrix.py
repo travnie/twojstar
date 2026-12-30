@@ -21,7 +21,7 @@ class MatrixSelectionTests(unittest.TestCase):
                                 "plugins/spacemolt/skills/spacemolt/SKILL.md"]), ["python"])
 
     def test_keyboard_runs_kotlin_and_swift(self):
-        self.assertEqual(names(["intent-keyboard/core/src/commonMain/kotlin/Foo.kt"]),
+        self.assertEqual(names(["klawa/core/src/commonMain/kotlin/Foo.kt"]),
                          ["java-kotlin", "swift"])
 
     def test_xiaomi_runs_kotlin_only(self):
@@ -48,7 +48,7 @@ class MatrixSelectionTests(unittest.TestCase):
         self.assertEqual(names(["README.md", "plugins/spacemolt/README.md"]), [])
 
     def test_keyboard_readme_does_not_build(self):
-        self.assertEqual(names(["intent-keyboard/README.md"]), [])
+        self.assertEqual(names(["klawa/README.md"]), [])
 
     def test_deletion_passes_through_planner(self):
         from unittest.mock import patch
@@ -77,14 +77,14 @@ class MatrixSelectionTests(unittest.TestCase):
     def test_kotlin_builds_only_affected_project(self):
         xiaomi = codeql_matrix.choose(["xiaomi-adb-tools/src/main/kotlin/Foo.kt"])
         self.assertEqual((xiaomi[0]["keyboard"], xiaomi[0]["xiaomi"]), (False, True))
-        keyboard = codeql_matrix.choose(["intent-keyboard/core/src/main/Foo.kt"])
+        keyboard = codeql_matrix.choose(["klawa/core/src/main/Foo.kt"])
         java = next(row for row in keyboard if row["language"] == "java-kotlin")
         self.assertEqual((java["keyboard"], java["xiaomi"]), (True, False))
 
     def test_accented_path_in_git_diff(self):
         from unittest.mock import patch
         with patch.object(codeql_matrix.subprocess, "run") as run:
-            run.return_value.stdout = "intent-keyboard/zażółć.kt".encode() + b"\0"
+            run.return_value.stdout = "klawa/zażółć.kt".encode() + b"\0"
             result = codeql_matrix.plan("pull_request", "old-sha")
             self.assertEqual([row["language"] for row in result], ["java-kotlin", "swift"])
 
