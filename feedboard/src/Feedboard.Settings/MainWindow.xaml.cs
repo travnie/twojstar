@@ -21,6 +21,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        foreach (var minutes in AppSettingsStore.SupportedRefreshIntervals)
+            RefreshIntervalBox.Items.Add(new ComboBoxItem { Content = $"{minutes} minutes", Tag = minutes });
         AttachTextBoxCommands(FeedUrlBox);
         _ = RunUiOperationAsync(ReloadAsync);
     }

@@ -54,7 +54,8 @@ public static class FeedboardBackup
         if (document.Version != CurrentVersion)
             throw new InvalidOperationException($"Unsupported Feedboard backup version: {document.Version}.");
         if (document.Settings is null ||
-            !AppSettingsStore.SupportedRefreshIntervals.Contains(document.Settings.RefreshIntervalMinutes))
+            (!AppSettingsStore.SupportedRefreshIntervals.Contains(document.Settings.RefreshIntervalMinutes) &&
+             !AppSettingsStore.IsLegacyRefreshInterval(document.Settings.RefreshIntervalMinutes)))
             throw new InvalidOperationException("The backup contains an unsupported refresh interval.");
         if (document.Feeds is null)
             throw new InvalidOperationException("The backup does not contain a feed list.");
@@ -90,7 +91,7 @@ public static class FeedboardBackup
         return document with
         {
             Feeds = normalizedFeeds,
-            Settings = new AppSettings(document.Settings.RefreshIntervalMinutes)
+            Settings = AppSettingsStore.Normalize(document.Settings)
         };
     }
 }

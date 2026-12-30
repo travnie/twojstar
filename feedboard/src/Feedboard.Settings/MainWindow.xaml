@@ -14,12 +14,7 @@
     </Grid>
     <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
       <TextBlock Text="Refresh every" VerticalAlignment="Center" />
-      <ComboBox x:Name="RefreshIntervalBox" Width="150" SelectionChanged="RefreshInterval_SelectionChanged">
-        <ComboBoxItem Content="5 minutes" Tag="5" />
-        <ComboBoxItem Content="15 minutes" Tag="15" />
-        <ComboBoxItem Content="30 minutes" Tag="30" />
-        <ComboBoxItem Content="60 minutes" Tag="60" />
-      </ComboBox>
+      <ComboBox x:Name="RefreshIntervalBox" Width="150" SelectionChanged="RefreshInterval_SelectionChanged" />
     </StackPanel>
     <ListView x:Name="FeedsList"
               Grid.Row="3"

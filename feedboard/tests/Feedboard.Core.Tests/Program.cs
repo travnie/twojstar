@@ -6,6 +6,7 @@ using System.Text.Json;
 FeedDateTests.Run();
 FeedXmlTests.Run();
 ClassicCardTests.Run();
+await RefreshIntervalTests.RunAsync();
 await VerifyFirstHeadlinesAsync();
 await VerifySharedRefreshBudgetAsync();
 VerifyOverlappingRefreshCache();

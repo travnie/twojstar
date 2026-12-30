@@ -2,12 +2,12 @@ using System.Text.Json;
 
 namespace Feedboard.Services;
 
-public sealed record AppSettings(int RefreshIntervalMinutes = 15);
+public sealed record AppSettings(int RefreshIntervalMinutes = AppSettingsStore.DefaultRefreshIntervalMinutes);
 
 public sealed class AppSettingsStore
 {
-    public const int DefaultRefreshIntervalMinutes = 15;
-    public static readonly IReadOnlyList<int> SupportedRefreshIntervals = new[] { 5, 15, 30, 60 };
+    public const int DefaultRefreshIntervalMinutes = 30;
+    public static readonly IReadOnlyList<int> SupportedRefreshIntervals = new[] { 30, 60, 120, 240 };
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly AppSettings DefaultSettings = new();
@@ -63,7 +63,9 @@ public sealed class AppSettingsStore
         }
     }
 
-    private static AppSettings Normalize(AppSettings settings) =>
+    internal static bool IsLegacyRefreshInterval(int minutes) => minutes is 5 or 15;
+
+    internal static AppSettings Normalize(AppSettings settings) =>
         SupportedRefreshIntervals.Contains(settings.RefreshIntervalMinutes)
             ? settings
             : DefaultSettings;
