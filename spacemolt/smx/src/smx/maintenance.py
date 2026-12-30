@@ -550,21 +550,6 @@ def doctor_report(*, online: bool = False) -> dict[str, Any]:
             "ok": False,
             "detail": backend["check_error"],
         })
-    if backend.get("newer_than_tested"):
-        advice = (
-            "`smx backend rollback` undoes the last update"
-            if backend["resolved"] == backend["managed"]
-            and previous_backend_path(Path(backend["managed"])).is_file()
-            else "`smx backend update --version X` installs another release"
-        )
-        checks.append(
-            {
-                "name": "backend version",
-                "ok": True,
-                "warning": True,
-                "detail": f"v{backend.get('current')} is newer than tested v{TESTED_BACKEND}; {advice}",
-            }
-        )
     if os.environ.get("SPACEMOLT_SESSION"):
         checks.append(
             {

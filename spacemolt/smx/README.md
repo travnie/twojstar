@@ -227,7 +227,7 @@ publication of the previous binary if replacement already succeeded.
 Recovery is offline and idempotent; `update` and `rollback` also recover
 before starting new work. Use `status` to check for pending maintenance.
 
-`status` and `check` show the last **binary-tested** backend and the latest **source-reviewed** upstream release; `doctor` warns when the active version exceeds the binary-tested baseline. A newer backend still runs; review is not a smoke test.
+`status`, `check` and `doctor` show the last **binary-tested** and **source-reviewed** backend versions as informational baselines. Newer releases alone are not warnings; JSON keeps `newer_than_tested`. Review is not a smoke test.
 
 In a terminal, a command that needs the missing backend offers to install it; non-interactive callers get an error instead and never trigger a download.
 
