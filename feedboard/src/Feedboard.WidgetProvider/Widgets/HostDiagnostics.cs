@@ -92,6 +92,8 @@ internal static class HostDiagnostics
     internal static string ActionKind(string? value) => value switch
     {
         "settings" or "refresh" or "collapse" or "classic" or "mode" or "layout" or "ready" or
+        "customize:open" or "customize:slideshow" or "customize:slide-interval" or
+        "slide:prev" or "slide:next" or "slide:pause" or
         "customize:done" or "customize:web" or "customize:feeds" or "customize:overview" or
         "customize:mode" or "customize:web-images" or "customize:all" or
         "customize:page:prev" or "customize:page:next" => value,

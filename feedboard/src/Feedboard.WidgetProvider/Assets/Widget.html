@@ -45,6 +45,18 @@ body[data-layout="magazine"] .row { flex-wrap: wrap; padding: 6px; margin-bottom
 body[data-layout="magazine"] .row .title { -webkit-line-clamp: 3; }
 body[data-layout="magazine"] .row img.thumbnail { width: 100%; height: auto; max-height: 110px; aspect-ratio: 16 / 9; object-fit: cover; margin: 0; }
 body[data-layout="magazine"] .row:has(img.thumbnail) .copy { flex-basis: 100%; }
+#slide-controls { display: flex; align-items: center; justify-content: center; gap: 5px; flex: none; }
+#slide-controls[hidden] { display: none; }
+#slide-controls button { min-width: 32px; min-height: 23px; border-color: color-mix(in srgb, CanvasText 20%, transparent); }
+#slide-count { opacity: .7; font-size: 10px; white-space: nowrap; }
+body[data-slideshow="true"] #list { display: block; }
+body[data-slideshow="true"] .row { flex-wrap: wrap; padding: 5px; }
+body[data-slideshow="true"] .row .title { -webkit-line-clamp: 3; font-size: 14px; }
+body[data-slideshow="true"] .row .meta { display: block; margin-top: 3px; }
+body[data-slideshow="true"] .row img.thumbnail { width: 100%; max-height: 110px; height: auto; aspect-ratio: 16/9; object-fit: cover; }
+body[data-slideshow="true"] .row:has(img.thumbnail) .copy { flex-basis: 100%; }
+.slide-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin-top: 5px; opacity: .8; }
+@media (max-height: 210px) { body[data-slideshow="true"] .row img.thumbnail { width: 56px; height: 40px; } body[data-slideshow="true"] .row:has(img.thumbnail) .copy { flex-basis: 0; } .slide-summary { -webkit-line-clamp: 1; } }
 </style>
 </head>
 <body>
@@ -53,10 +65,16 @@ body[data-layout="magazine"] .row:has(img.thumbnail) .copy { flex-basis: 100%; }
 <button id="back" title="Back to headlines" aria-label="Back to headlines" hidden>←</button>
 <button id="mode" title="Switch layout" aria-label="Switch layout" disabled>▦</button>
 <button id="refresh" title="Refresh feeds" aria-label="Refresh feeds">↻</button>
-<button id="settings" title="Open Feedboard Settings" aria-label="Open Feedboard Settings">⚙</button>
+<button id="settings" title="Customize Feedboard" aria-label="Customize Feedboard">⚙</button>
 <button id="classic" title="Return to classic widget" aria-label="Return to classic widget">▤</button>
 </header>
 <main id="list" aria-label="Headlines"></main>
+<nav id="slide-controls" aria-label="Slideshow" hidden>
+<button id="slide-prev" title="Previous article" aria-label="Previous article">←</button>
+<button id="slide-pause" title="Pause slideshow" aria-label="Pause slideshow">Ⅱ</button>
+<button id="slide-next" title="Next article" aria-label="Next article">→</button>
+<span id="slide-count"></span>
+</nav>
 <div id="errors" role="status" hidden></div>
 <script>
 "use strict";
@@ -67,6 +85,26 @@ const list = byId("list");
 let connected = false;
 let lastExpanded = null;
 let lastRevision = -1;
+let latestData = null;
+let slideId = null;
+let slideTimer = null;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function scheduleSlide() {
+    clearTimeout(slideTimer);
+    slideTimer = null;
+    const data = latestData;
+    if (!data?.slideshow || data.slideshowPaused || data.expandedId || data.articles.length < 2 ||
+        document.hidden || reduceMotion.matches || document.body.matches(":hover") ||
+        document.body.contains(document.activeElement) && document.activeElement !== document.body) return;
+    slideTimer = setTimeout(() => moveSlide(1), [5, 10, 20, 30].includes(data.slideshowSeconds) ? data.slideshowSeconds * 1000 : 10000);
+}
+function moveSlide(direction) {
+    if (!latestData?.slideshow || latestData.expandedId || latestData.articles.length < 2) return;
+    const articles = latestData.articles;
+    const index = Math.max(0, articles.findIndex(article => article.id === slideId));
+    slideId = articles[(index + direction + articles.length) % articles.length].id;
+    render(latestData, false);
+}
 const el = (tag, cls, value) => {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -83,9 +121,23 @@ function appendImage(parent, article) {
     img.src = article.image;
     parent.append(img);
 }
-function render(data) {
+function render(data, acknowledge = true) {
     if (!Number.isSafeInteger(data.revision) || data.revision < lastRevision) return;
     lastRevision = data.revision;
+    if (!data.slideshow || !latestData?.slideshow) slideId = null;
+    latestData = data;
+    const slideshow = data.slideshow === true;
+    document.body.dataset.slideshow = String(slideshow);
+    let slideIndex = data.articles.findIndex(article => article.id === slideId);
+    if (slideIndex < 0) slideIndex = 0;
+    slideId = slideshow ? data.articles[slideIndex]?.id ?? null : null;
+    const slidesVisible = slideshow && !data.expandedId && data.articles.length > 1;
+    byId("slide-controls").hidden = !slidesVisible;
+    byId("slide-count").textContent = slidesVisible ? (slideIndex + 1) + " / " + data.articles.length : "";
+    const pause = byId("slide-pause");
+    pause.textContent = data.slideshowPaused ? "▶" : "Ⅱ";
+    pause.title = data.slideshowPaused ? "Resume slideshow" : "Pause slideshow";
+    pause.setAttribute("aria-label", pause.title);
     const layout = ["comfortable", "compact", "magazine"].includes(data.layout) ? data.layout : "comfortable";
     document.body.dataset.layout = layout;
     const mode = byId("mode");
@@ -108,7 +160,8 @@ function render(data) {
     if (!data.articles.length) {
         fragment.append(el("p", "detail", data.visibleFeedCount < 0 ? "Fetching feeds…" : data.visibleFeedCount === 0 ? "Add feeds in Settings." : data.errorCount ? "Feeds are retrying…" : "No headlines right now."));
     }
-    for (const article of data.articles) {
+    const visibleArticles = slideshow ? data.articles.filter(article => article.id === (data.expandedId || slideId)) : data.articles;
+    for (const article of visibleArticles) {
         if (article.id === data.expandedId) {
             const detail = el("section", "detail");
             const open = el("button", "open-detail");
@@ -127,6 +180,7 @@ function render(data) {
         appendImage(row, article);
         const copy = el("span", "copy");
         copy.append(el("span", "title", article.title), el("span", "meta", article.feedTitle + (article.date ? " · " + article.date : "")));
+        if (slideshow && article.summary) copy.append(el("span", "slide-summary", article.summary));
         row.append(copy);
         row.addEventListener("click", () => send("expand:" + article.id));
         fragment.append(row);
@@ -142,12 +196,22 @@ function render(data) {
     }
     lastExpanded = data.expandedId;
     connected = true;
-    send("web:ack:" + data.revision);
+    if (acknowledge) send("web:ack:" + data.revision);
+    scheduleSlide();
 }
 byId("mode").addEventListener("click", () => send("mode"));
 byId("back").addEventListener("click", () => send("collapse"));
 byId("refresh").addEventListener("click", () => send(connected ? "refresh" : "ready"));
-byId("settings").addEventListener("click", () => send("settings"));
+byId("settings").addEventListener("click", () => send("customize:open"));
+byId("slide-prev").addEventListener("click", () => moveSlide(-1));
+byId("slide-next").addEventListener("click", () => moveSlide(1));
+byId("slide-pause").addEventListener("click", () => { clearTimeout(slideTimer); send("slide:pause"); });
+document.addEventListener("visibilitychange", scheduleSlide);
+document.body.addEventListener("pointerenter", scheduleSlide);
+document.body.addEventListener("pointerleave", scheduleSlide);
+document.addEventListener("focusin", scheduleSlide);
+document.addEventListener("focusout", () => queueMicrotask(scheduleSlide));
+reduceMotion.addEventListener("change", scheduleSlide);
 byId("classic").addEventListener("click", () => send("classic"));
 bridge?.addEventListener("message", event => {
     try {

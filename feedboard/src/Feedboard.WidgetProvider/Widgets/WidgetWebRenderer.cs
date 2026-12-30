@@ -42,6 +42,9 @@ public static class WidgetWebRenderer
         {
             revision,
             layout = WebLayouts.Normalize(state.WebLayout),
+            slideshow = state.SlideshowEnabled,
+            slideshowPaused = state.SlideshowPaused,
+            slideshowSeconds = Slideshow.NormalizeSeconds(state.SlideshowSeconds),
             unreadCount = articles.Count(x => !read.Contains(x.Id)),
             updated = updatedAt.LocalDateTime.ToString("HH:mm"),
             visibleFeedCount,
@@ -56,7 +59,8 @@ public static class WidgetWebRenderer
                 .Select(x => new
                 {
                     x.Id, x.Title, x.FeedTitle,
-                    summary = x.Id == state.ExpandedArticleId ? x.Summary : null,
+                    summary = x.Id == state.ExpandedArticleId ? x.Summary :
+                        state.SlideshowEnabled && x.Summary is { } preview ? preview[..Math.Min(preview.Length, 500)] : null,
                     date = x.Published?.LocalDateTime.ToString("dd MMM HH:mm"),
                     image = state.WebImages ? SafeImage(x.ThumbnailUrl) ?? SafeImage(x.FaviconUrl) : null,
                     thumbnail = state.WebImages && SafeImage(x.ThumbnailUrl) is not null,

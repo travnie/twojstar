@@ -17,7 +17,7 @@ public static class WidgetCardRenderer
         IReadOnlyList<string> feedErrorLabels,
         int visibleFeedCount,
         WidgetState state,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt, string? slideshowArticleId = null)
     {
         // WidgetContext.Size can report Medium for a physically Small pin.
         // The host chooses the actual viewport variant during template expansion.
@@ -25,11 +25,15 @@ public static class WidgetCardRenderer
         var regular = Header(updatedAt, state.ExpandedArticleId is not null, state.UseWebWidget, feedErrorLabels.Count);
         regular["$when"] = "${!$host.isSettingsPayload}";
         body.Add(regular);
+        var settings = WidgetSettingsAction.ForHost("Settings");
+        var customize = Execute("customize:open", "Customize", "Customize Feedboard");
+        customize["$when"] = "${$host.isUserContextAuthenticated}";
+        settings.Add(customize);
         body.Add(new JsonObject
         {
             ["type"] = "ActionSet",
             ["$when"] = "${$host.isSettingsPayload}",
-            ["actions"] = WidgetSettingsAction.ForHost("Settings")
+            ["actions"] = settings
         });
 
         foreach (var size in new[] { WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large })
@@ -41,7 +45,7 @@ public static class WidgetCardRenderer
                 _ => "${!$host.isSettingsPayload && $host.widgetSize!=\"small\" && $host.widgetSize!=\"large\"}"
             };
             // The Windows host clips oversized containers as a unit. Keep rows independent.
-            foreach (var item in RenderRows(articles, feedErrorLabels, visibleFeedCount, state, size))
+            foreach (var item in RenderRows(articles, feedErrorLabels, visibleFeedCount, state, size, slideshowArticleId))
             {
                 var row = item!.DeepClone().AsObject();
                 row["$when"] = condition;
@@ -65,9 +69,11 @@ public static class WidgetCardRenderer
 
     private static JsonArray RenderRows(
         IReadOnlyList<FeedArticle> articles, IReadOnlyList<string> feedErrorLabels,
-        int visibleFeedCount, WidgetState state, WidgetSize size)
+        int visibleFeedCount, WidgetState state, WidgetSize size, string? slideshowArticleId)
     {
         var profile = LayoutProfile.For(size);
+        if (state.SlideshowEnabled && articles.Count > 0)
+            return RenderSlide(articles, feedErrorLabels, state, size, slideshowArticleId);
         var readIds = state.ReadArticleIds is null
             ? null
             : new HashSet<string>(state.ReadArticleIds, StringComparer.Ordinal);
@@ -109,6 +115,46 @@ public static class WidgetCardRenderer
             body.Add(ErrorStatus(feedErrorLabels, size));
         }
 
+        return body;
+    }
+
+    private static JsonArray RenderSlide(IReadOnlyList<FeedArticle> articles,
+        IReadOnlyList<string> errors, WidgetState state, WidgetSize size, string? slideId)
+    {
+        var slides = Slideshow.Order(articles, state);
+        var expanded = state.ExpandedArticleId is not null;
+        var index = Slideshow.IndexOf(slides, expanded ? state.ExpandedArticleId : slideId);
+        var article = slides[index];
+        var small = size == WidgetSize.Small;
+        var body = new JsonArray
+        {
+            ArticleRow(article, expanded, state.ReadArticleIds?.Contains(article.Id) == true,
+                !small, !small, small ? 2 : 3, small ? 0 : size == WidgetSize.Large ? 4 : 2,
+                slideshowPreview: true)
+        };
+        if (!expanded)
+        {
+            if (!small) body.Add(new JsonObject
+            {
+                ["type"] = "TextBlock", ["text"] = $"{index + 1} / {slides.Count}",
+                ["size"] = "Small", ["isSubtle"] = true, ["spacing"] = "None",
+                ["horizontalAlignment"] = "Center"
+            });
+            if (slides.Count > 1)
+                body.Add(new JsonObject
+                {
+                    ["type"] = "ActionSet",
+                    ["spacing"] = "None",
+                    ["actions"] = new JsonArray
+                    {
+                        Execute("slide:prev", "←", "Previous article"),
+                        Execute("slide:pause", state.SlideshowPaused ? "▶" : "Ⅱ",
+                            state.SlideshowPaused ? "Resume slideshow" : "Pause slideshow"),
+                        Execute("slide:next", "→", "Next article")
+                    }
+                });
+        }
+        if (!small && size == WidgetSize.Large && errors.Count > 0) body.Add(ErrorStatus(errors, size));
         return body;
     }
 
@@ -228,7 +274,7 @@ public static class WidgetCardRenderer
                 ? Execute("collapse", "\u2190", "Back to headlines")
                 : Execute("refresh", "\u21bb", $"Refresh feeds (last updated {updatedAt.LocalDateTime:HH:mm})")
         };
-        WidgetSettingsAction.AppendTo(headerActions, "\u2699");
+        WidgetSettingsAction.AppendTo(headerActions, "\u2699", customize: true);
         headerActions.Add(layout);
         var actions = new JsonObject
         {
@@ -284,7 +330,7 @@ public static class WidgetCardRenderer
         bool showThumbnail,
         bool showMetadata,
         int titleLines,
-        int summaryLines)
+        int summaryLines, bool slideshowPreview = false)
     {
         var hasThumbnail = showThumbnail && !string.IsNullOrWhiteSpace(article.ThumbnailUrl);
         var imageUrl = hasThumbnail ? article.ThumbnailUrl : article.FaviconUrl;
@@ -296,8 +342,8 @@ public static class WidgetCardRenderer
             {
                 ["type"] = "Image",
                 ["url"] = imageUrl,
-                ["width"] = hasThumbnail ? "24px" : "16px",
-                ["height"] = hasThumbnail ? "24px" : "16px",
+                ["width"] = hasThumbnail ? (slideshowPreview ? "80px" : "24px") : "16px",
+                ["height"] = hasThumbnail ? (slideshowPreview ? "56px" : "24px") : "16px",
                 ["style"] = "Default",
                 ["altText"] = hasThumbnail
                     ? $"Thumbnail for {article.Title}"
@@ -355,7 +401,7 @@ public static class WidgetCardRenderer
             }
         };
 
-        if (expanded && summaryLines > 0 && !string.IsNullOrWhiteSpace(article.Summary))
+        if ((expanded || slideshowPreview) && summaryLines > 0 && !string.IsNullOrWhiteSpace(article.Summary))
         {
             rowItems.Add(new JsonObject
             {
