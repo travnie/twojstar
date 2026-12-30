@@ -47,3 +47,43 @@ public static class WidgetHostEvents
         }
     }
 }
+// The Widgets Board switches surfaces with a quick Deactivate/Activate pair
+// immediately after requesting native customization. Treat one such pair as a handoff.
+internal sealed class CustomizationHandoff
+{
+    private static readonly TimeSpan Window = TimeSpan.FromSeconds(2);
+    private long? _startedAt;
+    private bool _deactivated;
+
+    internal void Begin(long now)
+    {
+        _startedAt = now;
+        _deactivated = false;
+    }
+
+    internal bool PreserveOnDeactivate(long now)
+    {
+        if (_startedAt is not long started || _deactivated || System.Diagnostics.Stopwatch.GetElapsedTime(started, now) > Window)
+        {
+            Clear();
+            return false;
+        }
+        _deactivated = true;
+        return true;
+    }
+
+    // True when a previously deactivated handoff has expired (board closed).
+    internal bool ExpiredOnActivate(long now)
+    {
+        if (!_deactivated) return false;
+        var expired = _startedAt is long started && System.Diagnostics.Stopwatch.GetElapsedTime(started, now) > Window;
+        Clear();
+        return expired;
+    }
+
+    internal void Clear()
+    {
+        _startedAt = null;
+        _deactivated = false;
+    }
+}

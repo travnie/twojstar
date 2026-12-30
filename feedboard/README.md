@@ -68,7 +68,7 @@ Host: Windows 11 board = Windows Widgets host. Provider: Microsoft's packaged C#
 
 ## Managing feeds
 
-- Ellipsis menu → **Customize widget** → **Settings**. Header gear remains a fallback: Windows documents an [unresponsive ellipsis menu bug](https://learn.microsoft.com/windows/apps/develop/widgets/implement-widget-provider-cs#implementing-widget-customization).
+- Ellipsis menu → **Customize widget** or widget header gear → per-widget controls: feed selection, slideshow, and Settings. Preserve customization across the host's immediate surface-switch Deactivate/Activate pair. Header gear remains a fallback: Windows documents an [unresponsive ellipsis menu bug](https://learn.microsoft.com/windows/apps/develop/widgets/implement-widget-provider-cs#implementing-widget-customization).
 - Settings actions use Action.Execute; provider launches registered `trvny-feedboard:settings` URI via shell (app-list activation, AppsFolder fallbacks). Direct URI remains an Adaptive Card compatibility fallback.
 - Legion: UI Automation confirmed direct URI navigation from widget did not activate Settings; Execute refresh reached provider.
 - Provider checks both store modification stamps every 5 s; queues coalesced refresh for active pins, invalidates inactive pins on next activation; polling retries after read errors.
@@ -136,10 +136,10 @@ Phase 2 can now focus on higher-level product polish rather than missing foundat
 ## Web layout roadmap
 
 - **Compact / Comfortable / Magazine:** per-widget density and presentation. Comfortable preserves the initial web layout; Compact prioritizes headlines; Magazine emphasizes thumbnails when remote images enabled.
-- [ ] **Slideshow:** rotating article cards, adjustable interval, previous/next, pause/resume.
+- **Slideshow:** available in Classic and Web, independent of web support. Enable from Customize, select 5/10/20/30-second rotation; previous/next and pause/resume. Classic rotates only while active and stops while expanded or customizing; Web additionally pauses while hidden, hovered or keyboard-focused and respects reduced motion.
 - [ ] **Ticker:** continuous headline strip, adjustable speed, click to expand, manual navigation.
 - [ ] **Hybrid:** slideshow plus ticker within the widget bounds.
-- Motion modes: pause when hidden, hovered or keyboard-focused; respect reduced motion. Rotation never marks articles read. Keep article actions, settings, classic fallback and per-widget preferences shared.
+- Rotation never marks articles read. Article actions and per-widget preferences shared across Classic and Web. Native Adaptive Cards do not expose hover/focus or reduced-motion events.
 
 ## References
 

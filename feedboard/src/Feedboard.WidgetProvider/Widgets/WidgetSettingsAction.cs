@@ -13,14 +13,14 @@ public static class WidgetSettingsAction
         return actions;
     }
 
-    public static void AppendTo(JsonArray actions, string title)
+    public static void AppendTo(JsonArray actions, string title, bool customize = false)
     {
         actions.Add(new JsonObject
         {
             ["type"] = "Action.Execute",
             ["title"] = title,
-            ["tooltip"] = "Open Feedboard Settings",
-            ["verb"] = "settings",
+            ["tooltip"] = customize ? "Customize Feedboard" : "Open Feedboard Settings",
+            ["verb"] = customize ? "customize:open" : "settings",
             ["$when"] = "${$host.isUserContextAuthenticated}",
             ["fallback"] = OpenUrl(title)
         });

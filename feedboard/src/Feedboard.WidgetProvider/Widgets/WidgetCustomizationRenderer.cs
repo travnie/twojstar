@@ -29,6 +29,15 @@ public static class WidgetCustomizationRenderer
                 controls.Add(Execute("customize:web-images", state.WebImages ? "− Images" : "+ Images",
                     state.WebImages ? "Disable remote web images" : "Enable HTTPS images; may contact publishers or local network hosts"));
             body.Add(ActionSet(controls));
+            var presentation = new JsonArray
+            {
+                Execute("customize:slideshow", state.SlideshowEnabled ? "Slideshow: on" : "Slideshow: off",
+                    "Switch between headline list and slideshow")
+            };
+            if (state.SlideshowEnabled)
+                presentation.Add(Execute("customize:slide-interval", $"{Slideshow.NormalizeSeconds(state.SlideshowSeconds)} s",
+                    "Change slideshow rotation interval"));
+            body.Add(ActionSet(presentation));
             if (state.UseWebWidget) AddStatus(body, "Remote images may contact external or local network hosts.");
         }
         else

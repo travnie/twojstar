@@ -69,6 +69,9 @@ public sealed record WidgetState(
     bool WebImages = false)
 {
     public string? WebLayout { get; init; }
+    public bool SlideshowEnabled { get; init; }
+    public bool SlideshowPaused { get; init; }
+    public int SlideshowSeconds { get; init; } = Slideshow.DefaultSeconds;
 }
 
 public static class WebLayouts
@@ -97,4 +100,36 @@ public static class WebLayouts
         Magazine => "Magazine",
         _ => "Comfortable"
     };
+}
+public static class Slideshow
+{
+    public const int DefaultSeconds = 10;
+    private static readonly int[] Intervals = [5, 10, 20, 30];
+
+    public static int NormalizeSeconds(int seconds) => Intervals.Contains(seconds) ? seconds : DefaultSeconds;
+
+    public static int NextInterval(int seconds) =>
+        Intervals[(Array.IndexOf(Intervals, NormalizeSeconds(seconds)) + 1) % Intervals.Length];
+
+    // Stable article IDs survive refreshed/reordered snapshots. Navigating never marks an article read.
+    public static IReadOnlyList<FeedArticle> Order(IReadOnlyList<FeedArticle> articles, WidgetState state)
+    {
+        var read = new HashSet<string>(state.ReadArticleIds ?? Array.Empty<string>(), StringComparer.Ordinal);
+        return articles.OrderBy(article => read.Contains(article.Id))
+            .ThenByDescending(article => article.Published ?? DateTimeOffset.MinValue).ToArray();
+    }
+
+    public static int IndexOf(IReadOnlyList<FeedArticle> articles, string? id)
+    {
+        for (var index = 0; index < articles.Count; index++)
+            if (string.Equals(articles[index].Id, id, StringComparison.Ordinal)) return index;
+        return 0;
+    }
+
+    public static string? Move(IReadOnlyList<FeedArticle> articles, string? id, int direction)
+    {
+        if (articles.Count == 0) return null;
+        var index = IndexOf(articles, id);
+        return articles[(index + direction + articles.Count) % articles.Count].Id;
+    }
 }

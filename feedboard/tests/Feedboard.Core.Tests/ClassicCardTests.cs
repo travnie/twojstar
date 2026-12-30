@@ -8,6 +8,7 @@ internal static class ClassicCardTests
 {
     internal static void Run()
     {
+        SlideshowTests.Run();
         var now = DateTimeOffset.UtcNow;
         var articles = Enumerable.Range(1, 12).Select(i => new FeedArticle(
             $"id-{i}", "Feed", $"Article {i}", $"https://example.test/{i}", "Summary",

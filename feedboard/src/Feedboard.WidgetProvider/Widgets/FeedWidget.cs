@@ -44,6 +44,12 @@ public sealed class FeedWidget : IDisposable
     private bool _customizationSourcesLoaded;
     private bool _customizationLoadFailed;
     private bool _isCustomizing;
+    private readonly CustomizationHandoff _customizationHandoff = new();
+    // Slideshow cursor and one-shot timer are transient; preferences are in WidgetState.
+    // Access under _publishGate, cursor also under _stateGate.
+    private Timer? _slideshowTimer;
+    private long _slideshowGeneration;
+    private string? _slideshowArticleId;
     private bool _selectionEditedDuringCustomization;
     private bool _choosingFeeds;
     private long _webRevision;
@@ -69,6 +75,11 @@ public sealed class FeedWidget : IDisposable
         {
             if (_disposed) return;
             _active = true;
+            if (_customizationHandoff.ExpiredOnActivate(Stopwatch.GetTimestamp()) &&
+                ResetCustomization(out var selectionChanged) && selectionChanged)
+            {
+                lock (_lifecycleGate) { _staleVersion++; }
+            }
             PushCurrentCard();
             lock (_lifecycleGate)
             {
@@ -93,7 +104,9 @@ public sealed class FeedWidget : IDisposable
             _active = false;
             _lastDeactivatedAt = Stopwatch.GetTimestamp();
             CancelWebHandshake();
-            var wasCustomizing = ResetCustomization(out _);
+            CancelSlideshow();
+            var wasCustomizing = !_customizationHandoff.PreserveOnDeactivate(_lastDeactivatedAt) &&
+                ResetCustomization(out _);
             // Replace a stale customization template with the regular view.
             if (wasCustomizing) PushCurrentCard();
             lock (_lifecycleGate)
@@ -252,6 +265,16 @@ public sealed class FeedWidget : IDisposable
 
     public void BeginCustomization()
     {
+        lock (_publishGate)
+        {
+            if (_disposed) return;
+            _customizationHandoff.Begin(Stopwatch.GetTimestamp());
+            BeginCustomizationLocked();
+        }
+    }
+
+    private void BeginCustomizationLocked()
+    {
         lock (_stateGate)
         {
             if (_disposed) return;
@@ -317,6 +340,7 @@ public sealed class FeedWidget : IDisposable
             selectionChanged = _selectionEditedDuringCustomization;
             _selectionEditedDuringCustomization = false;
             _isCustomizing = false;
+            _customizationHandoff.Clear();
             _choosingFeeds = false;
             return true;
         }
@@ -417,7 +441,7 @@ public sealed class FeedWidget : IDisposable
             PushCurrentCard();
             return;
         }
-        if (message is "refresh" or "settings" or "collapse" ||
+        if (message is "refresh" or "settings" or "collapse" or "customize:open" or "slide:pause" ||
             (message.Length <= 512 && (message.StartsWith("open:", StringComparison.Ordinal) ||
                                       message.StartsWith("expand:", StringComparison.Ordinal))))
             HandleAction(message);
@@ -439,6 +463,24 @@ public sealed class FeedWidget : IDisposable
         const string customizeTogglePrefix = "customize:toggle:";
         bool customizing;
         lock (_stateGate) { customizing = _isCustomizing; }
+
+        if (verb == "customize:open")
+        {
+            if (!customizing) BeginCustomization();
+            return;
+        }
+        if (!customizing && verb is ("slide:prev" or "slide:next" or "slide:pause"))
+        {
+            lock (_stateGate)
+            {
+                if (!_state.SlideshowEnabled || _state.ExpandedArticleId is not null) return;
+                if (verb == "slide:pause")
+                    _state = _state with { SlideshowPaused = !_state.SlideshowPaused };
+                else MoveSlideLocked(verb == "slide:next" ? 1 : -1);
+            }
+            PushCurrentCard();
+            return;
+        }
 
         if (verb == "settings")
         {
@@ -489,6 +531,25 @@ public sealed class FeedWidget : IDisposable
                 PushCustomizationCard();
                 return;
             }
+            if (verb is "customize:slideshow" or "customize:slide-interval")
+            {
+                lock (_stateGate)
+                {
+                    if (verb == "customize:slideshow")
+                    {
+                        _state = _state with
+                        {
+                            SlideshowEnabled = !_state.SlideshowEnabled,
+                            SlideshowPaused = false,
+                            ExpandedArticleId = null
+                        };
+                        _slideshowArticleId = null;
+                    }
+                    else _state = _state with { SlideshowSeconds = Slideshow.NextInterval(_state.SlideshowSeconds) };
+                }
+                PushCustomizationCard();
+                return;
+            }
             if (verb == "customize:mode")
             {
                 CycleWebLayout();
@@ -503,7 +564,7 @@ public sealed class FeedWidget : IDisposable
             }
             if (verb == "customize:done")
             {
-                EndCustomization();
+                EndCustomization(refresh: false);
                 return;
             }
             if (verb == "customize:all")
@@ -659,6 +720,7 @@ public sealed class FeedWidget : IDisposable
             int customizationPage;
             WidgetState state;
             WidgetState renderState;
+            string? slideId;
             DateTimeOffset updatedAt;
             WidgetSize size;
             bool customizing;
@@ -676,6 +738,12 @@ public sealed class FeedWidget : IDisposable
                 customizationPage = _customizationPage;
                 state = _state;
                 renderState = RenderStateLocked();
+                if (state.SlideshowEnabled && articles.Count > 0)
+                {
+                    var slides = Slideshow.Order(articles, state);
+                    _slideshowArticleId = slides[Slideshow.IndexOf(slides, _slideshowArticleId)].Id;
+                }
+                slideId = _slideshowArticleId;
                 updatedAt = _updatedAt;
                 size = _size;
                 customizationLoading = !_customizationSourcesLoaded;
@@ -686,13 +754,61 @@ public sealed class FeedWidget : IDisposable
             var template = customizing
                 ? WidgetCustomizationRenderer.Render(
                     customizationSources, state, customizationPage, customizationLoading, customizationLoadFailed, CustomizationPageSize(size), choosingFeeds)
-                : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, renderState, updatedAt);
+                : WidgetCardRenderer.Render(articles, errors, visibleFeedCount, renderState, updatedAt, slideId);
             if (customizing || !state.UseWebWidget) CancelWebHandshake();
             else EnsureWebHandshake();
 
             HostDiagnostics.Write("publish", _id, $"size={size} web={state.UseWebWidget} customize={customizing} articles={articles.Count} errors={errors.Count}");
             UpdateWidget(template, state);
             if (!customizing && state.UseWebWidget) SendWebSnapshot();
+            ScheduleSlideshow();
+        }
+    }
+
+    private void MoveSlideLocked(int direction) =>
+        _slideshowArticleId = Slideshow.Move(Slideshow.Order(_articles, _state), _slideshowArticleId, direction);
+
+    private bool CanRotateLocked() => !_disposed && _active && !_isCustomizing &&
+        !_state.UseWebWidget && _state.SlideshowEnabled && !_state.SlideshowPaused &&
+        _state.ExpandedArticleId is null && _articles.Count > 1;
+
+    private void ScheduleSlideshow()
+    {
+        CancelSlideshow();
+        lock (_stateGate)
+        {
+            if (!CanRotateLocked()) return;
+            var generation = _slideshowGeneration;
+            _slideshowTimer = new Timer(_ => RotateSlideshow(generation), null,
+                TimeSpan.FromSeconds(Slideshow.NormalizeSeconds(_state.SlideshowSeconds)), Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void CancelSlideshow()
+    {
+        _slideshowGeneration++;
+        _slideshowTimer?.Dispose();
+        _slideshowTimer = null;
+    }
+
+    private void RotateSlideshow(long generation)
+    {
+        lock (_publishGate)
+        {
+            try
+            {
+                lock (_stateGate)
+                {
+                    if (generation != _slideshowGeneration || !CanRotateLocked()) return;
+                    MoveSlideLocked(1);
+                }
+                PushCurrentCard();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Feedboard slideshow update failed: {ex.Message}");
+                ScheduleSlideshow();
+            }
         }
     }
 
@@ -842,7 +958,11 @@ public sealed class FeedWidget : IDisposable
         }
 
         timer?.Dispose();
-        lock (_publishGate) CancelWebHandshake();
+        lock (_publishGate)
+        {
+            CancelWebHandshake();
+            CancelSlideshow();
+        }
     }
 
     private void MarkArticleReadLocked(string articleId)
@@ -929,6 +1049,7 @@ public sealed class FeedWidget : IDisposable
                 pageSize = CustomizationPageSize(_size);
             }
             CancelWebHandshake();
+            CancelSlideshow();
             UpdateWidget(
                 WidgetCustomizationRenderer.Render(sources, state, page, isLoading, loadFailed, pageSize, choosingFeeds),
                 state);
