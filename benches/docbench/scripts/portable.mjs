@@ -209,19 +209,22 @@ const inlineArchiveWorker = [
 ].join("\n");
 assertUniqueDeclarations(inlineArchiveWorker, "docbench-archive-worker");
 
-const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, framedAudioIntegrity, audioSignal, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
+const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, framedAudioIntegrity, audioSignal, flacMd5, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
   readFile("public/file-metadata-worker.mjs", "utf8"),
   readFile("public/video-diagnostics.mjs", "utf8"),
   readFile("public/audio-integrity.mjs", "utf8"),
   readFile("public/framed-audio-integrity.mjs", "utf8"),
   readFile("public/audio-signal.mjs", "utf8"),
+  readFile("public/flac-md5.mjs", "utf8"),
   readFile(dependencyFile(import.meta.url, "exifr/dist/full.umd.cjs"), "utf8"),
   readFile(dependencyFile(import.meta.url, "mediabunny/dist/bundles/mediabunny.min.cjs"), "utf8"),
   readFile("public/vendor/metadata-music.mjs", "utf8"),
 ]);
 const metadataWorkerBody = metadataWorker
   .replace('import { inspectAudioSignal, normalizeSignalScan } from "./audio-signal.mjs";', "")
+  .replace('import { readNativeFlacStreamInfo } from "./framed-audio-integrity.mjs";', "")
+  .replace('await import("/vendor/spark-md5.min.js");', "loadPortableSignalMd5();")
   .replace('import { audioIntegrityFields } from "./audio-integrity.mjs";', "")
   .replace('import { videoDiagnosticFields } from "./video-diagnostics.mjs";', "")
   .replace('await import("/vendor/metadata-exifr.mjs")', "metadataReader")
@@ -242,7 +245,9 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
     source,
     "return module.exports; })();",
     kind === "media" ? portableMusicReader : "",
-    withoutExports(audioSignal),
+    kind === "media" ? ["function loadPortableSignalMd5() {", sparkMd5, "\n}"].join("\n") : "",
+    withoutExports(flacMd5),
+    withoutExports(audioSignal.replace('import { createFlacMd5Verifier } from "./flac-md5.mjs";', "")),
     framedAudioIntegrity.replaceAll("export async function", "async function"),
     audioIntegrity.replace('import { inspectFramedAudioIntegrity } from "./framed-audio-integrity.mjs";', "").replaceAll("export async function", "async function"),
     videoDiagnostics.replaceAll("export async function", "async function"),

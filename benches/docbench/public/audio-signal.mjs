@@ -1,4 +1,5 @@
 // Decoded PCM diagnostics, not a damage classifier. No playback or file writes.
+import { createFlacMd5Verifier } from "./flac-md5.mjs";
 const AUDIO_SIGNAL_LIMITS = Object.freeze({
   seconds: 15,
   values: 2_000_000,
@@ -223,7 +224,7 @@ export function createAudioSignalSummary(rate, channelCount, options) {
 
 // Decode only the primary track. The caller owns Input and its range budget.
 // WebCodecs may buffer a few packets internally; worker timeout is the hard stop.
-export async function inspectAudioSignal(input, AudioSampleSink, deadline, options, reportProgress = () => {}) {
+export async function inspectAudioSignal(input, AudioSampleSink, deadline, options, reportProgress = () => {}, flacCheck) {
   const scan = normalizeSignalScan(options);
   const extended = scan.mode !== "prefix";
   const track = await input.getPrimaryAudioTrack();
@@ -234,6 +235,9 @@ export async function inspectAudioSignal(input, AudioSampleSink, deadline, optio
   if (!Number.isFinite(firstTimestamp)) throw new Error("Audio track timestamp is unavailable.");
   const start = scan.mode === "window" ? scan.startSeconds : Math.max(0, firstTimestamp);
   const summary = createAudioSignalSummary(rate, channelCount, scan);
+  const verifier = codec === "flac" && scan.mode === "full"
+    ? createFlacMd5Verifier(flacCheck?.streamInfo, flacCheck?.spark, rate, channelCount, firstTimestamp)
+    : null;
   const blockLimit = extended ? AUDIO_SIGNAL_LIMITS.extendedBlocks : AUDIO_SIGNAL_LIMITS.blocks;
   const copyLimit = Math.floor(AUDIO_SIGNAL_LIMITS.values / channelCount);
   if (!await track.canDecode()) throw new Error("Audio decoder unavailable for this codec in this browser.");
@@ -260,6 +264,7 @@ export async function inspectAudioSignal(input, AudioSampleSink, deadline, optio
         }
         const frame = Math.round((sample.timestamp - start) * rate);
         const position = summary.plan(frame, sample.numberOfFrames);
+        verifier?.observeBlock(frame, sample.format, position);
         // A single large decoded block must not expand the per-copy budget.
         // Each chunk contributes to the same summary and timestamp/run state.
         let copied = 0;
@@ -277,6 +282,7 @@ export async function inspectAudioSignal(input, AudioSampleSink, deadline, optio
             }
           }
           summary.append({ ...position, at: position.at + copied, count, overlap: copied ? 0 : position.overlap }, planes);
+          verifier?.append(planes);
           copied += count;
           measuredFrames += count;
           if (count) lastEndFrame = position.at + copied;
@@ -304,5 +310,8 @@ export async function inspectAudioSignal(input, AudioSampleSink, deadline, optio
   if (performance.now() >= deadline && stop === "iterator ended") stop = "time limit";
   const result = summary.finish();
   if (!result.decodedFrames) throw new Error("No decoded samples (" + stop + ").");
-  return { ...result, start, scanMode: scan.mode, codec: codec || "unknown", track: track.number, stop, blocks, maxFrames: summary.maxFrames };
+  const flacMd5 = verifier?.finish(result, stop) ?? (codec === "flac"
+    ? { status: "unavailable", reason: "Select Full track for decoded MD5." } : null);
+  return { ...result, start, scanMode: scan.mode, codec: codec || "unknown", track: track.number, stop, blocks,
+    maxFrames: summary.maxFrames, ...(flacMd5 ? { flacMd5 } : {}) };
 }

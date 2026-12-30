@@ -347,6 +347,16 @@ function renderAudioSignal(result) {
     ["Timestamp gaps", result.gaps + " · " + signalSeconds(result.gapFrames, rate) + (result.gaps ? " · first at " + signalSeconds(result.firstGapFrame, rate, start) : "")],
     ["Timestamp overlaps", result.overlaps + " · " + signalSeconds(result.overlapFrames, rate) + " skipped"],
   ]) signalFields.append(field(label, value));
+  if (result.flacMd5) {
+    const { status, reason, expected, actual, framesHashed, declaredFrames, bitsPerSample } = result.flacMd5;
+    const label = status === "match" ? "Match" : status === "mismatch" ? "Mismatch · source checksum or decoder output differs"
+      : status === "inconclusive" ? "Inconclusive" : "Not checked";
+    signalFields.append(field("FLAC decoded MD5", label + (reason ? " · " + reason : "")));
+    if (expected) signalFields.append(field("STREAMINFO MD5", expected));
+    if (actual) signalFields.append(field("Decoded PCM MD5", actual));
+    if (declaredFrames !== undefined) signalFields.append(field("FLAC checksum coverage",
+      (framesHashed ?? 0).toLocaleString("en-US") + " / " + declaredFrames.toLocaleString("en-US") + " frames/channel · " + bitsPerSample + "-bit"));
+  }
   result.channels.forEach((channel, i) => {
     const card = element("div", "files-signal-channel");
     const title = element("strong", "", "Channel " + (i + 1));

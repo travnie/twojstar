@@ -82,7 +82,7 @@ test("FFmpeg native FLAC 16/24-bit verify inferred frame spans", async () => {
   for (const [name, size] of [["pcm16.flac", 2553], ["pcm24.flac", 2555]]) {
     const result = await inspect(fixture(name));
     assert.equal(result["FLAC frame scan"], `2 CRC-8/16 checked frame spans · ${size} of ${size} audio bytes · end reached`);
-    assert.equal(result["FLAC decoded MD5"], "Not checked (no audio decode)");
+    assert.equal(result["FLAC decoded MD5"], "Not checked here; Analyze audio → Full track");
     assert.equal(result["FLAC frame warning"], undefined);
   }
 });
