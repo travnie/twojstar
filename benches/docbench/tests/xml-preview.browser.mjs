@@ -10,6 +10,7 @@ import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fix
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
 import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
+import { mp3CrcFixtures, vbriFixture } from "./mp3-crc-fixture.mjs";
 import { signalWaveFixture, stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
@@ -626,7 +627,7 @@ frame.addEventListener("load", async () => {
     if (!damagedInfo.ok || !damagedInfo.fields.some(([label, value]) => label === "Ogg page CRC" && value.startsWith("1 CRC mismatch"))) {
       throw Error("Corrupt Ogg CRC not diagnosed: " + JSON.stringify(damagedInfo));
     }
-    for (const { name, data } of ${JSON.stringify(framedAudioFixtures)}) {
+    for (const { name, data } of ${JSON.stringify([...framedAudioFixtures, mp3CrcFixtures.find(item => item.name === "crc-44100-2ch.mp3"), { name: "vbri.mp3", data: Buffer.from(vbriFixture()).toString("base64") }])}) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
       for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
       if (readMetadata.hidden) throw Error(name + " framed audio metadata action missing");
@@ -637,6 +638,10 @@ frame.addEventListener("load", async () => {
       if (name.endsWith(".mp3")) {
         if (values["MP3 index comparison"] !== "Declared counts match observed frame chain")
             throw Error(name + " MP3 scan mismatch: " + JSON.stringify(values));
+        if (name.startsWith("crc-") && !values["MP3 protected-region CRC"]?.startsWith("0 CRC mismatches in 6 checked protected frames"))
+          throw Error(name + " protected CRC mismatch: " + JSON.stringify(values));
+        if (name === "vbri.mp3" && !values["MP3 index"]?.includes("VBRI · 3 declared MPEG frames"))
+          throw Error("VBRI index mismatch: " + JSON.stringify(values));
       } else if (!values["FLAC frame scan"]?.startsWith("2 CRC-8/16 checked frame spans")) {
         throw Error(name + " FLAC scan mismatch: " + JSON.stringify(values));
       }
@@ -644,6 +649,15 @@ frame.addEventListener("load", async () => {
       if (!result.ok || result.fields.length !== Object.keys(values).length
           || result.fields.some(([label, value]) => values[label] !== value)) {
         throw Error(name + " framed audio adapter mismatch");
+      }
+      if (name.startsWith("crc-")) {
+        const bad = decodeFixture(data);
+        bad[417 + 6] ^= 1;
+        const damaged = win.DocBenchFiles.importFile(new win.File([bad], "damaged-" + name));
+        const diagnosis = await win.DocBenchFiles.readEmbeddedMetadata(damaged.id);
+        if (!diagnosis.ok || !diagnosis.fields.some(([label, value]) => label === "MP3 protected-region CRC" && value.includes("1 CRC mismatch") && value.includes("byte 417"))) {
+          throw Error("Corrupt protected MP3 CRC not diagnosed: " + JSON.stringify(diagnosis));
+        }
       }
       if (name === "cbr.mp3" || name === "pcm16.flac") {
         const bad = decodeFixture(data);
