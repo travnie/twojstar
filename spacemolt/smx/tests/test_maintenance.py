@@ -656,7 +656,7 @@ class MaintenanceTests(unittest.TestCase):
             with patch("smx.maintenance.backend_status", return_value=status), \
                  patch("smx.maintenance.state_dir", return_value=state), \
                  patch("smx.maintenance.list_profiles", return_value=[{"name": "test", "session": True}]), \
-                 patch.dict(os.environ, {}, clear=True):
+                 patch.dict(os.environ, {"SMX_STATE_DIR": str(state)}, clear=True):
                 report = doctor_report()
             self.assertTrue(report["healthy"])
             self.assertTrue(report["backend"]["newer_than_tested"])
