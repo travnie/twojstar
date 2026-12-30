@@ -95,7 +95,7 @@ function scheduleSlide() {
     const data = latestData;
     if (!data?.slideshow || data.slideshowPaused || data.expandedId || data.articles.length < 2 ||
         document.hidden || reduceMotion.matches || document.body.matches(":hover") ||
-        document.body.contains(document.activeElement) && document.activeElement !== document.body) return;
+        document.activeElement?.matches(":focus-visible")) return;
     slideTimer = setTimeout(() => moveSlide(1), [5, 10, 20, 30].includes(data.slideshowSeconds) ? data.slideshowSeconds * 1000 : 10000);
 }
 function moveSlide(direction) {
