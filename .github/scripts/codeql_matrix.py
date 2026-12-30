@@ -65,7 +65,7 @@ def choose(paths):
             selected.add("actions")
         source = Path(path)
         is_doc = source.suffix in {".md", ".mdx"}
-        if path.startswith("intent-keyboard/") and not is_doc:
+        if path.startswith("klawa/") and not is_doc:
             # Shared KMP sources feed Android, desktop and iOS framework.
             selected.update(("java-kotlin", "swift"))
             keyboard = True
@@ -75,7 +75,7 @@ def choose(paths):
         lang = SUFFIX_LANGUAGES.get(source.suffix)
         if lang:
             selected.add(lang)
-            if lang == "java-kotlin" and not path.startswith(("intent-keyboard/", "xiaomi-adb-tools/")):
+            if lang == "java-kotlin" and not path.startswith(("klawa/", "xiaomi-adb-tools/")):
                 keyboard = xiaomi = True
         if source.name in JS_MANIFESTS or (source.suffix == ".json" and source.name.startswith(("tsconfig", "jsconfig"))):
             selected.add("javascript-typescript")
