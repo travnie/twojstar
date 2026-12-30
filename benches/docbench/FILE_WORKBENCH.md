@@ -279,12 +279,14 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 20. **Audio scan scopes.** Quick sample, source-timestamp window and bounded full-track attempt; same streaming summary, measured-seconds/timestamp progress and partial stop reasons. See [README](README.md) for limits.
 21. **Native FLAC decoded checksum.** Full-track scan compares original STREAMINFO MD5 against exact signed interleaved little-endian PCM (RFC 9639). 4–24-bit source, verified layout/count/continuity, bounded scratch buffer; existing spark-md5, no new decoder. Partial or precision-limited scans never compare checksums.
 
+22. **MP3 protected-region CRC and VBRI.** CRC-16 of protected header bits/side info for MPEG-1/2/2.5 Layer III; protected-frame coverage and first mismatch offset. VBRI v1 index/TOC bounds, complete-chain comparison; LAME protected Xing/Info supported. No main-data verification.
+
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
 - Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
-- Extend structural checks: MP3 payload/optional protected-region CRC, VBRI and additional tag bounds, AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: MP3 main-data diagnostics, additional tag bounds, AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
 - Playback or format-specific gaps with real fixtures and a useful UI.
@@ -487,7 +489,7 @@ Mediabunny 1.66.8 demuxer can resync after MP3 gaps and infers FLAC boundaries f
 
 FFmpeg 7.1.6 synthetic 997 Hz fixtures: MPEG-1 CBR/64k and VBR/q5 (9 header-sized frames including first index, 8 declared audio frames); MPEG-2/32k (10/9), MPEG-2.5/16k (7/6). Xing/Info byte counts match frame extent, including index frame; ID3v2 and trailing recognized ID3v1 excluded.
 
-Tests: stale index, truncation, unexpected boundary, large tag skip, footer, unsupported free format, prefix cap. No VBRI comparison, MP3 payload or CRC validation.
+Tests: stale index, truncation, unexpected boundary, large tag skip, footer, unsupported free format, prefix cap. MP3 follow-up (item 22): [LAME CRC implementation](https://android.googlesource.com/platform/external/lame/+/refs/heads/master/libmp3lame/bitstream.c), [protected Xing/Info placement](https://android.googlesource.com/platform/external/lame/+/refs/heads/jumper-stable-alt/libmp3lame/VbrTag.c), [FFmpeg VBRI parser](https://ffmpeg.org/doxygen/trunk/mp3dec_8c_source.html), [Fraunhofer frame count cross-check](https://hydrogenaudio.org/index.php?topic=130346.msg1093454). MPEG CRC-16 (0xffff, 0x8005): low 16 header bits and side info, excludes stored CRC and main data. Six LAME 3.100 silence fixtures with real encoder CRCs/Info tags (mono/stereo, MPEG-1/2/2.5); flips in header, CRC and side info, main-data negative control, mixed protection and scan cap. Synthetic VBRI v1 fixture: fixed +36 offset, version/TOC extent/dimensions, counts include index frame. Stale counts, unknown version, truncated table and incomplete/multiple-index scans tested. Table contents and MP3 main data not verified.
 
 Unknown tags/tail remain unparsed, not disposable junk. A sync-like prefix (including ADTS AAC) does not identify MPEG audio without a recognizable first MPEG header; an unreadable initial header may be missed.
 

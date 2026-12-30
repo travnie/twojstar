@@ -94,14 +94,27 @@ function mp3Header(bytes, offset) {
   return { version, sampleRate, size, crcMarked, sideInfo };
 }
 
+// MPEG Layer III protection: header low 16 bits, then side information.
+// The main data (including the bit reservoir) is outside this CRC.
+function mp3ProtectedCrcMatches(bytes, offset, header) {
+  let crc = 0xffff;
+  const update = byte => {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ (crc & 0x8000 ? 0x8005 : 0)) & 0xffff;
+  };
+  update(bytes[offset + 2]);
+  update(bytes[offset + 3]);
+  for (let i = offset + 6; i < offset + 6 + header.sideInfo; i++) update(bytes[i]);
+  return crc === (bytes[offset + 4] * 256 + bytes[offset + 5]);
+}
+
 function mp3Index(bytes, offset, header) {
-  // For CRC-marked frames do not assume the Xing marker position.
-  if (header.crcMarked) return null;
+  // LAME writes Xing/Info at the same offset even with CRC protection.
+  // VBRI instead has a fixed offset of 36 bytes from the MPEG header.
   const end = offset + header.size;
   const start = offset + 4 + header.sideInfo;
-  if (start + 4 > end) return null;
-  const type = audioAscii(bytes, start, 4);
-  if (type !== "Xing" && type !== "Info") return null;
+  const type = start + 4 <= end ? audioAscii(bytes, start, 4) : "";
+  if (type !== "Xing" && type !== "Info") return mp3VbriIndex(bytes, offset, end);
   if (start + 8 > end) return { type, malformed: true };
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const flags = view.getUint32(start + 4);
@@ -114,12 +127,36 @@ function mp3Index(bytes, offset, header) {
   return { type, frames, byteCount };
 }
 
+function mp3VbriIndex(bytes, offset, end) {
+  const start = offset + 36;
+  if (start + 4 > end || audioAscii(bytes, start, 4) !== "VBRI") return null;
+  const type = "VBRI";
+  if (start + 6 > end) return { type, malformed: "incomplete version field" };
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const version = view.getUint16(start + 4);
+  if (version !== 1) return { type, malformed: `unsupported version ${version}` };
+  if (start + 26 > end) return { type, malformed: "fields exceed frame" };
+  const byteCount = view.getUint32(start + 10);
+  const frames = view.getUint32(start + 14);
+  const entries = view.getUint16(start + 18);
+  const scale = view.getUint16(start + 20);
+  const entryBytes = view.getUint16(start + 22);
+  const framesPerEntry = view.getUint16(start + 24);
+  if (entries && (!scale || entryBytes < 1 || entryBytes > 4 || !framesPerEntry)) {
+    return { type, malformed: "invalid seek table dimensions" };
+  }
+  if (start + 26 + entries * entryBytes > end) return { type, malformed: "seek table exceeds frame" };
+  return { type, frames, byteCount, entries };
+}
+
 async function inspectMp3Frames(file, start, deadline) {
   const bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
   const length = file.size - start;
   let offset = 0;
   let count = 0;
   let marked = 0;
+  let crcErrors = 0;
+  let firstCrcError = -1;
   let indexCount = 0;
   let firstIndex = null;
   let firstHeader = null;
@@ -169,22 +206,36 @@ async function inspectMp3Frames(file, start, deadline) {
       if (count === 0) firstIndex = index;
     }
     count++;
-    if (header.crcMarked) marked++;
+    if (header.crcMarked) {
+      marked++;
+      if (!mp3ProtectedCrcMatches(bytes, offset, header)) {
+        crcErrors++;
+        if (firstCrcError < 0) firstCrcError = start + offset;
+      }
+    }
     offset += header.size;
   }
   const complete = !warning && !limited && (offset === length || Boolean(tail));
   const result = [
     ["MP3 frame scan", `${count} header-sized frames · ${offset} of ${length} bytes after leading tags · ${complete ? "end reached" : limited ? "prefix (limit)" : "stopped"}${tail}`],
-    ["MP3 payload check", `Not decoded; ${marked} CRC-marked frames (CRC not checked)`],
+    ["MP3 protected-region CRC", marked
+      ? `${crcErrors} CRC mismatch${crcErrors === 1 ? "" : "es"} in ${marked} checked protected frames of ${count} scanned${crcErrors ? ` · first frame at byte ${firstCrcError}` : ""}`
+      : "No CRC-protected frames in scanned region"],
+    ["MP3 payload check", "Main audio data not checked by protected-region CRC; not decoded here"],
   ];
   if (warning) result.push(["MP3 boundary warning", warning]);
   if (firstIndex) {
-    const { type, frames, byteCount, malformed } = firstIndex;
-    result.push(["MP3 index", malformed ? `${type} fields exceed frame or unsupported flags`
-      : [type, frames === null ? "" : `${frames} declared audio frames`, byteCount === null ? "" : `${byteCount} declared bytes`].filter(Boolean).join(" · ")]);
+    const { type, frames, byteCount, malformed, entries } = firstIndex;
+    const vbri = type === "VBRI";
+    result.push(["MP3 index", malformed ? `${type} ${vbri ? malformed : "fields exceed frame or unsupported flags"}`
+      : [type, frames === null ? "" : `${frames} declared ${vbri ? "MPEG" : "audio"} frames`,
+        byteCount === null ? "" : `${byteCount} declared bytes`,
+        vbri ? `${entries} seek entries (bounds only)` : ""].filter(Boolean).join(" · ")]);
     if (complete && indexCount === 1 && !malformed) {
       const differences = [];
-      if (frames !== null && frames !== count - 1) differences.push(`declared ${frames}, observed ${count - 1} non-index frames`);
+      // Fraunhofer VBRI counts its index frame; Xing/Info does not.
+      const observedFrames = vbri ? count : count - 1;
+      if (frames !== null && frames !== observedFrames) differences.push(`declared ${frames}, observed ${observedFrames} ${vbri ? "MPEG" : "non-index"} frames`);
       if (byteCount !== null && byteCount !== offset) differences.push(`declared ${byteCount}, observed ${offset} MPEG bytes`);
       if (frames !== null || byteCount !== null) result.push(["MP3 index comparison", differences.join(" · ") || "Declared counts match observed frame chain"]);
     }

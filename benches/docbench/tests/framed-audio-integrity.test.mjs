@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { audioIntegrityFields } from "../public/audio-integrity.mjs";
 import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
+import { mp3CrcFixtures, vbriFixture } from "./mp3-crc-fixture.mjs";
 
 const fixture = name => Uint8Array.from(Buffer.from(framedAudioFixtures.find(item => item.name === name).data, "base64"));
 const inspect = async (...parts) => {
@@ -17,6 +18,7 @@ test("real FFmpeg MPEG-1 CBR/VBR and MPEG-2/2.5 frames agree with Xing/Info", as
     assert.ok(fields["MP3 frame scan"].endsWith("end reached"));
     assert.equal(fields["MP3 index comparison"], "Declared counts match observed frame chain");
     assert.equal(fields["MP3 boundary warning"], undefined);
+    assert.equal(fields["MP3 protected-region CRC"], "No CRC-protected frames in scanned region");
   }
 });
 
@@ -36,6 +38,87 @@ test("MP3 catches broken boundaries, truncation and stale index without scanning
   const unknown = await inspect(good, new Uint8Array(40));
   assert.match(unknown["MP3 boundary warning"], /unparsed tags\/tail/);
   assert.equal(unknown["MP3 index comparison"], undefined);
+});
+
+const crcFixture = name => Uint8Array.from(Buffer.from(mp3CrcFixtures.find(item => item.name === name).data, "base64"));
+
+test("LAME protected MPEG-1/2/2.5 mono and stereo CRCs and Info indexes match", async () => {
+  for (const { name, data } of mp3CrcFixtures) {
+    const result = await inspect(Buffer.from(data, "base64"));
+    const count = name.includes("44100") ? 6 : name.includes("22050") ? 7 : 5;
+    assert.equal(result["MP3 protected-region CRC"], `0 CRC mismatches in ${count} checked protected frames of ${count} scanned`, name);
+    assert.equal(result["MP3 index comparison"], "Declared counts match observed frame chain", name);
+    assert.match(result["MP3 payload check"], /Main audio data not checked/);
+  }
+});
+
+test("MP3 CRC detects header, side info and stored CRC flips, not main data", async () => {
+  const good = crcFixture("crc-44100-2ch.mp3");
+  const second = 417;
+  for (const offset of [second + 2, second + 3, second + 4, second + 6, second + 37]) {
+    const bad = good.slice();
+    bad[offset] ^= 1;
+    const result = await inspect(bad);
+    assert.match(result["MP3 protected-region CRC"], /1 CRC mismatch in 6 checked protected frames of 6 scanned · first frame at byte 417$/);
+    assert.equal(result["MP3 boundary warning"], undefined);
+  }
+  const mainData = good.slice();
+  mainData[second + 38] ^= 1;
+  assert.match((await inspect(mainData))["MP3 protected-region CRC"], /^0 CRC mismatches/);
+  const bad = good.slice();
+  bad[4] ^= 1;
+  bad[second + 6] ^= 1;
+  const tags = Uint8Array.from([73, 68, 51, 4, 0, 0, 0, 0, 0, 0]);
+  assert.match((await inspect(tags, bad))["MP3 protected-region CRC"], /2 CRC mismatches.*first frame at byte 10$/);
+  const incomplete = await inspect(good.slice(0, -1));
+  assert.match(incomplete["MP3 protected-region CRC"], /0 CRC mismatches in 5 checked protected frames of 5 scanned/);
+  assert.match(incomplete["MP3 boundary warning"], /exceeds EOF/);
+  assert.equal(incomplete["MP3 index comparison"], undefined);
+});
+
+test("MP3 CRC only counts marked frames in the bounded region", async () => {
+  const protectedFrame = crcFixture("crc-44100-2ch.mp3").subarray(417, 834);
+  const unprotected = protectedFrame.slice();
+  unprotected[1] |= 1;
+  const mixed = await inspect(protectedFrame, unprotected, protectedFrame);
+  assert.equal(mixed["MP3 protected-region CRC"], "0 CRC mismatches in 2 checked protected frames of 3 scanned");
+  const result = await inspect(...Array.from({ length: 257 }, () => protectedFrame));
+  assert.match(result["MP3 frame scan"], /256 header-sized frames.*prefix/);
+  assert.match(result["MP3 protected-region CRC"], /0 CRC mismatches in 256 checked protected frames of 256 scanned/);
+});
+
+test("VBRI v1 counts include index frame; seek table bounds checked", async () => {
+  const good = vbriFixture();
+  const valid = await inspect(good);
+  assert.equal(valid["MP3 index"], "VBRI · 3 declared MPEG frames · 1251 declared bytes · 3 seek entries (bounds only)");
+  assert.equal(valid["MP3 index comparison"], "Declared counts match observed frame chain");
+  const stale = good.slice();
+  const view = new DataView(stale.buffer);
+  view.setUint32(50, 2);
+  view.setUint32(46, 1);
+  assert.equal((await inspect(stale))["MP3 index comparison"], "declared 2, observed 3 MPEG frames · declared 1, observed 1251 MPEG bytes");
+  for (const [offset, value, message] of [
+    [40, 2, /unsupported version 2/], [54, 65535, /seek table exceeds frame/],
+    [56, 0, /invalid seek table dimensions/], [58, 5, /invalid seek table dimensions/],
+    [58, 0, /invalid seek table dimensions/], [60, 0, /invalid seek table dimensions/],
+  ]) {
+    const bad = good.slice();
+    new DataView(bad.buffer).setUint16(offset, value);
+    const result = await inspect(bad);
+    assert.match(result["MP3 index"], message);
+    assert.equal(result["MP3 index comparison"], undefined);
+  }
+  // 52-byte MPEG-2 frame holds VBRI signature/version but not the full header.
+  const short = new Uint8Array(52);
+  short.set([255, 243, 32, 0]);
+  short.set(good.subarray(36, 52), 36);
+  assert.match((await inspect(short))["MP3 index"], /fields exceed frame/);
+  const tail = new Uint8Array(128);
+  tail.set([84, 65, 71]);
+  assert.equal((await inspect(good, tail))["MP3 index comparison"], "Declared counts match observed frame chain");
+  assert.equal((await inspect(good, good))["MP3 index comparison"], undefined);
+  assert.equal((await inspect(good.slice(0, -1)))["MP3 index comparison"], undefined);
+  assert.equal((await inspect(good, ...Array.from({ length: 254 }, () => good.subarray(417, 834))))["MP3 index comparison"], undefined);
 });
 
 test("ID3 extents: malformed, truncated and large leading tags are not decoded as audio", async () => {
