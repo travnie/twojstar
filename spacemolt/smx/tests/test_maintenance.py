@@ -646,22 +646,21 @@ class MaintenanceTests(unittest.TestCase):
             self.assertEqual(result["current"], "1.5.80")
             self.assertEqual(result["check_error"], "offline")
 
-    def test_doctor_offers_rollback_only_when_copy_exists(self):
-        def advice(kept, override=None):
-            with tempfile.TemporaryDirectory() as tmp:
-                managed = Path(tmp) / "spacemolt"
-                if kept:
-                    previous_backend_path(managed).write_bytes(b"old")
-                status = {"managed": str(managed), "resolved": override or str(managed),
-                          "current": "999.0.0", "newer_than_tested": True}
-                with patch("smx.maintenance.backend_status", return_value=status), \
-                     patch("smx.maintenance.list_profiles", return_value=[]):
-                    checks = doctor_report()["checks"]
-            return {check["name"]: check["detail"] for check in checks}["backend version"]
-
-        self.assertIn("backend rollback", advice(True))
-        self.assertNotIn("backend rollback", advice(False))
-        self.assertNotIn("backend rollback", advice(True, override="/opt/spacemolt"))
+    def test_doctor_treats_newer_backend_as_informational(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            status = {
+                "current": "999.0.0", "newer_than_tested": True,
+                "tested": "1.5.172", "source_reviewed": "1.5.172", "error": None,
+            }
+            with patch("smx.maintenance.backend_status", return_value=status), \
+                 patch("smx.maintenance.state_dir", return_value=state), \
+                 patch("smx.maintenance.list_profiles", return_value=[{"name": "test", "session": True}]), \
+                 patch.dict(os.environ, {}, clear=True):
+                report = doctor_report()
+            self.assertTrue(report["healthy"])
+            self.assertTrue(report["backend"]["newer_than_tested"])
+            self.assertFalse(any(check.get("warning") for check in report["checks"]))
 
     def test_rollback_without_previous_fails_clearly(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(RuntimeError, "no previous backend"):

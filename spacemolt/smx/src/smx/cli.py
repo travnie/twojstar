@@ -694,6 +694,9 @@ def cmd_doctor(argv: list[str]) -> int:
     else:
         _print_check_rows(report["checks"])
         backend = report["backend"]
+        if backend.get("tested"):
+            print(f"  compatibility: last tested v{backend['tested']}; "
+                  f"source-reviewed v{backend.get('source_reviewed') or '?'}")
         if ns.online and backend.get("latest"):
             suffix = "update available" if backend.get("update_available") else "current"
             print(f"  official backend: {backend.get('current') or '?'} -> {backend['latest']} ({suffix})")
@@ -710,8 +713,6 @@ def _backend_status(ns: argparse.Namespace) -> int:
         print(f"version   {payload.get('current') or '?'}")
         print(f"tested    {payload.get('tested') or '?'}")
         print(f"reviewed  {payload.get('source_reviewed') or '?'}")
-        if payload.get("newer_than_tested"):
-            print("warning   active backend is newer than the tested release", file=sys.stderr)
         if payload.get("error"):
             print(f"error     {payload['error']}")
         if payload.get("maintenance_pending"):

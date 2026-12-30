@@ -59,6 +59,36 @@ class MaintenanceCliTests(unittest.TestCase):
         status.assert_called_once_with(online=True)
         self.assertIn("update    yes", stdout.getvalue())
 
+    def test_newer_backend_status_and_check_are_quiet(self):
+        payload = {
+            "resolved": "spacemolt", "managed": "/state/backend",
+            "current": "1.5.181", "tested": "1.5.172", "source_reviewed": "1.5.172",
+            "newer_than_tested": True, "error": None,
+        }
+        for action in ("status", "check"):
+            with self.subTest(action=action):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with patch("smx.cli.backend_status", return_value=payload), \
+                     redirect_stdout(stdout), redirect_stderr(stderr):
+                    rc = cmd_backend([action])
+                self.assertEqual(rc, 0)
+                self.assertEqual(stderr.getvalue(), "")
+                self.assertIn("tested    1.5.172", stdout.getvalue())
+                self.assertNotIn("warning", stdout.getvalue())
+
+    def test_doctor_prints_compatibility_baseline_without_warning(self):
+        report = {
+            "healthy": True,
+            "checks": [{"name": "backend", "ok": True, "detail": "SpaceMolt CLI v1.5.181"}],
+            "backend": {"current": "1.5.181", "tested": "1.5.172",
+                        "source_reviewed": "1.5.172", "newer_than_tested": True},
+        }
+        stdout = io.StringIO()
+        with patch("smx.cli.doctor_report", return_value=report), redirect_stdout(stdout):
+            self.assertEqual(cmd_doctor([]), 0)
+        self.assertIn("last tested v1.5.172", stdout.getvalue())
+        self.assertNotIn("!", stdout.getvalue())
+
     def test_backend_update_prints_verified_result(self):
         payload = {
             "updated": True,
