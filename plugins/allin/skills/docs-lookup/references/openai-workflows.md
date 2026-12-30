@@ -33,7 +33,11 @@ Official entry points: [Docs MCP](https://developers.openai.com/learn/docs-mcp),
   then make the smallest behavior-preserving changes and test them. Read
   [model-guidance.md](openai-dev/model-guidance.md) (skill-root:
   `references/openai-dev/model-guidance.md`) for the migration checklist.
-- **Legacy GPT Actions / custom GPT migration:** [GPT Actions](https://developers.openai.com/api/docs/actions/introduction) call external OpenAPI-defined APIs; custom GPTs are retiring (check account-specific date). Actions do not transfer to plugins: reuse an existing app or map operations/auth to MCP tools and test in ChatGPT. Existing GPT still editable? Refer to the Actions docs only for maintenance.
+- **Legacy GPT Actions / custom GPT migration:** [GPT Actions](https://developers.openai.com/api/docs/actions/introduction)
+  call external OpenAPI-defined APIs; custom GPTs are retiring (check account-specific date).
+  Actions do not transfer to plugins: reuse an existing app; if none fits and the
+  account/workspace supports custom integrations, map operations/auth to MCP tools
+  and test in ChatGPT. Existing GPT still editable? Use Actions docs for maintenance.
 - **New MCP app or plugin:** Identify concrete user goals, input/output,
   external state, authentication, and need for UI. A skill supplies workflow; an
   MCP server supplies live tools; UI is optional. Build tools useful without UI
