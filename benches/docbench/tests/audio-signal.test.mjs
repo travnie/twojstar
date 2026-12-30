@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createHash } from "node:crypto";
+import spark from "spark-md5";
+import { createFlacMd5Verifier } from "../public/flac-md5.mjs";
+import { readNativeFlacStreamInfo } from "../public/framed-audio-integrity.mjs";
 import { createAudioSignalSummary, inspectAudioSignal } from "../public/audio-signal.mjs";
 import { Input, ALL_FORMATS, BlobSource, AudioSampleSink } from "mediabunny";
-import { signalWaveFixture, repeatedSignalWaveFixture } from "./audio-signal-fixture.mjs";
+import { signalWaveFixture, repeatedSignalWaveFixture, stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
 
 const near = (value, expected, tolerance = 0.000001) => assert.ok(Math.abs(value - expected) < tolerance, value + " != " + expected);
 function append(summary, start, ...planes) {
@@ -252,4 +256,69 @@ test("real PCM decoder: 18-second fixture, later window and complete iterator", 
       if (options.mode === "window") assert.equal(result.channels[0].firstImpulseFrame, 2000);
     } finally { input.dispose(); }
   }
+});
+
+test("native FLAC STREAMINFO, 24-bit stereo MD5 and byte interleaving", async () => {
+  const file = Buffer.from(stereoFlacMd5Fixture.data, "base64");
+  const info = await readNativeFlacStreamInfo(new Blob([file]), Infinity);
+  assert.deepEqual(info, { rate: 48000, channels: 2, bitsPerSample: 24, totalSamples: 48, md5: stereoFlacMd5Fixture.md5 });
+  const samples = [-8388608,-8388607,-65537,-256,-1,0,1,255,256,65537,8388606,8388607];
+  const planes = [Float32Array.from({ length: 48 }, (_, i) => samples[i % samples.length] / 8388608),
+    Float32Array.from({ length: 48 }, (_, i) => samples[(i * 5 + 3) % samples.length] / 8388608)];
+  const v = createFlacMd5Verifier(info, spark, 48000, 2, 0);
+  for (const [at, end] of [[0, 17], [17, 48]]) {
+    v.observeBlock(at, "s32-planar", { at, frameOffset: 0, overlap: 0 });
+    v.append(planes.map(plane => plane.subarray(at, end)));
+  }
+  const finalized = v.finish({ decodedFrames: 48, firstFrame: 0, endFrame: 48, gaps: 0, overlaps: 0 }, "iterator ended");
+  assert.equal(finalized.status, "match");
+  assert.equal(finalized.actual, stereoFlacMd5Fixture.md5);
+  assert.equal(finalized.framesHashed, 48);
+  const withId3 = await readNativeFlacStreamInfo(new Blob([Buffer.from([73, 68, 51, 4, 0, 0, 0, 0, 0, 0]), file]), Infinity);
+  assert.deepEqual(withId3, info);
+  assert.equal(await readNativeFlacStreamInfo(new Blob(["not flac"]), Infinity), null);
+  assert.match((await readNativeFlacStreamInfo(new Blob([file.subarray(0, 30)]), Infinity)).error, /STREAMINFO/);
+});
+
+test("non-byte-aligned source, bounded incremental hashing, mismatch and partial results", () => {
+  // 12-bit samples, signed extension into two little-endian bytes. More
+  // than the verifier scratch buffer to exercise incremental hashing.
+  const count = 40000;
+  const samples = Float32Array.from({ length: count }, (_, i) => ((i % 4096) - 2048) / 2048);
+  const bytes = Buffer.alloc(count * 2);
+  for (let i = 0; i < count; i++) bytes.writeInt16LE(samples[i] * 2048, i * 2);
+  const info = { rate: 48000, channels: 1, bitsPerSample: 12, totalSamples: count, md5: createHash("md5").update(bytes).digest("hex") };
+  const fullResult = { decodedFrames: count, firstFrame: 0, endFrame: count, gaps: 0, overlaps: 0 };
+  const checked = createFlacMd5Verifier(info, spark, 48000, 1, 0);
+  checked.observeBlock(0, "f32-planar", { at: 0, frameOffset: 0, overlap: 0 });
+  checked.append([samples]);
+  assert.equal(checked.finish(fullResult, "iterator ended").status, "match");
+  const different = createFlacMd5Verifier({ ...info, md5: "f".repeat(32) }, spark, 48000, 1, 0);
+  different.append([samples]);
+  assert.equal(different.finish(fullResult, "iterator ended").status, "mismatch");
+  const partial = createFlacMd5Verifier(info, spark, 48000, 1, 0);
+  partial.append([samples.subarray(0, 120)]);
+  const incomplete = partial.finish({ ...fullResult, decodedFrames: 120, endFrame: 120 }, "time limit");
+  assert.equal(incomplete.status, "inconclusive");
+  assert.equal(incomplete.actual, undefined);
+  assert.equal(incomplete.framesHashed, 120);
+});
+
+test("unavailable or inconclusive FLAC never produces a mismatch claim", () => {
+  const info = { rate: 48000, channels: 1, bitsPerSample: 24, totalSamples: 1, md5: "f".repeat(32) };
+  const result = { decodedFrames: 1, firstFrame: 0, endFrame: 1, gaps: 0, overlaps: 0 };
+  for (const unavailable of [null, { ...info, md5: "0".repeat(32) }, { ...info, totalSamples: 0 },
+    { ...info, bitsPerSample: 32 }, { ...info, rate: 44100 }]) {
+    const v = createFlacMd5Verifier(unavailable, spark, 48000, 1, 0);
+    assert.equal(v.finish(result, "iterator ended").status, "unavailable");
+  }
+  const lowPrecision = createFlacMd5Verifier(info, spark, 48000, 1, 0);
+  lowPrecision.observeBlock(0, "s16-planar", { at: 0, frameOffset: 0, overlap: 0 });
+  assert.equal(lowPrecision.finish(result, "iterator ended").status, "inconclusive");
+  const offGrid = createFlacMd5Verifier(info, spark, 48000, 1, 0);
+  offGrid.append([new Float32Array([2 ** -24])]);
+  assert.equal(offGrid.finish(result, "iterator ended").status, "inconclusive");
+  const discontinuous = createFlacMd5Verifier(info, spark, 48000, 1, 0);
+  discontinuous.observeBlock(1, "f32", { at: 0, frameOffset: 0, overlap: 0 });
+  assert.equal(discontinuous.finish(result, "iterator ended").status, "inconclusive");
 });

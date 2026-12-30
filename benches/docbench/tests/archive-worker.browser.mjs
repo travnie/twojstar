@@ -7,6 +7,7 @@ import { BlobWriter, ZipWriter, TextReader } from "@zip.js/zip.js";
 import { readZipIndex } from "../public/zip-index.mjs";
 import worker from "../src/index.ts";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
+import { stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
 
 const zipPassword = crypto.randomUUID();
 const zipWriter = new ZipWriter(new BlobWriter(), { password: zipPassword, zip64: true, useWebWorkers: false });
@@ -27,6 +28,7 @@ const harness = `<!doctype html><html data-result="pending"><body>
 import { readZipIndex } from "/zip-index.mjs";
 import { createMemoryExtractSink, extractZipEntry } from "/zip-extract.mjs";
 import { runWasmArchiveJob } from "/archive-engine.mjs";
+import { inspectAudioSignalFile } from "/file-metadata.mjs";
 const blob = value => new Blob([Uint8Array.from(atob(value), c => c.charCodeAt(0))]);
 const check = (condition, message) => { if (!condition) throw Error(message); };
 const rejected = async action => {
@@ -70,6 +72,10 @@ try {
   const sink = { write() { emitted = true; }, close() { emitted = true; }, abort() {} };
   await rejected(() => decode(encryptedDamaged, sample, password, sink));
   check(!emitted, "Unauthenticated ZIP data reached the output sink");
+  const flac = blob("${stereoFlacMd5Fixture.data}");
+  const signal = await inspectAudioSignalFile(flac, undefined, { mode: "full" });
+  check(signal.flacMd5?.status === "match" && signal.flacMd5.actual === "${stereoFlacMd5Fixture.md5}"
+    && signal.decodedFrames === ${stereoFlacMd5Fixture.frames}, "Hosted FLAC checksum mismatch: " + JSON.stringify(signal));
   const frame = document.createElement("iframe");
   frame.hidden = true;
   const loaded = new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
@@ -106,6 +112,9 @@ const assets = new Map([
     "/archive-engine.mjs", "/archive-7zip-core.mjs", "/archive-worker.mjs",
     "/zip-index.mjs", "/zip-extract.mjs", "/zip-aes-worker.js", "/vendor/zip-aes.js", "/vendor/fflate.min.js",
     "/vendor/sevenzip/sevenzip-wasm.mjs", "/vendor/sevenzip/sevenzip-wasm.wasm",
+    "/file-metadata.mjs", "/file-metadata-worker.mjs", "/audio-signal.mjs", "/flac-md5.mjs",
+    "/framed-audio-integrity.mjs", "/audio-integrity.mjs", "/video-diagnostics.mjs",
+    "/vendor/metadata-mediabunny.mjs", "/vendor/spark-md5.min.js",
   ].map(async path => [path, [path.endsWith(".wasm") ? "application/wasm" : "application/javascript",
     await readFile(new URL("../public" + path, import.meta.url))]])),
 ]);

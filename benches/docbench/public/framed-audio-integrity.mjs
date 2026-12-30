@@ -243,6 +243,28 @@ function flacHeader(bytes, offset, crc8Table) {
   return { strategy, number, blockSize, end: cursor + 1 };
 }
 
+function parseFlacStreamInfo(stream) {
+  const view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
+  return {
+    rate: stream[10] * 4096 + stream[11] * 16 + (stream[12] >> 4),
+    channels: ((stream[12] >> 1) & 7) + 1,
+    bitsPerSample: ((stream[12] & 1) * 16 + (stream[13] >> 4)) + 1,
+    totalSamples: (stream[13] & 15) * 2 ** 32 + view.getUint32(14),
+    md5: Array.from(stream.subarray(18, 34), byte => byte.toString(16).padStart(2, "0")).join(""),
+  };
+}
+
+// Read the original STREAMINFO, not a demuxer-derived duration or codec label.
+export async function readNativeFlacStreamInfo(file, deadline) {
+  const id3 = await leadingId3(file, deadline);
+  if (id3.stopped || audioAscii(id3.header, 0, 4) !== "fLaC") return null;
+  const block = await audioRead(file, id3.offset + 4, 38);
+  if (block.length !== 38 || (block[0] & 127) !== 0 || block[1] !== 0 || block[2] !== 0 || block[3] !== 34) {
+    return { error: "Invalid native FLAC STREAMINFO." };
+  }
+  return parseFlacStreamInfo(block.subarray(4));
+}
+
 async function inspectFlacMetadata(file, start, deadline) {
   let offset = start + 4;
   let blocks = 0;
@@ -267,8 +289,7 @@ async function inspectFlacMetadata(file, start, deadline) {
     }
     if (type === 0) {
       const stream = await audioRead(file, offset + 4, 34);
-      const view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
-      totalSamples = (stream.at(13) & 15) * 2 ** 32 + view.getUint32(14);
+      totalSamples = parseFlacStreamInfo(stream).totalSamples;
     }
     offset += 4 + size;
     blocks++;
@@ -361,7 +382,7 @@ async function inspectFlacFrames(file, start, totalSamples, deadline) {
   }
   const result = [
     ["FLAC frame scan", `${verified} CRC-8/16 checked frame spans · ${offset} of ${length} audio bytes · ${warning ? "stopped" : limited ? "prefix (limit)" : "end reached"}`],
-    ["FLAC decoded MD5", "Not checked (no audio decode)"],
+    ["FLAC decoded MD5", "Not checked here; Analyze audio → Full track"],
   ];
   if (warning) result.push(["FLAC frame warning", warning]);
   if (!warning && !limited && totalSamples && samples !== totalSamples) {

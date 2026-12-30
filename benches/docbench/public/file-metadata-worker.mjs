@@ -1,4 +1,5 @@
 import { inspectAudioSignal, normalizeSignalScan } from "./audio-signal.mjs";
+import { readNativeFlacStreamInfo } from "./framed-audio-integrity.mjs";
 import { audioIntegrityFields } from "./audio-integrity.mjs";
 import { videoDiagnosticFields } from "./video-diagnostics.mjs";
 
@@ -337,6 +338,24 @@ async function readSignal(file, options, reportProgress) {
   const deadline = performance.now() + (extended ? 45_000 : 5000);
   const { Input, ALL_FORMATS, CustomSource, AudioSampleSink } = await import("/vendor/metadata-mediabunny.mjs");
   const range = readMediaRange(file, extended ? 256 * 1024 * 1024 : MAX_MEDIA_READ_BYTES);
+  let flacCheck;
+  if (scan.mode === "full") {
+    let streamInfo;
+    try {
+      const source = { size: file.size, slice: (start, end) => range(start, Math.min(end, file.size)) };
+      streamInfo = await readNativeFlacStreamInfo(source, deadline);
+    } catch {
+      streamInfo = { error: "Cannot read native FLAC STREAMINFO." };
+    }
+    let spark;
+    if (streamInfo && !streamInfo.error) {
+      try {
+        await import("/vendor/spark-md5.min.js");
+        spark = globalThis.SparkMD5;
+      } catch { /* Optional checksum must not hide signal diagnostics. */ }
+    }
+    flacCheck = { streamInfo, spark };
+  }
   const input = new Input({
     source: new CustomSource({
       getSize: () => file.size,
@@ -345,7 +364,7 @@ async function readSignal(file, options, reportProgress) {
     formats: ALL_FORMATS,
   });
   try {
-    return await inspectAudioSignal(input, AudioSampleSink, deadline, scan, reportProgress);
+    return await inspectAudioSignal(input, AudioSampleSink, deadline, scan, reportProgress, flacCheck);
   } finally {
     input.dispose();
   }

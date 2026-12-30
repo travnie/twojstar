@@ -315,7 +315,7 @@
     register({
       name: "analyze_audio_signal",
       title: "Analyze a workspace file's primary audio signal",
-      description: "Decode a bounded prefix, selected timestamp window, or full-track pass of the primary audio track and return per-channel peak, RMS, DC, quiet runs, near-full-scale samples, impulse candidates and timestamp gaps. No PCM or waveform bytes; browser codec support varies. Findings are not proof of damage.",
+      description: "Decode a bounded prefix, selected timestamp window, or full-track pass of the primary audio track and return per-channel peak, RMS, DC, quiet runs, near-full-scale samples, impulse candidates and timestamp gaps. Full native FLAC may compare decoded PCM MD5. No PCM or waveform bytes; browser codec support varies. Findings are not proof of damage.",
       inputSchema: {
         type: "object",
         properties: {

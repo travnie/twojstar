@@ -34,3 +34,12 @@ export function repeatedSignalWaveFixture(seconds) {
   view.setUint32(40, bytes.length - 44, true);
   return bytes;
 }
+
+// FFmpeg 7.1.6, 48 stereo frames at 48 kHz, s24le source; signed extrema,
+// low bits and different channel sequences. STREAMINFO MD5 confirmed with
+// independent MD5 over the original interleaved integer bytes.
+export const stereoFlacMd5Fixture = {
+  data: "ZkxhQwAAACISABIAAAFKAAFKC7gDcAAAADByW5nu0mb1Qd/gP16lzRcZhAAALAwAAABMYXZmNjEuNy4xMDMBAAAAFAAAAGVuY29kZXI9TGF2ZjYxLjcuMTAz//hqHAAv406AAACAAAH+/////wD///8AAAAAAAEAAP/mkj664Ed7K4i7TfzhO3y/oWmz/vxuSsfnVocDkkfozzslJ1/wpGZKOOTWSbfoZ2C/TyTjPNn/fjclY/OrQ4HJI/RnnZKTr/hSMyUccmsk2/QzsF+nknGebP+/G5Kx+dWhwOSR+jPOyUnX/CkZko45NZJt+hnYL9PJOM82f9+NyVj86tDgckid//4AAAIBAAACAAAC///////+AgAD/f//zdnzZALszZ1dJ9mNvXp58ULMiS/OUv/xd6soSjilK5DFXlQxY7r1kFVVsCTFse3EH0iZo3TIkvzlL/8XerKEo4pSuQxV5UMWO69ZBVVbAkxbHtxB9ImaN0yJL85S//F3qyhKOKUrkMVeVDFjuvWQVVWwJMWx7cQfSJmjdMiS/OUv/xd6soSjiP/1",
+  md5: "725b99eed266f541dfe03f5ea5cd1719",
+  frames: 48,
+};

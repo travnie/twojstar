@@ -277,13 +277,14 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 
 19. **Bounded audio signal diagnostics.** Opt-in primary-track decode, per-channel waveform and signal metrics; shared scalar-only WebMCP tool, cancel on selection/mode change. See [audio signal evaluation](#audio-signal-evaluation-2026-12-24).
 20. **Audio scan scopes.** Quick sample, source-timestamp window and bounded full-track attempt; same streaming summary, measured-seconds/timestamp progress and partial stop reasons. See [README](README.md) for limits.
+21. **Native FLAC decoded checksum.** Full-track scan compares original STREAMINFO MD5 against exact signed interleaved little-endian PCM (RFC 9639). 4–24-bit source, verified layout/count/continuity, bounded scratch buffer; existing spark-md5, no new decoder. Partial or precision-limited scans never compare checksums.
 
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
 - Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
-- Extend structural checks: optional full decoded FLAC MD5 (RFC 9639), MP3 payload/optional protected-region CRC, VBRI and additional tag bounds, AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: MP3 payload/optional protected-region CRC, VBRI and additional tag bounds, AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
 - Playback or format-specific gaps with real fixtures and a useful UI.

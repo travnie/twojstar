@@ -10,7 +10,7 @@ import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fix
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
 import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
-import { signalWaveFixture } from "./audio-signal-fixture.mjs";
+import { signalWaveFixture, stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
 
 const portable = (await readFile(new URL("../public/portable.html", import.meta.url), "utf8"))
   .replace("<body>", `<body><script>
@@ -687,6 +687,54 @@ frame.addEventListener("load", async () => {
         || diagnosis.channels.some(channel => "waveform" in channel)) {
       throw Error("Signal tool mismatch: " + JSON.stringify(diagnosis));
     }
+    document.documentElement.dataset.stage = "portable-flac-md5";
+    const flacFixtures = ${JSON.stringify(framedAudioFixtures.filter(x => x.name.endsWith(".flac")))}
+      .concat([{ name: "stereo24.flac", data: ${JSON.stringify(stereoFlacMd5Fixture.data)} }]);
+    for (const { name, data } of flacFixtures) {
+      const bytes = decodeFixture(data);
+      const flac = win.DocBenchFiles.importFile(new win.File([bytes], name));
+      const checked = await signalTool.execute({ id: flac.id, mode: "full" });
+      if (!checked.ok || checked.flacMd5?.status !== "match" || checked.flacMd5.actual !== checked.flacMd5.expected
+          || checked.flacMd5.framesHashed !== checked.flacMd5.declaredFrames) {
+        throw Error(name + " decoded FLAC MD5 mismatch: " + JSON.stringify(checked));
+      }
+      if (name === "stereo24.flac") {
+        if (checked.flacMd5.actual !== ${JSON.stringify(stereoFlacMd5Fixture.md5)} || checked.decodedFrames !== 48) {
+          throw Error("24-bit stereo MD5 fixture mismatch: " + JSON.stringify(checked));
+        }
+        await waitSignal(() => !analyzeSignal.hidden);
+        const scope = doc.getElementById("files-signal-mode");
+        scope.value = "full";
+        scope.dispatchEvent(new win.Event("change"));
+        analyzeSignal.click();
+        await waitSignal(() => analyzeSignal.textContent === "Analyze audio");
+        if (!signalPanel.textContent.includes("FLAC decoded MD5") || !signalPanel.textContent.includes(checked.flacMd5.actual)) {
+          throw Error("FLAC MD5 UI missing: " + signalStatus.textContent);
+        }
+        const prefix = await signalTool.execute({ id: flac.id });
+        if (!prefix.ok || prefix.flacMd5?.status !== "unavailable") throw Error("Prefix claimed FLAC MD5");
+        const changedMd5 = bytes.slice();
+        changedMd5[26] ^= 1;
+        const changed = win.DocBenchFiles.importFile(new win.File([changedMd5], "stale-md5.flac"));
+        const mismatch = await signalTool.execute({ id: changed.id, mode: "full" });
+        if (!mismatch.ok || mismatch.flacMd5?.status !== "mismatch" || mismatch.flacMd5.actual !== checked.flacMd5.actual) {
+          throw Error("Stale STREAMINFO checksum not diagnosed: " + JSON.stringify(mismatch));
+        }
+        const countMismatch = bytes.slice();
+        countMismatch[25]++;
+        const countFile = win.DocBenchFiles.importFile(new win.File([countMismatch], "stale-count.flac"));
+        const countResult = await signalTool.execute({ id: countFile.id, mode: "full" });
+        if (countResult.ok && (countResult.flacMd5?.status !== "inconclusive" || "actual" in countResult.flacMd5)) {
+          throw Error("Incomplete FLAC falsely compared: " + JSON.stringify(countResult));
+        }
+        const unset = bytes.slice();
+        unset.fill(0, 26, 42);
+        const unsetFile = win.DocBenchFiles.importFile(new win.File([unset], "no-md5.flac"));
+        const noMd5 = await signalTool.execute({ id: unsetFile.id, mode: "full" });
+        if (!noMd5.ok || noMd5.flacMd5?.status !== "unavailable") throw Error("Unset checksum treated as available");
+      }
+    }
+    document.documentElement.dataset.stage = "portable-audio-signal";
     // Repeat the diagnostic PCM (not compressed audio) to exceed the prefix budget.
     const longPcm = new Uint8Array(44 + 18 * (shortPcm.length - 44));
     longPcm.set(shortPcm.subarray(0, 44));
