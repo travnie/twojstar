@@ -22,9 +22,9 @@ public static class WidgetSettingsAction
             ["tooltip"] = customize ? "Customize Feedboard" : "Open Feedboard Settings",
             ["verb"] = customize ? "customize:open" : "settings",
             ["$when"] = "${$host.isUserContextAuthenticated}",
-            ["fallback"] = OpenUrl(title)
+            ["fallback"] = OpenUrl(customize ? "Settings" : title)
         });
-        var direct = OpenUrl(title);
+        var direct = OpenUrl(customize ? "Settings" : title);
         direct["$when"] = "${!$host.isUserContextAuthenticated}";
         actions.Add(direct);
     }
@@ -33,6 +33,7 @@ public static class WidgetSettingsAction
     {
         ["type"] = "Action.OpenUrl",
         ["title"] = title,
-        ["url"] = Protocol
+        ["url"] = Protocol,
+        ["tooltip"] = "Open Feedboard Settings"
     };
 }

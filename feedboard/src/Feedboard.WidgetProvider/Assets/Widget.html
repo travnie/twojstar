@@ -104,6 +104,7 @@ function moveSlide(direction) {
     const index = Math.max(0, articles.findIndex(article => article.id === slideId));
     slideId = articles[(index + direction + articles.length) % articles.length].id;
     render(latestData, false);
+    if (slideId) send("slide:cursor:" + slideId);
 }
 const el = (tag, cls, value) => {
     const node = document.createElement(tag);
@@ -124,7 +125,8 @@ function appendImage(parent, article) {
 function render(data, acknowledge = true) {
     if (!Number.isSafeInteger(data.revision) || data.revision < lastRevision) return;
     lastRevision = data.revision;
-    if (!data.slideshow || !latestData?.slideshow) slideId = null;
+    const previousSlide = slideId;
+    if (!data.slideshow || !latestData?.slideshow) slideId = data.slideshow ? data.slideId : null;
     latestData = data;
     const slideshow = data.slideshow === true;
     document.body.dataset.slideshow = String(slideshow);
@@ -196,7 +198,10 @@ function render(data, acknowledge = true) {
     }
     lastExpanded = data.expandedId;
     connected = true;
-    if (acknowledge) send("web:ack:" + data.revision);
+    if (acknowledge) {
+        send("web:ack:" + data.revision);
+        if (slideId && slideId !== previousSlide) send("slide:cursor:" + slideId);
+    }
     scheduleSlide();
 }
 byId("mode").addEventListener("click", () => send("mode"));

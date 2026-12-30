@@ -35,7 +35,7 @@ public static class WidgetWebRenderer
 
     public static string Render(
         IReadOnlyList<FeedArticle> articles, IReadOnlyList<string> errors,
-        int visibleFeedCount, WidgetState state, DateTimeOffset updatedAt, long revision = 0)
+        int visibleFeedCount, WidgetState state, DateTimeOffset updatedAt, long revision = 0, string? slideshowArticleId = null)
     {
         var read = new HashSet<string>(state.ReadArticleIds ?? Array.Empty<string>(), StringComparer.Ordinal);
         return JsonSerializer.Serialize(new
@@ -43,6 +43,7 @@ public static class WidgetWebRenderer
             revision,
             layout = WebLayouts.Normalize(state.WebLayout),
             slideshow = state.SlideshowEnabled,
+            slideId = slideshowArticleId,
             slideshowPaused = state.SlideshowPaused,
             slideshowSeconds = Slideshow.NormalizeSeconds(state.SlideshowSeconds),
             unreadCount = articles.Count(x => !read.Contains(x.Id)),
