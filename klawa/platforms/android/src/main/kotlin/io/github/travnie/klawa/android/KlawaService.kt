@@ -575,7 +575,7 @@ class KlawaService : InputMethodService() {
 
     private fun append(text: String) {
         if (sensitiveField) {
-            currentInputConnection?.commitText(text, 1)
+            if (currentInputConnection?.commitText(text, 1) == true) hostEchoes.expect(0)
             return
         }
 
@@ -605,12 +605,12 @@ class KlawaService : InputMethodService() {
         val connection = currentInputConnection ?: return
         val selected = connection.getSelectedText(0)
 
-        if (selected != null && selected.isNotEmpty()) {
+        val deleted = if (selected != null && selected.isNotEmpty()) {
             connection.commitText("", 1)
         } else {
             connection.deleteSurroundingTextInCodePoints(1, 0)
         }
-        hostEchoes.expect(0)
+        if (deleted) hostEchoes.expect(0)
     }
 
     private fun handleEnter() {
