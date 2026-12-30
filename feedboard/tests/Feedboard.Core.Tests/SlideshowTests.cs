@@ -47,11 +47,16 @@ internal static class SlideshowTests
             state with { ExpandedArticleId = "a" }, now, "b"));
         if (!expanded.RootElement.GetProperty("body").EnumerateArray().Any(item =>
             item.TryGetProperty("selectAction", out var action) && action.GetProperty("verb").GetString() == "open:a") ||
-            expanded.RootElement.GetRawText().Contains("slide:next", StringComparison.Ordinal))
+            expanded.RootElement.GetRawText().Contains("slide:next", StringComparison.Ordinal) ||
+            !expanded.RootElement.GetProperty("body").EnumerateArray().Any(item =>
+                item.TryGetProperty("$when", out var condition) && condition.GetString()!.Contains("==\"small\"") &&
+                item.TryGetProperty("items", out var items) && items.GetArrayLength() > 1 &&
+                items[1].GetProperty("text").GetString() == "First summary"))
             throw new InvalidOperationException("Expanded slide must stay fixed until collapsed.");
-        using var web = JsonDocument.Parse(WidgetWebRenderer.Render(articles, [], 1, state with { SlideshowPaused = true }, now));
+        using var web = JsonDocument.Parse(WidgetWebRenderer.Render(articles, [], 1, state with { SlideshowPaused = true }, now, slideshowArticleId: "b"));
         if (!web.RootElement.GetProperty("slideshow").GetBoolean() ||
             !web.RootElement.GetProperty("slideshowPaused").GetBoolean() ||
+            web.RootElement.GetProperty("slideId").GetString() != "b" ||
             web.RootElement.GetProperty("slideshowSeconds").GetInt32() != 20 ||
             web.RootElement.GetProperty("articles")[1].GetProperty("summary").GetString() != "Second summary")
             throw new InvalidOperationException("Web slideshow settings or preview missing.");

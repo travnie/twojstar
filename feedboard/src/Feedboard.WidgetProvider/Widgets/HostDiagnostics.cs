@@ -98,6 +98,7 @@ internal static class HostDiagnostics
         "customize:mode" or "customize:web-images" or "customize:all" or
         "customize:page:prev" or "customize:page:next" => value,
         _ when value?.StartsWith("web:ack:", StringComparison.Ordinal) == true => "web:ack",
+        _ when value?.StartsWith("slide:cursor:", StringComparison.Ordinal) == true => "slide:cursor",
         _ when value?.StartsWith("expand:", StringComparison.Ordinal) == true => "expand",
         _ when value?.StartsWith("open:", StringComparison.Ordinal) == true => "open",
         _ when value?.StartsWith("customize:toggle:", StringComparison.Ordinal) == true => "customize:toggle",

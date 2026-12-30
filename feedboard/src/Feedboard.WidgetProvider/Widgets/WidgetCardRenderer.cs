@@ -129,7 +129,7 @@ public static class WidgetCardRenderer
         var body = new JsonArray
         {
             ArticleRow(article, expanded, state.ReadArticleIds?.Contains(article.Id) == true,
-                !small, !small, small ? 2 : 3, small ? 0 : size == WidgetSize.Large ? 4 : 2,
+                !small, !small, small ? 2 : 3, small ? (expanded ? 1 : 0) : size == WidgetSize.Large ? 4 : 2,
                 slideshowPreview: true)
         };
         if (!expanded)

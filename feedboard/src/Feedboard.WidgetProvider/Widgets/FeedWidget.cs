@@ -263,12 +263,13 @@ public sealed class FeedWidget : IDisposable
         return true;
     }
 
-    public void BeginCustomization()
+    public void BeginCustomization(bool preserveHandoff = true)
     {
         lock (_publishGate)
         {
             if (_disposed) return;
-            _customizationHandoff.Begin(Stopwatch.GetTimestamp());
+            if (preserveHandoff) _customizationHandoff.Begin(Stopwatch.GetTimestamp());
+            else _customizationHandoff.Clear();
             BeginCustomizationLocked();
         }
     }
@@ -428,6 +429,17 @@ public sealed class FeedWidget : IDisposable
             }
             return;
         }
+        const string cursorPrefix = "slide:cursor:";
+        if (message.Length <= 512 && message.StartsWith(cursorPrefix, StringComparison.Ordinal))
+        {
+            var id = message[cursorPrefix.Length..];
+            lock (_stateGate)
+            {
+                if (_state.SlideshowEnabled && _articles.Any(article => article.Id == id))
+                    _slideshowArticleId = id;
+            }
+            return;
+        }
         if (message == "classic")
         {
             RecordWebChoice();
@@ -466,7 +478,10 @@ public sealed class FeedWidget : IDisposable
 
         if (verb == "customize:open")
         {
-            if (!customizing) BeginCustomization();
+            // Classic inline settings do not switch host surfaces; Web -> card does.
+            bool web;
+            lock (_stateGate) { web = _state.UseWebWidget; }
+            if (!customizing) BeginCustomization(preserveHandoff: web);
             return;
         }
         if (!customizing && verb is ("slide:prev" or "slide:next" or "slide:pause"))
@@ -929,7 +944,7 @@ public sealed class FeedWidget : IDisposable
             if (_disposed || _isCustomizing || !_state.UseWebWidget) return;
             // QPC is monotonic across provider processes on this boot.
             _webRevision = Math.Max(_webRevision + 1, Stopwatch.GetTimestamp());
-            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, RenderStateLocked(), _updatedAt, _webRevision);
+            payload = WidgetWebRenderer.Render(_articles, _feedErrorLabels, _visibleFeedCount, RenderStateLocked(), _updatedAt, _webRevision, _slideshowArticleId);
         }
 
         try
