@@ -40,14 +40,15 @@ internal static class SlideshowTests
             if (visible.Count(item => item.TryGetProperty("selectAction", out _)) != 1 ||
                 visible[0].GetProperty("selectAction").GetProperty("verb").GetString() != "expand:b" ||
                 !visible.Any(item => item.TryGetProperty("actions", out var actions) &&
-                    actions.EnumerateArray().Any(action => action.GetProperty("verb").GetString() == "slide:next")))
+                    new[] { "slide:prev", "slide:pause", "slide:next" }.All(verb =>
+                        actions.EnumerateArray().Any(action => action.GetProperty("verb").GetString() == verb))))
                 throw new InvalidOperationException("Classic slideshow must render one selected slide with navigation.");
         }
         using var expanded = JsonDocument.Parse(WidgetCardRenderer.Render(articles, [], 1,
             state with { ExpandedArticleId = "a" }, now, "b"));
         if (!expanded.RootElement.GetProperty("body").EnumerateArray().Any(item =>
             item.TryGetProperty("selectAction", out var action) && action.GetProperty("verb").GetString() == "open:a") ||
-            expanded.RootElement.GetRawText().Contains("slide:next", StringComparison.Ordinal) ||
+            expanded.RootElement.GetRawText().Contains("\"verb\":\"slide:", StringComparison.Ordinal) ||
             !expanded.RootElement.GetProperty("body").EnumerateArray().Any(item =>
                 item.TryGetProperty("$when", out var condition) && condition.GetString()!.Contains("==\"small\"") &&
                 item.TryGetProperty("items", out var items) && items.GetArrayLength() > 1 &&
@@ -60,6 +61,11 @@ internal static class SlideshowTests
             web.RootElement.GetProperty("slideshowSeconds").GetInt32() != 20 ||
             web.RootElement.GetProperty("articles")[1].GetProperty("summary").GetString() != "Second summary")
             throw new InvalidOperationException("Web slideshow settings or preview missing.");
+
+        var unicode = articles[0] with { Summary = new string('x', 499) + "😀" };
+        using var unicodeSnapshot = JsonDocument.Parse(WidgetWebRenderer.Render([unicode], [], 1, state, now));
+        if (unicodeSnapshot.RootElement.GetProperty("articles")[0].GetProperty("summary").GetString() != new string('x', 499))
+            throw new InvalidOperationException("Slide preview truncated an emoji surrogate pair.");
 
         using var customization = JsonDocument.Parse(WidgetCustomizationRenderer.Render([], state, 0, false, false, 3, false));
         var actions = customization.RootElement.GetProperty("body").EnumerateArray()
@@ -83,6 +89,10 @@ internal static class SlideshowTests
         if (!handoff.PreserveOnDeactivate(now + Stopwatch.Frequency / 10) ||
             !handoff.ExpiredOnActivate(now + 3 * Stopwatch.Frequency))
             throw new InvalidOperationException("A board reopening later must reset stale customization.");
+        handoff.Begin(now);
+        if (handoff.ExpiredOnActivate(now + Stopwatch.Frequency / 10) ||
+            handoff.PreserveOnDeactivate(now + Stopwatch.Frequency / 5))
+            throw new InvalidOperationException("Activation without a preceding deactivation must disarm the handoff.");
         handoff.Begin(now);
         handoff.Clear();
         if (handoff.PreserveOnDeactivate(now))
