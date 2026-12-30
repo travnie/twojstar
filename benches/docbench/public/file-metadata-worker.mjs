@@ -1,4 +1,4 @@
-import { inspectAudioSignal } from "./audio-signal.mjs";
+import { inspectAudioSignal, normalizeSignalScan } from "./audio-signal.mjs";
 import { audioIntegrityFields } from "./audio-integrity.mjs";
 import { videoDiagnosticFields } from "./video-diagnostics.mjs";
 
@@ -119,13 +119,13 @@ function pickCover(images) {
   return cover ? new Blob([cover.data], { type: cover.mimeType }) : null;
 }
 
-function readMediaRange(file) {
-  let remaining = MAX_MEDIA_READ_BYTES;
+function readMediaRange(file, budget = MAX_MEDIA_READ_BYTES) {
+  let remaining = budget;
   return (start, end) => {
     const length = end - start;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
         || start < 0 || end < start || end > file.size) throw new Error("Invalid media read range.");
-    if (length > remaining) throw new Error("Media metadata exceeds the 24 MiB read budget.");
+    if (length > remaining || length > MAX_MEDIA_READ_BYTES) throw new Error("Media read budget exceeded.");
     remaining -= length;
     return file.slice(start, end);
   };
@@ -331,10 +331,12 @@ async function readMediaDetails(file, range, marker) {
   }
 }
 
-async function readSignal(file) {
-  const deadline = performance.now() + 5000;
+async function readSignal(file, options, reportProgress) {
+  const scan = normalizeSignalScan(options);
+  const extended = scan.mode !== "prefix";
+  const deadline = performance.now() + (extended ? 45_000 : 5000);
   const { Input, ALL_FORMATS, CustomSource, AudioSampleSink } = await import("/vendor/metadata-mediabunny.mjs");
-  const range = readMediaRange(file);
+  const range = readMediaRange(file, extended ? 256 * 1024 * 1024 : MAX_MEDIA_READ_BYTES);
   const input = new Input({
     source: new CustomSource({
       getSize: () => file.size,
@@ -343,7 +345,7 @@ async function readSignal(file) {
     formats: ALL_FORMATS,
   });
   try {
-    return await inspectAudioSignal(input, AudioSampleSink, deadline);
+    return await inspectAudioSignal(input, AudioSampleSink, deadline, scan, reportProgress);
   } finally {
     input.dispose();
   }
@@ -351,12 +353,12 @@ async function readSignal(file) {
 
 async function handleInspection(worker, data) {
   try {
-    const { file, kind } = data ?? {};
+    const { file, kind, options } = data ?? {};
     if (!(file instanceof Blob) || !["image", "media", "audio-signal"].includes(kind)) {
       throw new TypeError("Unsupported metadata request.");
     }
     const result = kind === "image" ? await readImage(file)
-      : kind === "audio-signal" ? await readSignal(file) : await readMedia(file);
+      : kind === "audio-signal" ? await readSignal(file, options, progress => worker.postMessage({ progress })) : await readMedia(file);
     worker.postMessage({ ok: true, result });
   } catch (error) {
     worker.postMessage({ ok: false, error: cleanValue(error?.message) || "Could not read embedded metadata." });

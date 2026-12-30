@@ -8,12 +8,13 @@ export function metadataKind(signature) {
   return "";
 }
 
-export async function inspectEmbeddedMetadata(file, kind, signal) {
+export async function inspectEmbeddedMetadata(file, kind, signal, options, onProgress) {
   if (signal?.aborted) throw signal.reason;
   if (kind === "image" && file.size > MAX_METADATA_IMAGE_BYTES) {
     throw new Error("Image metadata inspection supports up to 48 MiB.");
   }
   const audioSignal = kind === "audio-signal";
+  const extended = audioSignal && ["window", "full"].includes(options?.mode);
   const portableSource = globalThis.__docbenchMetadataWorkers?.[audioSignal ? "media" : kind];
   const workerUrl = portableSource
     ? URL.createObjectURL(new Blob([portableSource], { type: "text/javascript" }))
@@ -26,14 +27,18 @@ export async function inspectEmbeddedMetadata(file, kind, signal) {
     return await new Promise((resolve, reject) => {
       abort = () => reject(signal.reason);
       signal?.addEventListener("abort", abort, { once: true });
-      timer = setTimeout(() => reject(new Error(audioSignal ? "Audio signal analysis timed out." : "Metadata inspection timed out.")), 10_000);
+      timer = setTimeout(() => reject(new Error(audioSignal ? "Audio signal analysis timed out." : "Metadata inspection timed out.")), extended ? 60_000 : 10_000);
       worker.onmessage = ({ data }) => {
+        if (data?.progress) {
+          if (!signal?.aborted) onProgress?.(data.progress);
+          return;
+        }
         if (data?.ok) resolve(data.result);
         else reject(new Error(data?.error || (audioSignal ? "Could not analyze audio signal." : "Could not read embedded metadata.")));
       };
       worker.onerror = () => reject(new Error(audioSignal ? "Audio decoder is unavailable." : "Metadata reader is unavailable."));
       worker.onmessageerror = () => reject(new Error("Could not read the inspection result."));
-      worker.postMessage({ file, kind });
+      worker.postMessage({ file, kind, options });
     });
   } finally {
     clearTimeout(timer);
@@ -43,6 +48,6 @@ export async function inspectEmbeddedMetadata(file, kind, signal) {
   }
 }
 
-export async function inspectAudioSignalFile(file, signal) {
-  return inspectEmbeddedMetadata(file, "audio-signal", signal);
+export async function inspectAudioSignalFile(file, signal, options, onProgress) {
+  return inspectEmbeddedMetadata(file, "audio-signal", signal, options, onProgress);
 }

@@ -221,7 +221,7 @@ const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, framedAud
   readFile("public/vendor/metadata-music.mjs", "utf8"),
 ]);
 const metadataWorkerBody = metadataWorker
-  .replace('import { inspectAudioSignal } from "./audio-signal.mjs";', "")
+  .replace('import { inspectAudioSignal, normalizeSignalScan } from "./audio-signal.mjs";', "")
   .replace('import { audioIntegrityFields } from "./audio-integrity.mjs";', "")
   .replace('import { videoDiagnosticFields } from "./video-diagnostics.mjs";', "")
   .replace('await import("/vendor/metadata-exifr.mjs")', "metadataReader")

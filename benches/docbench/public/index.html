@@ -469,6 +469,20 @@
               <button id="files-play-audio" class="button compact" type="button" hidden>Play audio</button>
               <button id="files-hash" class="button compact" type="button" hidden>Hash SHA-256</button>
               <button id="files-read-metadata" class="button compact" type="button" hidden>Read embedded metadata</button>
+            </div>
+            <div id="files-signal-options" class="files-signal-options" hidden>
+              <label>Scan scope
+                <select id="files-signal-mode">
+                  <option value="prefix">Quick sample</option>
+                  <option value="window">Time window</option>
+                  <option value="full">Full track (bounded)</option>
+                </select>
+              </label>
+              <div id="files-signal-window" hidden>
+                <label>Start (s)<input id="files-signal-start" type="number" min="0" max="86400" step="any" value="0" required></label>
+                <label>Duration (s)<input id="files-signal-duration" type="number" min="1" max="300" step="any" value="15" required></label>
+              </div>
+              <p id="files-signal-scope-note" class="files-note" hidden>Extended scans may stop at time, sample or read limits.</p>
               <button id="files-analyze-audio" class="button compact" type="button" hidden>Analyze audio</button>
             </div>
             <dl id="files-metadata" class="files-metadata"></dl>
@@ -479,6 +493,7 @@
             </section>
             <section id="files-audio-signal" class="files-embedded-metadata" aria-label="Audio signal analysis" hidden>
               <div class="panel-header"><strong>Audio signal</strong></div>
+              <progress id="files-signal-progress" aria-label="Audio scan progress" hidden></progress>
               <p id="files-signal-status" class="files-note" role="status" aria-live="polite"></p>
               <dl id="files-signal-fields" class="files-metadata"></dl>
               <div id="files-signal-channels" class="files-signal-channels"></div>

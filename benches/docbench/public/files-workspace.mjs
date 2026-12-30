@@ -88,6 +88,13 @@ const embeddedFields = getNode("#files-embedded-fields");
 const embeddedCover = getNode("#files-embedded-cover");
 const signalButton = getNode("#files-analyze-audio");
 const signalPanel = getNode("#files-audio-signal");
+const signalOptions = getNode("#files-signal-options");
+const signalMode = getNode("#files-signal-mode");
+const signalScopeNote = getNode("#files-signal-scope-note");
+const signalWindow = getNode("#files-signal-window");
+const signalStart = getNode("#files-signal-start");
+const signalDuration = getNode("#files-signal-duration");
+const signalProgress = getNode("#files-signal-progress");
 const signalStatus = getNode("#files-signal-status");
 const signalFields = getNode("#files-signal-fields");
 const signalChannels = getNode("#files-signal-channels");
@@ -252,13 +259,13 @@ function signalSupported(info) {
   return (AUDIO_FORMATS.has(format) && format !== "aiff") || VIDEO_FORMATS.has(format);
 }
 
-async function readAudioSignal(id, signal) {
+async function readAudioSignal(id, signal, options, onProgress) {
   const entry = store.get(id);
   if (!entry) return { ok: false, error: "Unknown or stale file ID." };
   try {
     if (!signalSupported(await inspectLocalFile(entry.file))) return { ok: false, error: "No audio signal support for this format." };
     if (store.get(id)?.file !== entry.file) return { ok: false, error: "Unknown or stale file ID." };
-    const result = await inspectAudioSignalFile(entry.file, signal);
+    const result = await inspectAudioSignalFile(entry.file, signal, options, onProgress);
     if (store.get(id)?.file !== entry.file) return { ok: false, error: "Unknown or stale file ID." };
     return { ok: true, ...result };
   } catch (error) {
@@ -268,10 +275,14 @@ async function readAudioSignal(id, signal) {
 }
 
 // Agent surface returns scalar diagnostics only, never PCM or waveform bins.
-async function analyzeAudioSignal(id, signal) {
-  const result = await readAudioSignal(id, signal);
+async function analyzeAudioSignal(id, signal, options) {
+  const result = await readAudioSignal(id, signal, options);
   if (!result.ok) return result;
   return { ...result, channels: result.channels.map(({ waveform, ...stats }) => stats) };
+}
+
+function setSignalInputsDisabled(disabled) {
+  for (const control of [signalMode, signalStart, signalDuration]) control.disabled = disabled;
 }
 
 function resetAudioSignal() {
@@ -279,6 +290,8 @@ function resetAudioSignal() {
   signalJob = undefined;
   signalButton.textContent = "Analyze audio";
   signalPanel.hidden = true;
+  signalProgress.hidden = true;
+  setSignalInputsDisabled(false);
   signalStatus.textContent = "";
   signalStatus.classList.remove("files-error");
   signalFields.replaceChildren();
@@ -325,11 +338,12 @@ function renderSignalWaveform(canvas, channel, result) {
 
 function renderAudioSignal(result) {
   const { rate, start, firstFrame, endFrame, decodedFrames } = result;
-  signalStatus.textContent = "Measured prefix · " + (result.stop === "iterator ended" ? "no more decoded blocks in window" : result.stop) + ". Signal cues, not proof of damage.";
+  const scope = result.scanMode === "full" ? "Track scan" : result.scanMode === "window" ? "Measured window" : "Measured prefix";
+  signalStatus.textContent = scope + " · " + (result.stop === "iterator ended" ? "decoder iterator ended" : result.stop) + ". Signal cues, not proof of damage.";
   for (const [label, value] of [
     ["Primary audio track", result.track + " · " + result.codec + " · " + rate + " Hz"],
     ["Decoded coverage", signalSeconds(firstFrame, rate, start) + " – " + signalSeconds(endFrame, rate, start) + " · " + signalSeconds(decodedFrames, rate) + " measured"],
-    ["Scan window", signalSeconds(result.maxFrames, rate) + " max · " + decodedFrames.toLocaleString("en-US") + " frames/channel"],
+    ["Scan window", signalSeconds(0, rate, start) + " – " + signalSeconds(result.maxFrames, rate, start) + " max · " + decodedFrames.toLocaleString("en-US") + " frames/channel"],
     ["Timestamp gaps", result.gaps + " · " + signalSeconds(result.gapFrames, rate) + (result.gaps ? " · first at " + signalSeconds(result.firstGapFrame, rate, start) : "")],
     ["Timestamp overlaps", result.overlaps + " · " + signalSeconds(result.overlapFrames, rate) + " skipped"],
   ]) signalFields.append(field(label, value));
@@ -367,14 +381,25 @@ async function readActiveAudioSignal() {
   }
   const id = store.activeId();
   if (!id || signalButton.hidden) return;
+  const mode = signalMode.value;
+  if (mode === "window" && (!signalStart.reportValidity() || !signalDuration.reportValidity()
+      || !Number.isFinite(signalStart.valueAsNumber) || !Number.isFinite(signalDuration.valueAsNumber))) return;
+  const options = mode === "window"
+    ? { mode, startSeconds: signalStart.valueAsNumber, durationSeconds: signalDuration.valueAsNumber }
+    : { mode };
   resetAudioSignal();
   const controller = new AbortController();
   signalJob = controller;
   signalButton.textContent = "Cancel analysis";
   signalPanel.hidden = false;
-  signalStatus.textContent = "Decoding a bounded audio sample…";
+  setSignalInputsDisabled(true);
+  signalProgress.hidden = false;
+  signalStatus.textContent = "Decoding audio…";
   try {
-    const result = await readAudioSignal(id, controller.signal);
+    const result = await readAudioSignal(id, controller.signal, options, progress => {
+      if (signalJob !== controller || controller.signal.aborted) return;
+      signalStatus.textContent = `Decoding · ${progress.measuredSeconds.toFixed(2)} s measured · timestamp ${progress.timestamp.toFixed(2)} s`;
+    });
     if (signalJob !== controller) return;
     if (result.ok) {
       renderAudioSignal(result);
@@ -394,6 +419,8 @@ async function readActiveAudioSignal() {
     if (signalJob === controller) {
       signalJob = undefined;
       signalButton.textContent = "Analyze audio";
+      signalProgress.hidden = true;
+      setSignalInputsDisabled(false);
     }
   }
 }
@@ -1971,6 +1998,12 @@ async function showActive() {
   resetEmbeddedMetadata();
   resetAudioSignal();
   signalButton.hidden = true;
+  signalOptions.hidden = true;
+  signalMode.value = "prefix";
+  signalWindow.hidden = true;
+  signalScopeNote.hidden = true;
+  signalStart.value = "0";
+  signalDuration.value = "15";
   updatePar2Panel();
   embeddedKind = "";
   embeddedButton.hidden = true;
@@ -2015,6 +2048,7 @@ async function showActive() {
     embeddedKind = metadataKind(info.format) || (!info.mismatch ? metadataKind(info.extensionHint) : "");
     embeddedButton.hidden = !embeddedKind;
     signalButton.hidden = !signalSupported(info);
+    signalOptions.hidden = signalButton.hidden;
     const cached = cachedHash(entry);
     if (cached) setHashField(cached);
     const format = info.format === "zip" && info.extensionHint === "docx"
@@ -2553,6 +2587,10 @@ duplicatesButton.addEventListener("click", () => {
 hashButton.addEventListener("click", () => void hashLocalFile(store.activeId()));
 embeddedButton.addEventListener("click", () => void readActiveMetadata());
 signalButton.addEventListener("click", () => void readActiveAudioSignal());
+signalMode.addEventListener("change", () => {
+  signalWindow.hidden = signalMode.value !== "window";
+  signalScopeNote.hidden = signalMode.value === "prefix";
+});
 bindFileDrop(getNode("#files-drop-zone"), addFiles);
 bindFileDrop(list, addFiles);
 store.subscribe(() => {

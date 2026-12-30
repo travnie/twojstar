@@ -668,9 +668,8 @@ frame.addEventListener("load", async () => {
     const analyzeSignal = doc.getElementById("files-analyze-audio");
     const signalPanel = doc.getElementById("files-audio-signal");
     const signalStatus = doc.getElementById("files-signal-status");
-    const diagnosticFile = win.DocBenchFiles.importFile(new win.File([
-      decodeFixture(${JSON.stringify(Buffer.from(signalWaveFixture()).toString("base64"))})
-    ], "diagnostic.wav", { type: "audio/wav" }));
+    const shortPcm = decodeFixture(${JSON.stringify(Buffer.from(signalWaveFixture()).toString("base64"))});
+    const diagnosticFile = win.DocBenchFiles.importFile(new win.File([shortPcm], "diagnostic.wav", { type: "audio/wav" }));
     await waitSignal(() => !analyzeSignal.hidden);
     analyzeSignal.click();
     await waitSignal(() => analyzeSignal.textContent === "Analyze audio");
@@ -688,6 +687,42 @@ frame.addEventListener("load", async () => {
         || diagnosis.channels.some(channel => "waveform" in channel)) {
       throw Error("Signal tool mismatch: " + JSON.stringify(diagnosis));
     }
+    // Repeat the diagnostic PCM (not compressed audio) to exceed the prefix budget.
+    const longPcm = new Uint8Array(44 + 18 * (shortPcm.length - 44));
+    longPcm.set(shortPcm.subarray(0, 44));
+    for (let second = 0; second < 18; second++) longPcm.set(shortPcm.subarray(44), 44 + second * (shortPcm.length - 44));
+    const waveView = new DataView(longPcm.buffer);
+    waveView.setUint32(4, longPcm.length - 8, true);
+    waveView.setUint32(40, longPcm.length - 44, true);
+    const longFile = win.DocBenchFiles.importFile(new win.File([longPcm], "long-diagnostic.wav", { type: "audio/wav" }));
+    await waitSignal(() => !analyzeSignal.hidden);
+    const mode = doc.getElementById("files-signal-mode");
+    mode.value = "window";
+    mode.dispatchEvent(new win.Event("change"));
+    doc.getElementById("files-signal-start").value = "16.5";
+    doc.getElementById("files-signal-duration").value = "1";
+    if (doc.getElementById("files-signal-window").hidden) throw Error("Window inputs hidden");
+    analyzeSignal.click();
+    await waitSignal(() => analyzeSignal.textContent === "Analyze audio");
+    if (!signalStatus.textContent.includes("Measured window") || !signalPanel.textContent.includes("16.500 s")
+        || !signalPanel.textContent.includes("16.750 s")) throw Error("Window UI mismatch: " + signalStatus.textContent);
+    const later = await signalTool.execute({ id: longFile.id, mode: "window", startSeconds: 16.5, durationSeconds: 1 });
+    if (!later.ok || later.decodedFrames !== 8000 || later.start !== 16.5 || later.channels[0].firstImpulseFrame !== 2000) {
+      throw Error("Window tool mismatch: " + JSON.stringify(later));
+    }
+    mode.value = "full";
+    mode.dispatchEvent(new win.Event("change"));
+    if (!doc.getElementById("files-signal-window").hidden) throw Error("Window inputs visible in full mode");
+    analyzeSignal.click();
+    await waitSignal(() => analyzeSignal.textContent === "Analyze audio");
+    if (!signalStatus.textContent.includes("Track scan · decoder iterator ended")
+        || !signalPanel.textContent.includes("18.000 s measured")) throw Error("Full scan UI mismatch: " + signalStatus.textContent);
+    const full = await signalTool.execute({ id: longFile.id, mode: "full" });
+    if (!full.ok || full.stop !== "iterator ended" || full.decodedFrames !== 144000 || full.channels[0].impulses !== 18) {
+      throw Error("Full signal tool mismatch: " + JSON.stringify(full));
+    }
+    const invalid = await signalTool.execute({ id: longFile.id, mode: "window", startSeconds: -1 });
+    if (invalid.ok) throw Error("Invalid window accepted");
     const signalCancel = new win.AbortController();
     const canceledSignal = signalTool.execute({ id: diagnosticFile.id }, { signal: signalCancel.signal });
     signalCancel.abort();

@@ -23,3 +23,14 @@ export function signalWaveFixture(seconds = 1) {
   }
   return bytes;
 }
+
+export function repeatedSignalWaveFixture(seconds) {
+  const pcm = signalWaveFixture();
+  const bytes = new Uint8Array(44 + seconds * (pcm.length - 44));
+  bytes.set(pcm.subarray(0, 44));
+  for (let second = 0; second < seconds; second++) bytes.set(pcm.subarray(44), 44 + second * (pcm.length - 44));
+  const view = new DataView(bytes.buffer);
+  view.setUint32(4, bytes.length - 8, true);
+  view.setUint32(40, bytes.length - 44, true);
+  return bytes;
+}
