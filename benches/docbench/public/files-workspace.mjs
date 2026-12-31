@@ -116,7 +116,7 @@ const ZIP_PREVIEW_LIMITS = Object.freeze({
   maxEntryBytes: MAX_ARCHIVE_PREVIEW_BYTES,
 });
 const IMAGE_FORMATS = new Set(["jpeg", "png", "gif", "webp", "avif", "bmp", "ico", "jxl", "heic", "heif", "tiff", "qoi"]);
-const AUDIO_FORMATS = new Set(["mp3", "opus", "vorbis", "flac", "wav", "aiff", "ogg", "m4a"]);
+const AUDIO_FORMATS = new Set(["mp3", "aac", "opus", "vorbis", "flac", "wav", "aiff", "ogg", "m4a"]);
 const VIDEO_FORMATS = new Set(["mp4", "webm", "mov", "matroska"]);
 
 const store = createFileStore({ limit: 100 });
@@ -765,7 +765,7 @@ function currentVisible() {
 function iconFor(entry) {
   const name = entry.name.toLowerCase();
   if (/\.(?:png|jpe?g|gif|webp|avif|jxl|heic|qoi)$/u.test(name)) return "▧";
-  if (/\.(?:mp3|opus|ogg|flac|wav|m4a)$/u.test(name)) return "♫";
+  if (/\.(?:mp3|aac|adts|opus|ogg|flac|wav|m4a)$/u.test(name)) return "♫";
   if (/\.(?:mp4|webm|mov|mkv)$/u.test(name)) return "▶";
   if (/\.(?:zip|rar|7z|tar|gz|xz|iso)$/u.test(name)) return "▣";
   return "▤";
@@ -1543,7 +1543,7 @@ const MEDIA_MIME = Object.freeze({
   webp: "image/webp", avif: "image/avif", bmp: "image/bmp",
   ico: "image/x-icon", jxl: "image/jxl", heic: "image/heic",
   heif: "image/heif", tiff: "image/tiff", qoi: "image/qoi",
-  mp3: "audio/mpeg", opus: "audio/ogg", vorbis: "audio/ogg",
+  mp3: "audio/mpeg", aac: "audio/aac", opus: "audio/ogg", vorbis: "audio/ogg",
   flac: "audio/flac", wav: "audio/wav", aiff: "audio/aiff",
   ogg: "audio/ogg", m4a: "audio/mp4",
   mp4: "video/mp4", webm: "video/webm",

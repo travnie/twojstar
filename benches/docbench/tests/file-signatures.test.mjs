@@ -165,6 +165,16 @@ test("Ogg codec signatures must begin at the first packet", () => {
   assert.equal(signatureFormat(oggPacket(bytes(1, ...fromText("vorbis")))), "vorbis");
 });
 
+test("ADTS AAC signature and extension routing, not MPEG Layer III", () => {
+  const adts = bytes(255, 241, 0x50, 0x80, 2, 0x1f, 0xfc);
+  assert.equal(signatureFormat(adts), "aac");
+  assert.equal(signatureFormat(bytes(...fromText("ID3"), 4, 0, 0, 0, 0, 0, 0, ...adts)), "aac");
+  assert.equal(signatureFormat(adts.subarray(0, 4)), null);
+  const bad = adts.slice();
+  bad[2] |= 0x3c;
+  assert.equal(signatureFormat(bad), null);
+});
+
 test("ID3 metadata does not itself prove an MP3 codec", () => {
   assert.equal(signatureFormat(bytes(...fromText("ID3"), 4, 0, 0, 0, 0, 0, 0)), null);
 });

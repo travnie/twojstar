@@ -281,12 +281,14 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 
 22. **MP3 protected-region CRC and VBRI.** CRC-16 of protected header bits/side info for MPEG-1/2/2.5 Layer III; protected-frame coverage and first mismatch offset. VBRI v1 index/TOC bounds, complete-chain comparison; LAME protected Xing/Info supported. No main-data verification.
 
+23. **AAC/ADTS and MP4/M4A structural checks.** ADTS frame extents/configuration and declared blocks, ISO BMFF bounded box walk and classic sample table counts/chunk ranges with proven local references. No AAC CRC, fragment sample mapping or payload verification. See [AAC/MP4 evaluation](#aacmp4-integrity-evaluation-2026-12-31).
+
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
 - Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
-- Extend structural checks: MP3 main-data diagnostics, additional tag bounds, AAC/ADTS and MP4 sample-table bounds. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: MP3 main-data diagnostics, additional tag bounds, AAC CRC and fragmented MP4 sample mappings. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
 - Playback or format-specific gaps with real fixtures and a useful UI.
@@ -515,3 +517,12 @@ Synthetic stereo PCM at 8 kHz: 8,000 frames/channel, 0.3 s quiet, 8 near-full-sc
 Limits: primary track, start at max(0, first track timestamp), exact window ≤15 s and ≤2M scalar samples, ≤8 ch/192 kHz, 2,048 decoded blocks, 24 MiB reads, 5 s soft/10 s hard worker timeout. Close every yielded sample; adaptive min/max envelope ≤256 bins/channel, no PCM retained between blocks. Timestamp jitter ≤max(2 samples, 1 ms) snapped; overlap skipped, larger gaps left blank (bucket granularity), never synthesize missing audio.
 
 Heuristics: quiet |PCM| ≤0.001 (−60 dBFS), runs ≥250 ms; near full scale |PCM| ≥0.999 and runs ≥3 samples, not proven clipping; isolated one-sample excursions ≥0.45 from both neighbors with neighbor difference ≤0.1, not proven clicks. DC mean, sample peak, RMS over finite decoded values; non-finite count separate. Discontinuous blocks break runs; report measured coverage and stop reason. Silence/transients can be intentional. No repair or whole-file guarantee.
+
+
+### AAC/MP4 integrity evaluation (2026-12-31)
+
+Sources: [FFmpeg ADTS parser](https://ffmpeg.org/doxygen/trunk/adts__header_8c_source.html), [ISO BMFF 14496-12 box and sample table definitions](https://www.iso.org/standard/85596.html).
+
+FFmpeg 7.1.6 silence: seven ADTS frames, M4A seven samples/one chunk, fragmented MP4 initial empty tables. Existing AVC fixtures exercise stts/ctts/stss and variable sizes. Synthetic co64/stz2 (4/8/16-bit), constant stsz, multiple stsc runs, large offsets, extended/EOF/UUID box bounds. Mutated headers/counts, truncation, external references, caps. No decoder required for structural findings.
+
+ADTS signature/extension routing; same 2 MiB/256-frame/750 ms prefix and leading ID3v2 bounds. No raw-data-block syntax or CRC validation. MP4 starts at leading ftyp; 256 box headers, 2 MiB metadata reads, 100,000 variable entries/table, 750 ms. Read only known container/table headers and relevant entries; skip media payload. stsd/dref entry bounds, stsz/stz2, stco/co64, stsc, stts/ctts and stss, cross-count checks. Nonempty chunks must fit wholly in a top-level mdat only when data references are proven local; external/ambiguous references, unsupported table versions and fragment samples remain unchecked. No global integrity guarantee or repair.

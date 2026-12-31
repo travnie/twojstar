@@ -8,6 +8,7 @@ import { readZipIndex } from "../public/zip-index.mjs";
 import worker from "../src/index.ts";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
+import { aacMp4Fixtures } from "./aac-mp4-fixture.mjs";
 
 const zipPassword = crypto.randomUUID();
 const zipWriter = new ZipWriter(new BlobWriter(), { password: zipPassword, zip64: true, useWebWorkers: false });
@@ -28,7 +29,7 @@ const harness = `<!doctype html><html data-result="pending"><body>
 import { readZipIndex } from "/zip-index.mjs";
 import { createMemoryExtractSink, extractZipEntry } from "/zip-extract.mjs";
 import { runWasmArchiveJob } from "/archive-engine.mjs";
-import { inspectAudioSignalFile } from "/file-metadata.mjs";
+import { inspectAudioSignalFile, inspectEmbeddedMetadata } from "/file-metadata.mjs";
 const blob = value => new Blob([Uint8Array.from(atob(value), c => c.charCodeAt(0))]);
 const check = (condition, message) => { if (!condition) throw Error(message); };
 const rejected = async action => {
@@ -76,6 +77,14 @@ try {
   const signal = await inspectAudioSignalFile(flac, undefined, { mode: "full" });
   check(signal.flacMd5?.status === "match" && signal.flacMd5.actual === "${stereoFlacMd5Fixture.md5}"
     && signal.decodedFrames === ${stereoFlacMd5Fixture.frames}, "Hosted FLAC checksum mismatch: " + JSON.stringify(signal));
+  for (const { name, data } of ${JSON.stringify(aacMp4Fixtures)}) {
+    const metadata = await inspectEmbeddedMetadata(blob(data), "media");
+    const values = Object.fromEntries(metadata.fields);
+    check(name.endsWith(".aac") ? values["ADTS frame scan"]?.includes("7 header-sized frames")
+      : name === "frag.mp4" ? values["MP4 sample table scan"]?.includes("fragment samples not checked")
+      : values["MP4 track 1 tables"]?.includes("nonempty chunk ranges within mdat"),
+      "Hosted AAC/MP4 structural scan missing: " + JSON.stringify(values));
+  }
   const frame = document.createElement("iframe");
   frame.hidden = true;
   const loaded = new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
@@ -113,8 +122,8 @@ const assets = new Map([
     "/zip-index.mjs", "/zip-extract.mjs", "/zip-aes-worker.js", "/vendor/zip-aes.js", "/vendor/fflate.min.js",
     "/vendor/sevenzip/sevenzip-wasm.mjs", "/vendor/sevenzip/sevenzip-wasm.wasm",
     "/file-metadata.mjs", "/file-metadata-worker.mjs", "/audio-signal.mjs", "/flac-md5.mjs",
-    "/framed-audio-integrity.mjs", "/audio-integrity.mjs", "/video-diagnostics.mjs",
-    "/vendor/metadata-mediabunny.mjs", "/vendor/spark-md5.min.js",
+    "/framed-audio-integrity.mjs", "/mp4-integrity.mjs", "/audio-integrity.mjs", "/video-diagnostics.mjs",
+    "/vendor/metadata-mediabunny.mjs", "/vendor/metadata-music.mjs", "/vendor/spark-md5.min.js",
   ].map(async path => [path, [path.endsWith(".wasm") ? "application/wasm" : "application/javascript",
     await readFile(new URL("../public" + path, import.meta.url))]])),
 ]);

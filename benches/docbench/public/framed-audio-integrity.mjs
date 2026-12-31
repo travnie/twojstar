@@ -243,6 +243,75 @@ async function inspectMp3Frames(file, start, deadline) {
   return result;
 }
 
+function adtsSync(bytes, offset) {
+  return bytes[offset] === 255 && (bytes[offset + 1] & 0xf6) === 0xf0 && offset + 2 <= bytes.length;
+}
+
+async function inspectAdtsFrames(file, start, deadline) {
+  const bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
+  const length = file.size - start;
+  let offset = 0;
+  let count = 0;
+  let blocks = 0;
+  let protectedFrames = 0;
+  let firstConfig = null;
+  let warning = "";
+  let limited = false;
+  while (offset < length) {
+    if (count >= FRAMED_AUDIO_ITEMS || performance.now() >= deadline) {
+      limited = true;
+      break;
+    }
+    if (offset + 7 > length) {
+      warning = `Incomplete ADTS header or unparsed tail at byte ${start + offset}`;
+      break;
+    }
+    if (offset + 7 > bytes.length) {
+      limited = true;
+      break;
+    }
+    if (!adtsSync(bytes, offset)) {
+      warning = `No ADTS header at expected byte ${start + offset}; gap, damage or unparsed tags/tail`;
+      break;
+    }
+    const b = bytes.subarray(offset, offset + 7);
+    const rateIndex = (b[2] >> 2) & 15;
+    const size = ((b[3] & 3) << 11) | (b[4] << 3) | (b[5] >> 5);
+    const rawBlocks = (b[6] & 3) + 1;
+    const protectedFrame = !(b[1] & 1);
+    // Protected multi-block frames also carry raw block positions and CRCs.
+    // Only check minimum header extent; no CRC or raw block syntax parsing.
+    const minHeader = 7 + (protectedFrame ? 2 * rawBlocks : 0);
+    if (rateIndex > 12 || size <= minHeader) {
+      warning = `Invalid ADTS sample rate index or frame length at byte ${start + offset}`;
+      break;
+    }
+    const config = [b[1] & 8, b[2] >> 6, rateIndex, ((b[2] & 1) << 2) | (b[3] >> 6)].join("/");
+    if (firstConfig !== null && config !== firstConfig) {
+      warning = `ADTS configuration changes at byte ${start + offset}; possible concatenated stream`;
+      break;
+    }
+    if (offset + size > length) {
+      warning = `ADTS frame extent at byte ${start + offset} exceeds EOF by ${offset + size - length} bytes`;
+      break;
+    }
+    if (offset + size > bytes.length) {
+      limited = true;
+      break;
+    }
+    firstConfig ??= config;
+    count++;
+    blocks += rawBlocks;
+    if (protectedFrame) protectedFrames++;
+    offset += size;
+  }
+  return [
+    ["ADTS frame scan", `${count} header-sized frames · ${offset} of ${length} bytes after leading tags · ${warning ? "stopped" : limited ? "prefix (limit)" : "end reached"}`],
+    ["ADTS payload check", `${blocks} declared raw data blocks · ${protectedFrames} CRC-marked frames; CRC and AAC data not checked`],
+    ...(warning ? [["ADTS boundary warning", warning]] : []),
+  ];
+}
+
 function flacCrcTable(width, polynomial) {
   const high = 1 << (width - 1);
   const mask = (1 << width) - 1;
@@ -451,8 +520,11 @@ export async function inspectFramedAudioIntegrity(file, deadline) {
     return [...id3.fields, ...metadata.fields,
       ...(metadata.complete ? await inspectFlacFrames(file, metadata.offset, metadata.totalSamples, deadline) : [])];
   }
+  // ADTS uses the same sync prefix as MPEG audio, with layer bits zero.
+  if (adtsSync(id3.header, 0)) {
+    return [...id3.fields, ...await inspectAdtsFrames(file, id3.offset, deadline)];
+  }
   // An ID3 tag or sync-like prefix alone is not proof of MPEG audio.
-  // ADTS AAC also begins with sync bits, but has layer bits set to zero.
   if (mp3Header(id3.header, 0)) {
     return [...id3.fields, ...await inspectMp3Frames(file, id3.offset, deadline)];
   }
