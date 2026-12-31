@@ -19,7 +19,7 @@ const formats = Object.freeze({
   jxl: ["image", "JPEG XL"], qoi: ["image", "QOI"], bmp: ["image", "BMP"],
   tiff: ["image", "TIFF"], ico: ["image", "ICO"], svg: ["image", "SVG"],
   opus: ["audio", "Opus"], vorbis: ["audio", "Vorbis"],
-  flac: ["audio", "FLAC"], mp3: ["audio", "MP3"], wav: ["audio", "WAV"],
+  flac: ["audio", "FLAC"], mp3: ["audio", "MP3"], aac: ["audio", "AAC (ADTS)"], wav: ["audio", "WAV"],
   aiff: ["audio", "AIFF"], wavpack: ["audio", "WavPack"], m4a: ["media", "M4A/MP4"],
   ogg: ["media", "Ogg"], webm: ["media", "WebM"], matroska: ["media", "Matroska"],
   ebml: ["media", "EBML"], mp4: ["media", "MP4"],
@@ -40,7 +40,7 @@ const extensionHints = Object.freeze({
   heic: "heic", heif: "heif", jxl: "jxl", qoi: "qoi",
   bmp: "bmp", tif: "tiff", tiff: "tiff", ico: "ico", svg: "svg",
   opus: "opus", oga: "ogg", ogg: "ogg", flac: "flac",
-  mp3: "mp3", wav: "wav", wave: "wav", aif: "aiff", aiff: "aiff", wv: "wavpack",
+  mp3: "mp3", aac: "aac", adts: "aac", wav: "wav", wave: "wav", aif: "aiff", aiff: "aiff", wv: "wavpack",
   m4a: "m4a", m4b: "m4a", mp4: "mp4", mov: "mov", webm: "webm",
   mkv: "matroska", mka: "matroska", mk3d: "matroska",
   pdf: "pdf", docx: "docx", txt: "txt", json: "json",
@@ -108,14 +108,15 @@ function ebmlFormat(bytes) {
   return "ebml";
 }
 
-function id3MpegFrame(bytes) {
-  if (bytes.length < 10) return false;
+function id3AudioFrame(bytes) {
+  if (bytes.length < 10) return null;
   const sizes = [...bytes.subarray(6, 10)];
-  if (sizes.some((part) => part & 0x80)) return false;
+  if (sizes.some((part) => part & 0x80)) return null;
   const payloadSize = sizes.reduce((size, part) => size * 128 + part, 0);
-  const footerSize = bytes[5] & 0x10 ? 10 : 0;
+  const footerSize = bytes[3] === 4 && bytes[5] & 0x10 ? 10 : 0;
   const frameOffset = 10 + payloadSize + footerSize;
-  return frameOffset + 4 <= bytes.length && mp3Frame(bytes.subarray(frameOffset, frameOffset + 4));
+  const frame = bytes.subarray(frameOffset);
+  return mp3Frame(frame) ? "mp3" : adtsFrame(frame) ? "aac" : null;
 }
 
 function mp3Frame(bytes) {
@@ -126,6 +127,13 @@ function mp3Frame(bytes) {
   return bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0
     && (bytes[1] & 0x18) !== 0x08 && layer !== 0
     && bitrateIndex !== 15 && sampleRateIndex !== 3;
+}
+
+function adtsFrame(bytes) {
+  if (bytes.length < 7 || bytes[0] !== 255 || (bytes[1] & 0xf6) !== 0xf0 || ((bytes[2] >> 2) & 15) > 12) return false;
+  const length = ((bytes[3] & 3) << 11) | (bytes[4] << 3) | (bytes[5] >> 5);
+  const minHeader = 7 + (bytes[1] & 1 ? 0 : 2 * ((bytes[6] & 3) + 1));
+  return length > minHeader;
 }
 
 export function signatureFormat(input, descriptors = null) {
@@ -189,8 +197,9 @@ export function signatureFormat(input, descriptors = null) {
   if (ascii(bytes, 0, 4) === "OggS") return oggFormat(bytes);
   if (ascii(bytes, 0, 4) === "fLaC") return "flac";
   if (ascii(bytes, 0, 4) === "wvpk") return "wavpack";
-  if (ascii(bytes, 0, 3) === "ID3") return id3MpegFrame(bytes) ? "mp3" : null;
+  if (ascii(bytes, 0, 3) === "ID3") return id3AudioFrame(bytes);
   if (mp3Frame(bytes)) return "mp3";
+  if (adtsFrame(bytes)) return "aac";
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WAVE") return "wav";
   if (ascii(bytes, 0, 4) === "FORM" && ["AIFF", "AIFC"].includes(ascii(bytes, 8, 4))) return "aiff";
   if (starts(bytes, [0x1a, 0x45, 0xdf, 0xa3])) return ebmlFormat(bytes);
@@ -229,7 +238,7 @@ const mimeHints = Object.freeze({
   "image/jpeg": "jpeg", "image/png": "png", "image/gif": "gif",
   "image/webp": "webp", "image/avif": "avif", "image/heic": "heic",
   "image/heif": "heif", "image/jxl": "jxl", "image/svg+xml": "svg",
-  "audio/mpeg": "mp3", "audio/flac": "flac", "audio/x-flac": "flac",
+  "audio/mpeg": "mp3", "audio/aac": "aac", "audio/aacp": "aac", "audio/flac": "flac", "audio/x-flac": "flac",
   "audio/aiff": "aiff", "audio/x-aiff": "aiff", "audio/wavpack": "wavpack", "audio/x-wavpack": "wavpack",
   "audio/wav": "wav", "audio/x-wav": "wav", "audio/ogg": "ogg",
   "application/ogg": "ogg", "audio/opus": "opus", "audio/webm": "webm",

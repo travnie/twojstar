@@ -10,6 +10,7 @@ import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fix
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
 import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
+import { aacMp4Fixtures } from "./aac-mp4-fixture.mjs";
 import { mp3CrcFixtures, vbriFixture } from "./mp3-crc-fixture.mjs";
 import { signalWaveFixture, stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
 
@@ -668,6 +669,33 @@ frame.addEventListener("load", async () => {
         const expected = mp3 ? "MP3 boundary warning" : "FLAC frame warning";
         if (!diagnosis.ok || !diagnosis.fields.some(([label]) => label === expected)) {
           throw Error(name + " damaged audio not diagnosed: " + JSON.stringify(diagnosis));
+        }
+      }
+    }
+    for (const { name, data } of ${JSON.stringify(aacMp4Fixtures)}) {
+      const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
+      for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
+      if (readMetadata.hidden) throw Error(name + " metadata action missing");
+      readMetadata.click();
+      for (let i = 0; i < 160 && readMetadata.disabled; i++) await wait(25);
+      const values = Object.fromEntries([...embedded.children].map(row =>
+        [row.querySelector("dt").textContent, row.querySelector("dd").textContent]));
+      if (name.endsWith(".aac") ? !values["ADTS frame scan"]?.includes("7 header-sized frames")
+        : name === "frag.mp4" ? !values["MP4 sample table scan"]?.includes("fragment samples not checked")
+        : !values["MP4 track 1 tables"]?.includes("nonempty chunk ranges within mdat")) {
+        throw Error(name + " structural scan missing: " + JSON.stringify(values));
+      }
+      const result = await win.DocBenchFiles.readEmbeddedMetadata(file.id);
+      if (!result.ok || result.fields.some(([label, value]) => values[label] !== value)) {
+        throw Error(name + " shared structural adapter mismatch");
+      }
+      if (name !== "frag.mp4") {
+        const bad = decodeFixture(data).slice(0, -1);
+        const damaged = win.DocBenchFiles.importFile(new win.File([bad], "damaged-" + name));
+        const diagnosis = await win.DocBenchFiles.readEmbeddedMetadata(damaged.id);
+        const expected = name.endsWith(".aac") ? "ADTS boundary warning" : "MP4 boundary warning";
+        if (!diagnosis.ok || !diagnosis.fields.some(([label, value]) => label === expected && value.includes("exceeds"))) {
+          throw Error(name + " truncation not diagnosed: " + JSON.stringify(diagnosis));
         }
       }
     }

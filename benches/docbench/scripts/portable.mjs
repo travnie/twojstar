@@ -209,12 +209,13 @@ const inlineArchiveWorker = [
 ].join("\n");
 assertUniqueDeclarations(inlineArchiveWorker, "docbench-archive-worker");
 
-const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, framedAudioIntegrity, audioSignal, flacMd5, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
+const [fileMetadata, metadataWorker, videoDiagnostics, audioIntegrity, framedAudioIntegrity, mp4Integrity, audioSignal, flacMd5, exifrBundle, mediaBundle, musicBundle] = await Promise.all([
   readFile("public/file-metadata.mjs", "utf8"),
   readFile("public/file-metadata-worker.mjs", "utf8"),
   readFile("public/video-diagnostics.mjs", "utf8"),
   readFile("public/audio-integrity.mjs", "utf8"),
   readFile("public/framed-audio-integrity.mjs", "utf8"),
+  readFile("public/mp4-integrity.mjs", "utf8"),
   readFile("public/audio-signal.mjs", "utf8"),
   readFile("public/flac-md5.mjs", "utf8"),
   readFile(dependencyFile(import.meta.url, "exifr/dist/full.umd.cjs"), "utf8"),
@@ -249,7 +250,8 @@ for (const [kind, source] of [["image", exifrBundle], ["media", mediaBundle]]) {
     withoutExports(flacMd5),
     withoutExports(audioSignal.replace('import { createFlacMd5Verifier } from "./flac-md5.mjs";', "")),
     framedAudioIntegrity.replaceAll("export async function", "async function"),
-    audioIntegrity.replace('import { inspectFramedAudioIntegrity } from "./framed-audio-integrity.mjs";', "").replaceAll("export async function", "async function"),
+    withoutExports(mp4Integrity),
+    audioIntegrity.replace('import { inspectFramedAudioIntegrity } from "./framed-audio-integrity.mjs";', "").replace('import { inspectMp4Integrity } from "./mp4-integrity.mjs";', "").replaceAll("export async function", "async function"),
     videoDiagnostics.replaceAll("export async function", "async function"),
     metadataWorkerBody,
   ].join("\n");
