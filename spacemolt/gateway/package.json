@@ -12,8 +12,8 @@
     "pretypecheck": "node build-skills.js"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261223.1",
-    "js-yaml": "5.6.1",
+    "@cloudflare/workers-types": "5.20261225.1",
+    "js-yaml": "5.6.2",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"
   }
