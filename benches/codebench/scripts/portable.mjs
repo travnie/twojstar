@@ -57,6 +57,8 @@ const inline = (pattern, block) => {
 };
 
 html = html
+  // The offline copy carries no third-party layer.
+  .replace(/<!-- Third-party WebMCP layer[\s\S]*?<\/script>\s*/, "")
   .replace(/<link\b[^>]*rel=["'](?:icon|mask-icon|apple-touch-icon|preconnect)["'][^>]*>\s*/gi, "")
   .replace(/<link\b[^>]*href=["']https:\/\/fonts\.googleapis\.com\/[^"']+["'][^>]*>\s*/gi, "");
 
