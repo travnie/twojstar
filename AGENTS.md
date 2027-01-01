@@ -22,11 +22,9 @@ CI: `.github/workflows/`, mostly one per project.
 
 ## Claude Code sessions
 
-These rules apply to Claude Code sessions, not general repository development.
-
 - Claude Code cloud sessions: hooks and settings live in the environment setup script, not in this repo (`.claude/` is gitignored).
 
-### SpaceMolt play (when `$SPACEMOLT_USER` is configured)
+## SpaceMolt play (when `$SPACEMOLT_USER` is configured)
 
 - Follow `spacemolt/AGENTS.md` and read `plugins/spacemolt/skills/spacemolt/SKILL.md` before playing.
 - Play only the character in `$SPACEMOLT_USER`. Never switch to another character on the account.
