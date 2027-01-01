@@ -114,9 +114,6 @@ local.properties
 /feedboard/**/artifacts/
 /feedboard/**/*.pfx
 
-# Weather feed output
-/weather-feed/**/dist/
-
 # Legacy Xiaomi tooling; retain the executable Gradle wrapper
 /xiaomi-adb-tools/**/*.ctxt
 /xiaomi-adb-tools/**/.mtj.tmp/
