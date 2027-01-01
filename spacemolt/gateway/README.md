@@ -63,4 +63,4 @@ Runtime secrets stay in Cloudflare and are never committed:
 
 ## Public discovery
 
-[Server Card](https://spacemolt.bartek.lol/mcp/server-card) · [OpenAPI](https://spacemolt.bartek.lol/openapi.json): static metadata and packaged icon only; bearer required for RPC, skills and game operations.
+[Server Card](https://spacemolt-gateway.travny.workers.dev/mcp/server-card) · [OpenAPI](https://spacemolt-gateway.travny.workers.dev/openapi.json): static metadata and packaged icon only; bearer required for RPC, skills and game operations.
