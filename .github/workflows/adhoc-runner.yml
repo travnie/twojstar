@@ -3,7 +3,7 @@
 #
 # Examples:
 #   gh workflow run adhoc-runner.yml -f command='npm test'
-#   gh workflow run adhoc-runner.yml -f working_directory=weather-feed -f command='npm ci && npm test'
+#   gh workflow run adhoc-runner.yml -f working_directory=spacemolt/gateway -f command='npm ci && npm test'
 #   gh workflow run adhoc-runner.yml -f use_pat=true -f command='gh auth setup-git && git push'
 #
 # Never pass secrets through workflow inputs. Use repository/org secrets instead.
