@@ -14,8 +14,8 @@
     "preview:worker": "wrangler versions upload"
   },
   "dependencies": {
-    "@fontsource-variable/space-grotesk": "6.0.0",
-    "@fontsource/space-mono": "6.0.0",
+    "@fontsource-variable/space-grotesk": "6.0.1",
+    "@fontsource/space-mono": "6.0.1",
     "bwip-js": "4.11.4",
     "qr-code-styling": "1.9.2",
     "zxing-wasm": "3.1.9"
