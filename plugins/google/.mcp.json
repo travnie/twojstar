@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "google-developer": {
+      "type": "http",
+      "url": "https://developerknowledge.googleapis.com/mcp"
+    },
+    "google-cloud-cli": {
+      "type": "http",
+      "url": "https://cloudcli.googleapis.com/mcp"
+    },
+    "google-cloud-storage": {
+      "type": "http",
+      "url": "https://storage.googleapis.com/storage/mcp"
+    },
+    "google-compute": {
+      "type": "http",
+      "url": "https://compute.googleapis.com/mcp"
+    },
+    "google-monitoring": {
+      "type": "http",
+      "url": "https://monitoring.googleapis.com/mcp"
+    }
+  }
+}

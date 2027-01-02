@@ -13,7 +13,7 @@ PACK = runpy.run_path(str(Path(__file__).resolve().with_name("package_plugin.py"
 
 class SpaceMoltPackageTests(unittest.TestCase):
     def test_only_intended_sources_are_allowed(self):
-        for file in ("plugin.json", "mcp.json", ".claude-plugin/plugin.json", "assets/icon.svg", "skills/spacemolt/SKILL.md",
+        for file in ("plugin.json", "mcp.json", ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json", "assets/icon.svg", "skills/spacemolt/SKILL.md",
                      "skills/spacemolt/references/gameplay.md",
                      "skills/spacemolt/references/connection.md"):
             self.assertTrue(PACK["allowed_plugin_member"](Path(file)), file)

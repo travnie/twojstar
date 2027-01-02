@@ -1,0 +1,40 @@
+{
+  "mcpServers": {
+    "claude-code-docs": {
+      "type": "http",
+      "url": "https://code.claude.com/docs/mcp"
+    },
+    "claude-ai-docs": {
+      "type": "http",
+      "url": "https://claude.com/docs/mcp"
+    },
+    "claude-platform-docs": {
+      "type": "http",
+      "url": "https://platform.claude.com/docs/mcp"
+    },
+    "mcp-docs": {
+      "type": "http",
+      "url": "https://modelcontextprotocol.io/mcp"
+    },
+    "openai-docs": {
+      "type": "http",
+      "url": "https://developers.openai.com/mcp"
+    },
+    "xai-docs": {
+      "type": "http",
+      "url": "https://docs.x.ai/api/mcp"
+    },
+    "acp-docs": {
+      "type": "http",
+      "url": "https://agentclientprotocol.com/mcp"
+    },
+    "mdn-docs": {
+      "type": "http",
+      "url": "https://mcp.mdn.mozilla.net/"
+    },
+    "google-developer": {
+      "type": "http",
+      "url": "https://developerknowledge.googleapis.com/mcp"
+    }
+  }
+}

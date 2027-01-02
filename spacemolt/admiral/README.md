@@ -15,7 +15,10 @@ Multi-host AI agent plugin and interactive command bridge for SpaceMolt v2: MCP 
 - **OpenAI / ChatGPT / Codex (Agent Plugins 1.0)**: `plugin.json`, `mcp.json`, `branding.json`, `.codex-plugin/plugin.json`, and `skills/admiral/agents/openai.yaml`
 - **Google Gemini CLI**: `gemini-extension.json` and `GEMINI.md`
 - **Antigravity (`agy`)**: `.antigravity-plugin/plugin.json` and `mcp_config.json`
-- **Grok Build & GitHub Copilot CLI**: compatible via `.claude-plugin/plugin.json`, `.mcp.json`, and `skills/`
+- **Grok Build**: `.mcp.json` + `skills/` (TUI), `.cursor-plugin/plugin.json` (desktop)
+- **GitHub Copilot CLI**: compatible via `.claude-plugin/plugin.json`, `.mcp.json`, and `skills/`
+
+Install in Claude Code: `/plugin install spacemolt-admiral --marketplace travnie/twojstar`
 
 ## Local Development
 
