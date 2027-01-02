@@ -57,7 +57,7 @@ Existing site → `references/review.md` (checklist, severity order, feedback fo
 |---|---|---|
 | Mockup / poster / screens to look at | **Design** artifact type: list the types, create from Design once the decisions are made, follow the instructions it returns. This skill supplies the decisions | HTML in repo or preview server |
 | Site to share | Published HTML artifact | Repo + deploy (`cloudflare`) |
-| Tokens / brand rules | Read the user's **Design System** artifact first when one is listed (a default wins over a new direction); new system to keep → create one from that type | `DESIGN.md` + tokens in repo |
+| Tokens / brand rules | Read the user's **Design System** artifact first when one is listed (it is the default; an explicit request for a new direction wins); new system to keep → create one from that type | `DESIGN.md` + tokens in repo |
 | Rendered check | Playwright in sandbox (Chromium preinstalled) | Playwright / dev server |
 
 Polish checklist and technique moves: `references/craft.md`.

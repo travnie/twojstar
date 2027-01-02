@@ -5,7 +5,7 @@ description: "Cloudflare platform: Workers, Pages, KV/D1/R2, cron, Durable Objec
 
 # Cloudflare Platform Skill
 
-Synced with `github.com/cloudflare/skills` at `47dfc2c` (2026-12-02): the `cloudflare` router's references for the products below, plus the upstream `cf-cli`, `wrangler`, `workers-best-practices`, `workers-profiling`, `workers-development`, `agents-sdk`, `durable-objects`, `nextjs-on-cloudflare`, `frameworks-on-cloudflare` and `cloudflare-app-bootstrap` skills folded in as references. Start from the user's goal, pick the product, then read that reference's README and follow its links.
+Synced with `github.com/cloudflare/skills` at `632f781` (2027-01-02): the `cloudflare` router's references for the products below, plus the upstream `cf-cli`, `wrangler`, `workers-best-practices`, `workers-profiling`, `workers-development`, `agents-sdk`, `durable-objects`, `nextjs-on-cloudflare`, `frameworks-on-cloudflare` and `cloudflare-app-bootstrap` skills folded in as references. Start from the user's goal, pick the product, then read that reference's README and follow its links.
 
 Your knowledge of Cloudflare APIs, types, limits and pricing may be outdated. **Prefer retrieval over pre-training.** The references are task routes into the docs, not copies of them: they deliberately avoid restating commands, signatures and numeric limits. When a reference and the docs disagree, **trust the docs**.
 
@@ -27,7 +27,7 @@ Your knowledge of Cloudflare APIs, types, limits and pricing may be outdated. **
 
 New Workers and supported Vite-based apps default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/index.md) for checks, formatting and tests, and new JS/TS Workers lint with [`@cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config); dev, build and deploy stay with the CLI chosen above, and framework projects keep the setup from `references/frameworks/`. Keep an existing toolchain during unrelated changes.
 
-Many docs pages show only Wrangler commands and config; in a `cf` project don't run them or add a Wrangler config. One CLI per project. Where a reference or doc names a Wrangler command, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) — never translate from memory.
+Many docs pages show only Wrangler commands and config; in a `cf` project don't run them or add a Wrangler config. One CLI per project for dev, build and deploy. Where a reference or doc names a Wrangler command, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) — never translate from memory.
 
 ## What are you trying to build?
 

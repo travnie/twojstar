@@ -11,7 +11,7 @@ Read the task's documentation before adding bindings or running database command
 | Look up CLI flags for management, execution, and exports | [D1 Wrangler commands](https://developers.cloudflare.com/d1/cli-commands/index.md) |
 | Develop against local database state | [Local development](https://developers.cloudflare.com/d1/best-practices/local-development/index.md) |
 | Generate binding types | [Workers TypeScript](https://developers.cloudflare.com/workers/languages/typescript/index.md) |
-| Choose an ORM or query builder, including Drizzle | [Query D1 using Prisma ORM](https://developers.cloudflare.com/d1/tutorials/d1-and-prisma-orm/index.md). For ORMs that write nested migration directories, such as Drizzle, see [Migrations](https://developers.cloudflare.com/d1/reference/migrations/index.md) |
+| Choose an ORM or query builder, including Drizzle | Prisma: [Query D1 using Prisma ORM](https://developers.cloudflare.com/d1/tutorials/d1-and-prisma-orm/index.md). Drizzle and others: that ORM's own D1 guide ([Drizzle](https://orm.drizzle.team/)); nested migration directories need `migrations_pattern`, see [Migrations](https://developers.cloudflare.com/d1/reference/migrations/index.md) |
 | Import or export SQL data | [Import and export data](https://developers.cloudflare.com/d1/best-practices/import-export-data/index.md) |
 | Enable replicas and use them through sessions | [Read replication](https://developers.cloudflare.com/d1/best-practices/read-replication/index.md) |
 

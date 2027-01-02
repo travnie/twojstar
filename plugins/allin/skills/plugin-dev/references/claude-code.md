@@ -28,7 +28,7 @@ The agent starts cold: its prompt must carry everything. Reusable procedure that
 ```
 
 - Script reads JSON on stdin; returns JSON on stdout (e.g. `hookSpecificOutput.permissionDecision: "deny"` + reason) or exits 2 to block with stderr shown to Claude. Exit 0 with no output = no opinion.
-- A guard that crashes, times out or isn't found lets the action through. `"onFailure": "block"` on the handler (`command`/`http` v2.1.295+, `mcp_tool` v2.1.328+) fails closed.
+- By default a guard that crashes, times out or isn't found lets the action through; `"onFailure": "block"` on the handler (`command`/`http` v2.1.295+, `mcp_tool` v2.1.328+) fails closed.
 - 30+ events now (SessionStart, UserPromptSubmit, Pre/PostToolUse, PostToolUseFailure, PermissionRequest, Stop, SubagentStart/Stop, PreCompact, FileChanged, Worktree*, …) and several handler types — list them from `en/hooks`, never from memory.
 - Hooks are code the user didn't read: scope matchers tightly, fail open on parse errors unless blocking is the point, no network unless stated in README.
 - Chat runs `hooks.json` only for accounts on the unified experience; interface changes are **mods** (`plugin-authoring` skill), which the directory lists for Claude Code only.

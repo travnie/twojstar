@@ -123,7 +123,7 @@ Pass only the platforms relevant to the naming brief. Run it for each surviving 
 **3. Domain checks (Bash — whois):**
 - At minimum check `.com` and the most relevant TLD for the product type
 - Bash: `whois [name].com 2>&1 | grep -iE "no match|not found|no data found|available"` — match = available
-- No whois → registry RDAP: `curl -s -o /dev/null -w "%{http_code}" https://rdap.verisign.com/com/v1/domain/[name].com` (`.dev`/`.app`: `https://pubapi.registry.google/rdap/domain/[name].dev`) — 200 = registered, 404 = free, else unclear. `.io` has no RDAP: registrar search. A dead website proves nothing
+- No whois → registry RDAP: `curl -s -o /dev/null -w "%{http_code}" https://rdap.verisign.com/com/v1/domain/[name].com` (`.dev`/`.app`: `https://pubapi.registry.google/rdap/domain/[name].[tld]`) — 200 = registered, 404 = free, else unclear. `.io` has no RDAP: registrar search. A dead website proves nothing
 - If exact `.com` is taken, also check prefix variants: `whois get[name].com`, `whois use[name].com`
 
 **4. Platform-specific checks (based on naming brief):**
@@ -139,7 +139,7 @@ Run whichever of these the naming brief requires:
 | **crates.io** | Bash: `curl -s -A "name-check" -o /dev/null -w "%{http_code}" https://crates.io/api/v1/crates/[name]` — 404 = available (403 without a User-Agent) |
 | **RubyGems** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://rubygems.org/api/v1/gems/[name].json` — 404 = available |
 | **WP plugin slug** | Bash: `curl -s "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=[name]"` — `"Plugin not found"` in response = available |
-| **Telegram** | Bash: `curl -sL https://t.me/[name] \| grep -c tgme_page_title` — 0 = no public profile (status is always 200), verify in the app |
+| **Telegram** | Bash: `curl -fsSL https://t.me/[name]` — `tgme_page_title` in the page = taken; page without it = no public profile, verify in the app; curl error = unclear |
 | **App stores** | Web search: `"[name]" site:apps.apple.com` or `"[name]" site:play.google.com` |
 | **Social handles** | Web search: `site:x.com/[name]`, `site:instagram.com/[name]` |
 

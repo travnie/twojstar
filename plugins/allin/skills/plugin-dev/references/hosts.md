@@ -54,7 +54,7 @@ Three MCP files, one server list: change them together (`.mcp.json` `type`+`url`
 
 ## Check per host
 
-`claude plugin validate` · `grok inspect --json` after a real install (`validate` misses absent MCP servers) · `copilot plugin install ./dir` + `/skills list` · `agy plugin validate --strict ./dir` · `gemini extensions link .`.
+`claude plugin validate` · `grok inspect --json` after a real install (`validate` misses absent MCP servers) · `copilot plugin install ./dir` + `/skills list` · `agy plugin validate ./dir` · `gemini extensions link .`.
 
 # Grok Build detail
 

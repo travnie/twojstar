@@ -2,6 +2,8 @@
 
 Fetch the Configure Wrangler section of https://developers.cloudflare.com/agents/getting-started/quick-start/index.md for the `wrangler.jsonc` an agent needs. For other Wrangler settings, see https://developers.cloudflare.com/workers/wrangler/configuration/index.md.
 
+In a `cf` project (`cloudflare.config.ts`, or new without configuration) don't create `wrangler.jsonc`: declare the same Durable Object bindings, migrations and compatibility flag in `cloudflare.config.ts` ([reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md)). The rest of this page is for Wrangler projects.
+
 ## Wrangler Config (`wrangler.jsonc`)
 
 ```jsonc

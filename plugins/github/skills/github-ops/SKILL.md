@@ -34,7 +34,7 @@ If an Actions workflow already covers the job (build, lint, tests, generators, d
 - **Clone:** `git clone --depth 1 https://github.com/OWNER/REPO`, one at a time, with a long timeout. Concurrent git operations per repo are capped: on 429 wait and retry once. Before pushing from a shallow clone, fetch the default branch (`git fetch origin "$(gh api repos/OWNER/REPO --jq .default_branch)"`), or the push can fail with 413.
 - **GraphQL is blocked**, so `gh pr view/create/edit/merge/list/checks`, `gh repo list` and `gh release list` fail with 403. Use REST: `gh api repos/OWNER/REPO/...`. Proxy-only REST routes replace the GraphQL-only parts: `GET .../pulls/N/ccr/review_threads`, `POST .../pulls/N/ccr/comments/ID/resolve` (`/unresolve`), `PUT|DELETE .../pulls/N/ccr/auto_merge`, `POST .../pulls/N/ccr/ready_for_review`, `POST .../pulls/N/ccr/convert_to_draft`.
 - **Search works:** `gh api 'search/code?q=repo:O/R+term'`, `search/issues`, `search/repositories` (verified 2027-01-02; were blocked before), as do MCP `search_*`.
-- **Also blocked:** `users/NAME` and other non-repo paths, Actions secrets (the user sets them in the UI), branch deletion (ask the user; so don't push scratch branches).
+- **Also blocked:** `users/NAME`, `advisories` and most other non-repo paths (`user` works), Actions secrets (the user sets them in the UI), branch deletion (ask the user; so don't push scratch branches).
 - **Works here** (unlike the working-branch limit in Claude Code cloud sessions above): `git push` to any new branch, `gh run list`, `gh run view ID --log-failed`, REST reads of pulls, reviews, comments, check runs and `rules/branches/BASE`, `POST .../pulls` to open a PR, `PUT .../pulls/N/merge`.
 
 **No checkout** — claude.ai chat, or a repo you are not going to clone: use the MCP tools as described below; reach for `gh` only if a token actually exists (auth check below).
@@ -144,7 +144,7 @@ The parts that are non-obvious or that bite:
 
 Dependabot may ignore commands posted by bot accounts; if one gets no response, ask the user to post it.
 
-To vet a bump before merging, read `gh api 'advisories?ecosystem=npm&affects=PKG@VERSION'` where global endpoints are reachable, or the Dependabot PR body's advisory list — pair it with `list_commits`/the PR diff rather than trusting the changelog link.
+To vet a bump before merging, read `gh api --paginate 'advisories?ecosystem=npm&affects=PKG@VERSION'` where global endpoints are reachable, or the Dependabot PR body's advisory list — pair it with `list_commits`/the PR diff rather than trusting the changelog link.
 
 ## Gotchas
 

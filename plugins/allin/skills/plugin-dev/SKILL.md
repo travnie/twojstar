@@ -51,7 +51,7 @@ Some repos invert this: root Agent Plugins `plugin.json` + `mcp.json` are canoni
 
 Optional overlays for Grok desktop (`.cursor-plugin/plugin.json`), Antigravity (`.antigravity-plugin/plugin.json` + `mcp_config.json`) and Gemini CLI (`gemini-extension.json`) sit beside these — full multi-host layout in `references/hosts.md`.
 
-Keep `.mcp.json` committed even where `mcp.json` is canonical: a root `plugin.json` becomes the manifest for Grok's TUI, which then finds MCP servers only in `.mcp.json`.
+Keep `.mcp.json` committed even where `mcp.json` is canonical: a root `plugin.json` becomes the manifest for Grok's TUI, which ignores portable `mcp.json` and reads `.mcp.json` (or an `mcpServers` field in that root manifest).
 
 OpenAI's newer portable form (root `plugin.json` with `$schema: agent-plugins.org/.../plugin.schema.json` + `extensions.com.openai`, root `mcp.json` with `type: "streamable-http"`) wins over `.codex-plugin/` when present — not merged. Details, auth blocks, marketplace format: `references/openai.md`.
 
@@ -80,7 +80,7 @@ OpenAI-only skill.
 
 1. JSON parses; every referenced path exists; skill `quick_validate` (skill-creator-v2).
 2. `claude plugin validate <dir>` (authoritative; runs in the chat sandbox too, no sign-in needed; `--profile directory` for directory rules), then `claude plugin eval` if the plugin has evals (needs a signed-in CLI).
-   Grok: `npm i @xai-official/grok`, `grok plugin validate <dir>`, then `grok plugin marketplace add <repo>` + `grok plugin install <name>@<market> --trust` + `grok inspect --json` and read `provides.mcpServers`: `validate` passes even when no server loads.
+   Grok: `npm i -g @xai-official/grok` (or a scratch folder outside the plugin + `npx grok`), `grok plugin validate <dir>`, then `grok plugin marketplace add <repo>` + `grok plugin install <name>@<market> --trust` + `grok inspect --json` and read `provides.mcpServers`: `validate` passes even when no server loads.
 3. MCP URLs answer `initialize` (see `mcp-dev` probe).
 4. Zip with the plugin folder contents at archive root (≤5,000 files, ≤200 MB); deliver; user uploads in Customize → Plugins (account) — it syncs to Claude Code next session. Public Git repo with a marketplace → **Add > Add marketplace** instead: updates arrive by themselves, no ZIPs (≤25 marketplaces; GitHub, public GitLab/Bitbucket).
 

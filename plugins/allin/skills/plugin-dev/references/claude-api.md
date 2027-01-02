@@ -16,7 +16,7 @@ Building against the Claude API / Anthropic SDKs. Source of truth: `claude-platf
 | Area | Stale | Current |
 |---|---|---|
 | Thinking | `{type: "enabled", budget_tokens}` | `{type: "adaptive"}` on 4.6+; `budget_tokens` deprecated on 4.6, rejected (400) on newer models; Haiku 4.5 still takes it. Opus 5.5+/Sonnet 5.6: `disabled` is a 400 too; `effort` is the control, default `medium`, so set it |
-| Forcing a tool | `tool_choice: any/tool` | 400 on the 5.5/5.6 models: `auto` + `strict: true` + prompt, or structured outputs |
+| Forcing a tool | `tool_choice: any/tool` | 400 on the 5.5/5.6 models: `auto` + `strict: true` + prompt (best effort: handle a reply without a tool call), or structured outputs when you only need the shape |
 | Structured output checks | parse and trust | check `stop_reason` first: `refusal`, and on 5.6 `schema_enforcement_failed` (HTTP 200, discard it, run none of its tool calls) |
 | History edits | rewrite old turns freely | thinking blocks are bound to model, account and conversation on 5.5+; keep harnesses append-only |
 | Web search/fetch tool | `web_search_20250305`, `web_fetch_20250910` | `*_20260318` on Claude 4.6+ (Google-managed Vertex AI: basic search only; Azure-hosted Foundry: basic variants) |

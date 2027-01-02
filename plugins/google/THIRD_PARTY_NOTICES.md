@@ -18,7 +18,7 @@ Selective Android refresh, 2026-12-13: compared `34c494c` to `3b5552aefa4cdf0fe5
 
 Selective Android refresh, 2026-12-04: compared `5815d27` to `34c494c3338b336e14c8b7af7f64da7c119a7884` (v1.0.25); incorporated Android CLI commands (`preview`, `analyze`, `describe`, `input`, `signals`, annotated screenshots), AppFunctions rc01, ML Kit GenAI terms, Glance in-memory bitmap preference, Navigation 3 deep-link and decorator APIs, and restore-credential creation and server-lifecycle rules. Verified-email, Cast, edge-to-edge and the remaining covered diffs were formatting, metadata or sample changes. New upstream skills (`identity/digital-credentials/*`, `migration/ios-to-android`, `security/android-jni-security`) are not condensed here.
 
-Selective Android refresh, 2027-01-02: compared `3b5552a` to `c3391a1fd07434c7d4e4b34838cbca26e5f569d0` (v1.0.29); incorporated Restore Credentials restricted backup mode and origin rules, Glance per-widget bitmap cap, theming and refresh rules, AGP 9.6 KGP defaults, renamed R8 reference files, CLI `leakcanary`. New upstream `performance/bitmap-memory-analyzer` and `jetpack-compose/migration/compose-m2-to-m3-migration` are linked, not condensed.
+Selective Android refresh, 2027-01-02: compared `3b5552a` to `c3391a1fd07434c7d4e4b34838cbca26e5f569d0` (v1.0.29); incorporated Restore Credentials restricted backup mode and origin rules, Glance per-widget bitmap cap, theming and refresh rules, AGP 9.6 KGP defaults, renamed R8 reference files, CLI `profiler leakcanary`. New upstream `performance/bitmap-memory-analyzer` and `jetpack-compose/migration/compose-m2-to-m3-migration` are linked, not condensed.
 
 ## `google-developer-knowledge`
 

@@ -1,6 +1,6 @@
 # Troubleshoot HTTP errors on a proxied site
 
-Upstream: `github.com/cloudflare/skills` `skills/cloudflare/SKILL.md` at `47dfc2c` (2026-12-02).
+Upstream: `github.com/cloudflare/skills` `skills/cloudflare/SKILL.md` at `632f781` (2027-01-02).
 
 Work out whether the fix belongs in the zone's Cloudflare configuration or at the origin before suggesting one. Retrieve the page for the specific code from [HTTP status codes](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/index.md); do not answer from memory. [Custom Errors](https://developers.cloudflare.com/rules/custom-errors/index.md) can change how error pages look and which status they return, so ask whether the zone uses them before relying on branding.
 
