@@ -1,0 +1,23 @@
+{
+  "name": "github",
+  "displayName": "GitHub",
+  "version": "1.3.0",
+  "description": "GitHub operations and merge-gate workflows paired with a curated selection of GitHub's official remote MCP toolsets.",
+  "author": {
+    "name": "travnie"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/plugins/github",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "CC-BY-SA-4.0",
+  "logo": "skills/github-ops/assets/icon.svg",
+  "keywords": [
+    "github",
+    "pull-requests",
+    "actions",
+    "dependabot",
+    "mcp",
+    "git"
+  ],
+  "category": "developer-tools",
+  "mcpServers": "./.mcp.json"
+}

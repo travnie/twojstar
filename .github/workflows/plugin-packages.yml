@@ -5,6 +5,7 @@ on:
     paths:
       - "plugins/**"
       - ".claude-plugin/**"
+      - ".cursor-plugin/**"
       - "benches/docbench/plugin/**"
       - "spacemolt/scripts/package_plugin.py"
       - "spacemolt/scripts/test_plugin_package.py"
@@ -15,6 +16,7 @@ on:
     paths:
       - "plugins/**"
       - ".claude-plugin/**"
+      - ".cursor-plugin/**"
       - "benches/docbench/plugin/**"
       - "spacemolt/scripts/package_plugin.py"
       - "spacemolt/scripts/test_plugin_package.py"

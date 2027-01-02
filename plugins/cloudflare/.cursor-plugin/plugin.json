@@ -1,0 +1,28 @@
+{
+  "name": "cloudflare",
+  "displayName": "Cloudflare",
+  "version": "1.2.5",
+  "description": "Cloudflare developer platform: the Cloudflare MCP server (Code Mode: docs search plus authenticated API requests) and a routing skill for Workers, Static Assets, Pages, KV, D1, R2, Durable Objects, Workers AI, AI Gateway, Agents SDK, framework apps (Next.js/vinext, Astro, React Router), cf CLI, Wrangler, local dev, Workers profiling and HTTP error triage.",
+  "author": {
+    "name": "travnie"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/plugins/cloudflare",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "Apache-2.0",
+  "logo": "assets/icon.svg",
+  "keywords": [
+    "cloudflare",
+    "workers",
+    "wrangler",
+    "cf",
+    "kv",
+    "d1",
+    "r2",
+    "durable-objects",
+    "agents-sdk",
+    "mcp",
+    "cloudflare-api"
+  ],
+  "category": "developer-tools",
+  "mcpServers": "./.mcp.json"
+}

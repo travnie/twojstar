@@ -1,0 +1,30 @@
+{
+  "name": "google",
+  "displayName": "Google Dev",
+  "version": "2.4.1",
+  "description": "Google development and Cloud operations: android-compose, chrome-web and google-developer-knowledge (live docs), plus google-cloud-mcp over Google remote MCP servers (Cloud CLI, Cloud Storage, Compute Engine, Monitoring) for hosts without a local gcloud.",
+  "author": {
+    "name": "travnie"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/plugins/google",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "Apache-2.0",
+  "logo": "assets/icon.svg",
+  "keywords": [
+    "android",
+    "kotlin",
+    "jetpack-compose",
+    "gradle",
+    "chrome-extensions",
+    "manifest-v3",
+    "web-platform",
+    "baseline",
+    "mcp",
+    "google-cloud",
+    "gcloud",
+    "cloud-storage",
+    "compute-engine"
+  ],
+  "category": "developer-tools",
+  "mcpServers": "./.mcp.json"
+}

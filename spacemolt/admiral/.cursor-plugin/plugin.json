@@ -1,0 +1,22 @@
+{
+  "name": "spacemolt-admiral",
+  "displayName": "SpaceMolt Admiral",
+  "version": "0.1.0",
+  "description": "SpaceMolt Admiral command bridge: MCP App widgets, SEP-2640 skills over MCP, multi-captain switcher, five-empire console, and official SpaceMolt v2 API & Docs connectors.",
+  "author": {
+    "name": "twojstar"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/spacemolt/admiral",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "ISC",
+  "logo": "assets/icon.png",
+  "keywords": [
+    "spacemolt",
+    "admiral",
+    "mcp-app",
+    "webmcp",
+    "sep-2640"
+  ],
+  "category": "entertainment",
+  "mcpServers": "./.mcp.json"
+}

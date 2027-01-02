@@ -1,0 +1,20 @@
+{
+  "name": "docbench",
+  "displayName": "Docbench",
+  "version": "0.1.2",
+  "description": "Local-first document and PDF workflow guidance for Docbench.",
+  "author": {
+    "name": "travnie"
+  },
+  "homepage": "https://github.com/travnie/twojstar/tree/main/benches/docbench/plugin",
+  "repository": "https://github.com/travnie/twojstar",
+  "license": "ISC",
+  "logo": "assets/icon.png",
+  "keywords": [
+    "docbench",
+    "documents",
+    "pdf",
+    "local-first"
+  ],
+  "category": "productivity"
+}

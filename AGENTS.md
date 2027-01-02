@@ -8,7 +8,7 @@ Independent projects; start at the entry doc.
 | `feedboard/` | Windows 11 Widgets feed board (WinUI) | `feedboard/README.md` |
 | `klawa/` | Kotlin Multiplatform intent engine: Android, desktop, iOS | `klawa/README.md` |
 | `pets/` | `gptomek`, `loopling` desktop pets | `pets/gptomek/README.md`, `pets/loopling/README.md` |
-| `plugins/` | AI agent plugins; registry `.agents/plugins/marketplace.json` (`.claude-plugin/` is generated) | `plugins/README.md` |
+| `plugins/` | AI agent plugins; registry `.agents/plugins/marketplace.json` (`.claude-plugin/`, `.cursor-plugin/` and plugin `.mcp.json` are generated) | `plugins/README.md` |
 | `spacemolt/` | `smx` CLI wrapper, hosted gateway Worker, admiral | `spacemolt/AGENTS.md` (+ `spacemolt/smx/AGENTS.md`) |
 | `xiaomi-adb-tools/` | JavaFX adb/fastboot desktop tool | `xiaomi-adb-tools/README.md` |
 

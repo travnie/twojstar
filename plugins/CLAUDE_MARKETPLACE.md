@@ -1,4 +1,4 @@
-# twojstar Claude Code marketplace
+# twojstar marketplace for Claude and Grok Build
 
 The same plugin sources are available in both ChatGPT/Codex and Claude Code: do not duplicate skill files, OAuth credentials, or MCP URLs for Claude. Keep the same vendor-neutral plugin identity across Claude Code, OpenAI/ChatGPT/Codex and compatible agent clients.
 
@@ -26,7 +26,21 @@ Or use `/plugin` and choose the `twojstar` marketplace to browse the eight avail
 
 Plugin MCPs are declared in each plugin's generated `.claude-plugin/plugin.json` and should appear as `plugin:<plugin-name>:<server>` in Claude Code's `/mcp` view; authenticate there as needed. **Installing a plugin does not sign in to its third-party servers or replace an existing Claude.ai connector.**
 
-This is a **Claude Code plugin marketplace**, not the Claude.ai connector directory or the Claude.ai website's Marketplace.
+## Install in claude.ai
+
+Customize → Plugins → Add → Add marketplace → `travnie/twojstar`. Installed plugins then follow the repository; no ZIP uploads. Connect each MCP server once.
+
+## Install in Grok Build
+
+TUI (tested with `grok` 1.0.122):
+
+```sh
+grok plugin marketplace add travnie/twojstar
+grok plugin install allin@twojstar --trust
+grok inspect --json   # provides.mcpServers must not be 0 for a plugin with MCPs
+```
+
+Desktop app (Agents Window, formerly Cursor): Customize → From GitHub Repository → `travnie/twojstar`.
 
 ## Single source of truth
 
@@ -35,6 +49,7 @@ This is a **Claude Code plugin marketplace**, not the Claude.ai connector direct
 - `*/mcp.json`: remote MCP endpoint URLs
 - `*/skills/`: original bundled skills
 - `*/branding.json`: explicit plugin/MCP/skill image slots; checked against native icon fields
+- `.cursor-plugin/marketplace.json`, `*/.cursor-plugin/plugin.json` and `*/.mcp.json`: **generated Grok Build adapters**, do not edit.
 - `.claude-plugin/marketplace.json` and `*/.claude-plugin/plugin.json`: **generated Claude adapters**, do not edit; the per-plugin manifest carries the icon, listing URLs and inline MCP servers that Anthropic's directory reads.
 - `docs/plugins/{SUPPORT,PRIVACY,TERMS}.md`: listing pages linked from every manifest
 
