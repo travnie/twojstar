@@ -681,7 +681,7 @@ frame.addEventListener("load", async () => {
       const values = Object.fromEntries([...embedded.children].map(row =>
         [row.querySelector("dt").textContent, row.querySelector("dd").textContent]));
       if (name.endsWith(".aac") ? !values["ADTS frame scan"]?.includes("7 header-sized frames")
-        : name === "frag.mp4" ? !values["MP4 sample table scan"]?.includes("fragment samples not checked")
+        : name === "frag.mp4" ? !values["MP4 fragment scan"]?.includes("1 nonempty run ranges within mdat")
         : !values["MP4 track 1 tables"]?.includes("nonempty chunk ranges within mdat")) {
         throw Error(name + " structural scan missing: " + JSON.stringify(values));
       }
