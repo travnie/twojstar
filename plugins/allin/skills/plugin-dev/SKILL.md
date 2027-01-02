@@ -51,7 +51,7 @@ Some repos invert this: root Agent Plugins `plugin.json` + `mcp.json` are canoni
 
 Optional overlays for Grok desktop (`.cursor-plugin/plugin.json`), Antigravity (`.antigravity-plugin/plugin.json` + `mcp_config.json`) and Gemini CLI (`gemini-extension.json`) sit beside these — full multi-host layout in `references/hosts.md`.
 
-Keep `.mcp.json` committed even where `mcp.json` is canonical: a root `plugin.json` becomes the manifest for Grok's TUI, which ignores portable `mcp.json` and reads `.mcp.json` (or an `mcpServers` field in that root manifest).
+Keep `.mcp.json` committed even where `mcp.json` is canonical: a root `plugin.json` becomes the manifest for Grok's TUI, which ignores portable `mcp.json` and reads `.mcp.json`. (Grok also honours `mcpServers` inside that root file, but the Agent Plugins schema forbids the field.)
 
 OpenAI's newer portable form (root `plugin.json` with `$schema: agent-plugins.org/.../plugin.schema.json` + `extensions.com.openai`, root `mcp.json` with `type: "streamable-http"`) wins over `.codex-plugin/` when present — not merged. Details, auth blocks, marketplace format: `references/openai.md`.
 
