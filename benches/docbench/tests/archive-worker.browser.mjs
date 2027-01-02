@@ -31,6 +31,7 @@ import { readZipIndex } from "/zip-index.mjs";
 import { createMemoryExtractSink, extractZipEntry } from "/zip-extract.mjs";
 import { runWasmArchiveJob } from "/archive-engine.mjs";
 import { inspectAudioSignalFile, inspectEmbeddedMetadata } from "/file-metadata.mjs";
+import { repairMp3IndexCounts } from "/framed-audio-integrity.mjs";
 const blob = value => new Blob([Uint8Array.from(atob(value), c => c.charCodeAt(0))]);
 const check = (condition, message) => { if (!condition) throw Error(message); };
 const rejected = async action => {
@@ -83,6 +84,14 @@ try {
     "Hosted MP3 trailing tag bounds missing: " + JSON.stringify(mp3Tags));
   check(mp3Tags["MP3 main-data bounds"] === "8 of 9 frames checked · 1 index, 0 CRC-failed frames skipped · 0 unavailable-prefix references · 0 inconsistent declarations",
     "Hosted MP3 declaration bounds missing: " + JSON.stringify(mp3Tags));
+  const mp3Original = new Uint8Array(await blob("${mp3TaggedFixture.data}").arrayBuffer());
+  const mp3Stale = mp3Original.slice();
+  new DataView(mp3Stale.buffer).setUint32(92, 123);
+  const repaired = await repairMp3IndexCounts(new Blob([mp3Stale]));
+  check(repaired.status === "repaired", "Hosted MP3 index repair failed: " + JSON.stringify(repaired));
+  const repairedBytes = new Uint8Array(await repaired.blob.arrayBuffer());
+  check(repairedBytes.length === mp3Original.length && repairedBytes.every((value, i) => value === mp3Original[i]),
+    "Hosted MP3 index repair changed unrelated bytes");
   for (const { name, data } of ${JSON.stringify(aacMp4Fixtures)}) {
     const metadata = await inspectEmbeddedMetadata(blob(data), "media");
     const values = Object.fromEntries(metadata.fields);

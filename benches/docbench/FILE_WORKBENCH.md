@@ -289,6 +289,8 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 
 26. **MP3 main-data declaration bounds.** MPEG-1/2/2.5 mono/stereo side-info back-reference and summed granule/channel bit lengths. Detect unavailable prefix, declarations beyond frame slots or overlapping consecutive nonempty ranges (including across empty declarations); skip metadata-only first index and CRC-failed side info. No Huffman/scalefactor validation.
 
+27. **MP3 index-count repair.** Explicit full bounded chain scan, existing counts only, corrected copy export. Single metadata-only first index; no gaps, unresolved tail bounds, protected CRC failures or impossible main-data declarations. LAME/FFmpeg music length/CRC and original/corrected tag CRC checks; VBRI seek totals. No audio reconstruction or seek-table rebuild.
+
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
@@ -544,3 +546,7 @@ FFmpeg generated black video and AAC silence (two tracks, two fragments, 17 pack
 ### MP3 main-data declaration follow-up (2027-01-02)
 
 [RFC 3119 §2](https://www.rfc-editor.org/rfc/rfc3119#section-2), [FFmpeg Layer III side-info parser](https://www.ffmpeg.org/doxygen/4.1/mpegaudiodec__template_8c_source.html). Concatenate physical main-data slots excluding headers/CRC/side info; resolve byte back-reference, sum declared scalefactor/Huffman bit lengths across granules/channels. Distinguish missing prefix from impossible range and overlap with the preceding nonempty declaration. Skip CRC-failed side info and first index with an empty, zero-back-reference declaration; later signatures do not exempt frames. No decoded-content or full stream guarantee. Existing real FFmpeg/LAME fixtures, synthetic last granule/channel mutations (all six MPEG layouts), clipped prefix, overlap/adjacency across empty declarations and CRC-failed side-info regression; index-signature collisions and exact checked-frame coverage.
+
+### MP3 index count repair (2027-01-02)
+
+[MDN Blob.slice](https://developer.mozilla.org/en-US/docs/Web/API/Blob/slice), [LAME VbrTag.c](https://github.com/lameproject/lame/blob/master/libmp3lame/VbrTag.c), [FFmpeg mp3enc.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/mp3enc.c). Reuse prefix frame parser with 2 MiB sliding windows, 512 MiB/2 million frames/60 s limits and explicit cancel. Xing/Info excludes index frame, VBRI includes it; byte count includes MPEG frames only. Refuse unresolved tails, CRC/main-data violations, later signature candidates or references into index slots. Known extended tags: verify encoded music length and reflected CRC-16/ANSI; require valid original or corrected tag CRC (FFmpeg zero-padded 190-byte prefix, LAME variable extent). VBRI seek table dimensions/aggregate coverage checked, entries not regenerated. Blob slices preserve original bytes outside the first frame; reparse corrected counts and MPEG CRC before download. FFmpeg/LAME fixtures restore byte-exact originals, synthetic VBRI, refused malformed files, multi-window scan, cancellation, hosted/portable browser export tests. No decoded-payload guarantee.

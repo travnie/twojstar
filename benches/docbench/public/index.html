@@ -469,6 +469,7 @@
               <button id="files-play-audio" class="button compact" type="button" hidden>Play audio</button>
               <button id="files-hash" class="button compact" type="button" hidden>Hash SHA-256</button>
               <button id="files-read-metadata" class="button compact" type="button" hidden>Read embedded metadata</button>
+              <button id="files-mp3-index-check" class="button compact" type="button" hidden>Check MP3 index</button>
             </div>
             <div id="files-signal-options" class="files-signal-options" hidden>
               <label>Scan scope
@@ -490,6 +491,11 @@
               <p id="files-embedded-status" class="files-note" role="status"></p>
               <dl id="files-embedded-fields" class="files-metadata"></dl>
               <img id="files-embedded-cover" alt="Embedded cover art" hidden>
+            </section>
+            <section id="files-mp3-index" class="files-embedded-metadata" aria-label="MP3 index repair" hidden>
+              <p id="files-mp3-index-status" class="files-note" role="status" aria-live="polite"></p>
+              <dl id="files-mp3-index-fields" class="files-metadata"></dl>
+              <button id="files-mp3-index-download" class="button compact" type="button" hidden>Download corrected copy</button>
             </section>
             <section id="files-audio-signal" class="files-embedded-metadata" aria-label="Audio signal analysis" hidden>
               <div class="panel-header"><strong>Audio signal</strong></div>

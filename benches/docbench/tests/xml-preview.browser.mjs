@@ -677,6 +677,33 @@ frame.addEventListener("load", async () => {
         }
       }
     }
+    const mp3Original = decodeFixture("${mp3TaggedFixture.data}");
+    const mp3Stale = mp3Original.slice();
+    new DataView(mp3Stale.buffer).setUint32(92, 123);
+    win.DocBenchFiles.importFile(new win.File([mp3Stale], "stale.mp3"));
+    const mp3Check = doc.getElementById("files-mp3-index-check");
+    const mp3Download = doc.getElementById("files-mp3-index-download");
+    const mp3Status = doc.getElementById("files-mp3-index-status");
+    for (let i = 0; i < 100 && mp3Check.hidden; i++) await wait(25);
+    if (mp3Check.hidden) throw Error("MP3 index check action missing");
+    mp3Check.click();
+    for (let i = 0; i < 160 && mp3Check.textContent.includes("Cancel"); i++) await wait(25);
+    if (mp3Download.hidden) throw Error("Portable MP3 index repair failed: " + mp3Status.textContent);
+    let repairedCopy;
+    const mp3Anchor = win.HTMLAnchorElement.prototype.click;
+    try {
+      win.HTMLAnchorElement.prototype.click = function () {
+        if (this.download === "stale.repaired.mp3") repairedCopy = win.fetch(this.href).then(response => response.arrayBuffer());
+        else mp3Anchor.call(this);
+      };
+      mp3Download.click();
+      if (!repairedCopy) throw Error("MP3 corrected copy was not exported");
+      const repaired = new Uint8Array(await repairedCopy);
+      if (repaired.length !== mp3Original.length || !repaired.every((value, i) => value === mp3Original[i]))
+        throw Error("Portable MP3 index repair changed unrelated bytes");
+    } finally {
+      win.HTMLAnchorElement.prototype.click = mp3Anchor;
+    }
     for (const { name, data } of ${JSON.stringify(aacMp4Fixtures)}) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
       for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
