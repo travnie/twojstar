@@ -639,7 +639,8 @@ frame.addEventListener("load", async () => {
       if (name.endsWith(".mp3")) {
         if (values["MP3 index comparison"] !== "Declared counts match observed frame chain")
             throw Error(name + " MP3 scan mismatch: " + JSON.stringify(values));
-        if (!values["MP3 main-data bounds"]?.includes("0 unavailable-prefix references · 0 inconsistent declarations"))
+        const count = { "cbr.mp3": 9, "vbr.mp3": 9, "mpeg2.mp3": 10, "mpeg25.mp3": 7, "tagged.mp3": 9, "crc-44100-2ch.mp3": 6, "vbri.mp3": 3 }[name];
+        if (values["MP3 main-data bounds"] !== (count - 1) + " of " + count + " frames checked · 1 index, 0 CRC-failed frames skipped · 0 unavailable-prefix references · 0 inconsistent declarations")
           throw Error(name + " MP3 declaration bounds mismatch: " + JSON.stringify(values));
         if (name.startsWith("crc-") && !values["MP3 protected-region CRC"]?.startsWith("0 CRC mismatches in 6 checked protected frames"))
           throw Error(name + " protected CRC mismatch: " + JSON.stringify(values));
