@@ -78,6 +78,17 @@ def cursor_manifest(portable: dict, category: str, servers: dict[str, dict]) -> 
     return manifest
 
 
+def plugin_adapters(root: Path, portable: dict, slug: str, category: str, servers: dict[str, dict]) -> dict[Path, dict]:
+    """Every generated file inside one plugin directory."""
+    files = {
+        root / ".claude-plugin/plugin.json": claude_manifest(portable, slug, servers),
+        root / ".cursor-plugin/plugin.json": cursor_manifest(portable, category, servers),
+    }
+    if servers:
+        files[root / ".mcp.json"] = {"mcpServers": servers}
+    return files
+
+
 def leftovers(manifests: dict[Path, dict]) -> list[Path]:
     """Generated .mcp.json of plugins that no longer declare servers; Grok would keep loading them."""
     roots = {path.parents[1] for path in manifests if path.parent.name == ".claude-plugin"}
@@ -146,10 +157,7 @@ def catalog() -> tuple[dict, dict[Path, dict]]:
                     servers[key]["headers"] = dict(server["headers"])
         # With a plugin manifest present, Claude ignores marketplace-entry MCPs,
         # so the servers live in the generated manifest only.
-        manifests[root / ".claude-plugin/plugin.json"] = claude_manifest(portable, slug, servers)
-        manifests[root / ".cursor-plugin/plugin.json"] = cursor_manifest(portable, item["category"], servers)
-        if servers:
-            manifests[root / ".mcp.json"] = {"mcpServers": servers}
+        manifests |= plugin_adapters(root, portable, slug, item["category"], servers)
         result["plugins"].append(item)
         cursor["plugins"].append(
             {"name": portable["name"], "source": rel.removeprefix("./"), "description": portable["description"]}
