@@ -437,8 +437,9 @@ async function inspectMp3Frames(file, start, deadline) {
         mainErrors++;
         firstMainError ??= problem;
       }
-      // A malformed/empty declaration cannot establish a subsequent overlap.
-      previousMainEnd = problem || !declaredBits ? null : end;
+      // Invalid declarations break the chain; empty ones occupy no bits.
+      if (problem) previousMainEnd = null;
+      else if (declaredBits) previousMainEnd = end;
     }
     mainBytes += slots;
     offset += header.size;

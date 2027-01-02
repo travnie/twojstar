@@ -432,6 +432,15 @@ test("MP3 main-data checks last channel/granule of MPEG-1/2/2.5 mono and stereo"
       const adjacent = reservoirFrame(version, stereo);
       adjacent.back(first.slots - 8); adjacent.granule(0, 16);
       assert.equal((await inspect(first.bytes, adjacent.bytes))["MP3 main-data warning"], undefined);
+      const empty = reservoirFrame(version, stereo);
+      empty.back(first.slots - 8);
+      const afterEmpty = reservoirFrame(version, stereo);
+      afterEmpty.granule(0, 16);
+      afterEmpty.back(first.slots + empty.slots);
+      const masked = await inspect(first.bytes, empty.bytes, afterEmpty.bytes);
+      assert.match(masked["MP3 main-data warning"], /overlaps preceding declared main data by 64 bit/);
+      afterEmpty.back(first.slots + empty.slots - 8);
+      assert.equal((await inspect(first.bytes, empty.bytes, afterEmpty.bytes))["MP3 main-data warning"], undefined);
     }
   }
 });
