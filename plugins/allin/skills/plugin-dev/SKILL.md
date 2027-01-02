@@ -1,6 +1,6 @@
 ---
 name: "plugin-dev"
-description: "Build, fix, validate or port AI agent plugins for Claude, ChatGPT/Codex, Grok Build, Copilot CLI, Antigravity and Gemini CLI. Covers manifests, skills, MCP packaging, hooks, marketplaces, OpenAI scaffolds and submission workflows."
+description: "Build, fix, validate or port AI agent plugins for Claude, ChatGPT/Codex, Grok Build (TUI and the ex-Cursor desktop app), Copilot CLI, Antigravity and Gemini CLI. Covers manifests, skills, MCP packaging, hooks, marketplaces, OpenAI scaffolds and submission workflows."
 license: Apache-2.0
 ---
 
@@ -12,24 +12,26 @@ Plugin and Claude-product facts change weekly (hook events, manifest keys, CLI f
 
 Look facts up with `docs-lookup` (which server answers what, how to read pages). Building with the Claude API / SDKs → `references/claude-api.md` (pointers + drift table).
 
-## Surface matrix (claude.com/docs/plugins/platform-support, 2026-11)
+## Surface matrix (claude.com/docs/plugins/platform-support, 2027-01)
 
-| Component | Chat | Cowork | Claude Code | Codex/ChatGPT | Grok Build |
+"Chat" = claude.ai conversations. Accounts on the unified experience (chat + Cowork in one; the message box offers no Chat/Cowork choice) also load agents and hooks there.
+
+| Component | Chat | Cowork | Claude Code | Codex/ChatGPT | Grok Build TUI |
 |---|---|---|---|---|---|
 | `skills/<n>/SKILL.md` | ✓ | ✓ | ✓ | ✓ (portable) | ✓ |
 | `commands/*.md` | as a skill | `/plugin:cmd` | ✓ | convert to skills | ✓ (Claude compat) |
-| `agents/*.md` | ignored | ✓ | ✓ | convert to skills | ✓ |
-| `hooks/hooks.json` | ignored | ✓ | ✓ | Codex desktop manual installs only; not directory-eligible | ✓, only PreToolUse blocks, fail-open |
-| remote MCP (`http`/`sse`, fixed URL) | Connectors tab, user connects | ✓ | ✓ | `mcp.json` `streamable-http` | ✓ reads `.mcp.json` |
+| `agents/*.md` | unified only | ✓ | ✓ | convert to skills | ✓ |
+| `hooks/hooks.json` | unified only (`PostToolUse` command hook seen live 2027-01-02) | ✓ | ✓ | Codex desktop manual installs only; not directory-eligible | ✓, `PreToolUse` + `UserPromptSubmit` block; fail-open unless `failClosed` |
+| remote MCP (`http`/`sse`, fixed URL) | Connectors tab, user connects | ✓ | ✓ | `mcp.json` `streamable-http` | ✓ `.mcp.json`; root portable `mcp.json` ignored (`hosts.md`) |
 | static `headers` on remote MCP | ✓ sent (verified 2026-12-19; docs silent) | ? untested | ✓ | portable schema allows; untested | ✓ |
 | local MCP / `.mcpb` | ignored | local sessions | ✓ | desktop-only | stdio ✓ |
 | `${user_config.*}` in MCP URL | ignored | ignored without default | prompts | not expanded — use MCP auth | use `${ENV}` instead |
 | top-level `bin/` | **refuses whole plugin** | refuses | ✓ | keep helpers in skill `scripts/` | ? untested |
 | LSP, output styles, themes, `settings` | ignored | ignored | ✓ | drop | LSP ✓, rest own config |
 
-Other hosts (Grok Build, Copilot CLI, Antigravity, Gemini CLI, M365 Copilot Cowork): Grok and Copilot CLI load this layout as-is; Antigravity imports it (`agy plugin import claude`) or takes an `.antigravity-plugin/` overlay; Gemini CLI needs `gemini-extension.json`. Paths, overlays, traps, docs → `references/hosts.md`.
+Other hosts (Grok Build, Copilot CLI, Antigravity, Gemini CLI, M365 Copilot Cowork): Grok's TUI and Copilot CLI load this layout as-is; Grok's desktop app (formerly Cursor) wants `.cursor-plugin/plugin.json` or a root Agent Plugins `plugin.json`; Antigravity imports it (`agy plugin import claude`) or takes an `.antigravity-plugin/` overlay; Gemini CLI needs `gemini-extension.json`. Paths, overlays, traps, docs → `references/hosts.md`.
 
-Skills over MCP (server-served skills): chat ✓, Claude Code local ✓ (v2.1.331+), Claude Code cloud/`-p`/CI ✗, ChatGPT partial → keep a bundled skill as the fallback; details `mcp-dev` `references/skills.md`.
+Skills over MCP (server-served skills): chat ✓ (unified), Claude Code local and claude.ai/code cloud sessions ✓ (v2.1.331+; connectors v2.1.347+), `-p`/CI/scheduled ✗, ChatGPT partial. Same content for every user → plugin skill; account-dependent content → server; not both (shows up twice); details `mcp-dev` `references/skills.md`.
 
 Design rule: put the value in **skills + remote MCP**; everything else is an add-on for Claude Code. Never put tokens in `.mcp.json` URLs (user connects/auths per surface). Static non-secret `headers` are how a plugin tunes a remote server in chat, e.g. GitHub's `X-MCP-Toolsets` (one connector, several toolsets; a URL path takes only one). Never a credential there: auth stays with the host's OAuth.
 
@@ -47,7 +49,9 @@ plugin/
 
 Some repos invert this: root Agent Plugins `plugin.json` + `mcp.json` are canonical and the Claude, Codex, Antigravity and Gemini files are generated. Check the repo's README first and edit only the canonical files.
 
-Optional overlays for Antigravity (`.antigravity-plugin/plugin.json` + `mcp_config.json`) and Gemini CLI (`gemini-extension.json`) sit beside these — full seven-host layout in `references/hosts.md`.
+Optional overlays for Grok desktop (`.cursor-plugin/plugin.json`), Antigravity (`.antigravity-plugin/plugin.json` + `mcp_config.json`) and Gemini CLI (`gemini-extension.json`) sit beside these — full multi-host layout in `references/hosts.md`.
+
+Keep `.mcp.json` committed even where `mcp.json` is canonical: a root `plugin.json` becomes the manifest for Grok's TUI, which then finds MCP servers only in `.mcp.json`.
 
 OpenAI's newer portable form (root `plugin.json` with `$schema: agent-plugins.org/.../plugin.schema.json` + `extensions.com.openai`, root `mcp.json` with `type: "streamable-http"`) wins over `.codex-plugin/` when present — not merged. Details, auth blocks, marketplace format: `references/openai.md`.
 
@@ -75,8 +79,9 @@ OpenAI-only skill.
 ## Verify
 
 1. JSON parses; every referenced path exists; skill `quick_validate` (skill-creator-v2).
-2. Claude Code available → `claude plugin validate <dir>` (authoritative), then `claude plugin eval` if the plugin has evals.
+2. `claude plugin validate <dir>` (authoritative; runs in the chat sandbox too, no sign-in needed; `--profile directory` for directory rules), then `claude plugin eval` if the plugin has evals (needs a signed-in CLI).
+   Grok: `npm i @xai-official/grok`, `grok plugin validate <dir>`, then `grok plugin marketplace add <repo>` + `grok plugin install <name>@<market> --trust` + `grok inspect --json` and read `provides.mcpServers`: `validate` passes even when no server loads.
 3. MCP URLs answer `initialize` (see `mcp-dev` probe).
-4. Zip with the plugin folder contents at archive root; deliver; user uploads in Customize → Plugins (account) — it syncs to Claude Code next session.
+4. Zip with the plugin folder contents at archive root (≤5,000 files, ≤200 MB); deliver; user uploads in Customize → Plugins (account) — it syncs to Claude Code next session. Public Git repo with a marketplace → **Add > Add marketplace** instead: updates arrive by themselves, no ZIPs (≤25 marketplaces; GitHub, public GitLab/Bitbucket).
 
 Component deep dives (commands, agents, hooks, userConfig, marketplaces): `references/claude-code.md`.

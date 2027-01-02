@@ -19,15 +19,15 @@ Your knowledge of Cloudflare APIs, types, limits and pricing may be outdated. **
 
 ## Choose the CLI (do this first)
 
-Upstream default is now the `cf` CLI (beta) unless the project already uses Wrangler:
+`cf` 1.0 is GA and Cloudflare's default CLI for new **and** existing projects:
 
-- `wrangler.jsonc` / `wrangler.json` / `wrangler.toml` and no `cloudflare.config.ts` → Wrangler for dev, build, deploy (`references/wrangler/`). `cf` resource commands (DNS, zones, storage) are fine alongside. `cf migrate` only when asked.
+- `wrangler.jsonc` / `wrangler.json` / `wrangler.toml` and no `cloudflare.config.ts` → Wrangler for dev, build, deploy (`references/wrangler/`). `cf` resource commands (DNS, zones, storage) are fine alongside. Suggest `cf migrate` once (typed `cloudflare.config.ts`, one CLI, Vite builds; `--dry-run` previews it); run it only with the user's approval.
 - `cloudflare.config.ts`, a new project, or no Cloudflare config → `cf` (`references/cf-cli/`). Don't install Wrangler or create a Wrangler config.
-- Exceptions, checked first: the user explicitly asks for Wrangler → Wrangler. A new **framework** project is created with C3 per `references/frameworks/` and then has Wrangler config, so the first bullet applies.
+- Exceptions, checked first: the user explicitly asks for Wrangler → Wrangler. A new **framework** project follows its Workers guide (`references/frameworks/`); where that still scaffolds Wrangler config, the first bullet applies.
 
-New Workers and supported Vite-based apps default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) for checks, formatting and tests; dev, build and deploy stay with the CLI chosen above, and framework projects keep the setup from `references/frameworks/`. Keep an existing toolchain during unrelated changes.
+New Workers and supported Vite-based apps default to [Vite+](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/index.md) with the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/index.md) for checks, formatting and tests, and new JS/TS Workers lint with [`@cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config); dev, build and deploy stay with the CLI chosen above, and framework projects keep the setup from `references/frameworks/`. Keep an existing toolchain during unrelated changes.
 
-Many docs pages show only Wrangler commands and config; in a `cf` project don't run them or add a Wrangler config. One CLI per project, apart from the `npx wrangler` commands `references/cf-cli/` lists as not yet supported by `cf`. Where a reference or doc names a Wrangler command, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) — never translate from memory.
+Many docs pages show only Wrangler commands and config; in a `cf` project don't run them or add a Wrangler config. One CLI per project. Where a reference or doc names a Wrangler command, find the `cf` equivalent with `cf cli search "<task>"` or the [Wrangler to cf reference](https://developers.cloudflare.com/cf/wrangler/reference/index.md) — never translate from memory.
 
 ## What are you trying to build?
 
@@ -55,7 +55,7 @@ New sites and apps — static, SPA or full-stack — go on **Workers + Workers S
 | Automate account config via HTTP | REST API | [REST API docs](https://developers.cloudflare.com/fundamentals/api/index.md); the bundled MCP's `execute`; from a terminal, `cf` resource commands |
 | Reach an Access-protected page or API from an agent, script or crawler | Access service tokens | [Service token docs](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/index.md) |
 | Proxied site shows a Cloudflare error page, `52x`, 1xxx code or Cloudflare `403` | Error triage | `references/http-errors/` (decide: zone config or origin) |
-| Run, configure, deploy, Previews, secrets, environments | `cf` CLI / Wrangler | `references/cf-cli/` (new projects), `references/wrangler/` (Wrangler projects) |
+| Run, configure, deploy, Previews, secrets, environments | `cf` CLI / Wrangler | `references/cf-cli/` (default), `references/wrangler/` (unmigrated Wrangler projects) |
 | Profile CPU or memory of a deployed Worker / DO | Workers profiling | `references/workers-profiling/` |
 
 Not bundled — go straight to docs (Cloudflare MCP `docs` tool or the [directory](https://developers.cloudflare.com/directory/index.md)): Workflows, Queues, Containers, Sandbox, Dynamic Workers, Workers for Platforms, Hyperdrive, Vectorize, AI Search, Browser Rendering, Secrets Store, Artifacts, Basin/K2, Tunnel, WAF/DDoS/Bot Management/API Shield/Turnstile, Images, Stream, Realtime, Email, Zaraz, Observability/Tail Workers/Analytics Engine, Terraform/Pulumi, Flagship, GraphQL Analytics API, Gateway Forward Workers, Workers Builds/Previews internals. Artifacts is in open beta (no longer access-gated). Upstream has dedicated skills for some of these (`artifacts`, `flagship`, `basin`, `k2`, `sandbox-*`, `gateway-workers`, `turnstile-spin`, `web-perf`, `cloudflare-email-service`, `cloudflare-one*`, `programmable-flow-protection`) — not bundled.

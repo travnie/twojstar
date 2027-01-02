@@ -57,4 +57,4 @@ This skill covers Workers-specific best practices and code review. For related t
 
 - **Durable Objects**: `../durable-objects/README.md`
 - **Workflows**: see [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/index.md)
-- **CLI commands**: `references/cf-cli/`, or `references/wrangler/` in a project with a Wrangler configuration file
+- **CLI commands**: `references/cf-cli/` (`cf` 1.0, default for new and existing projects), or `references/wrangler/` in an unmigrated Wrangler project

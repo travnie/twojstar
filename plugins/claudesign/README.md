@@ -14,7 +14,7 @@ Not bundled on purpose: aesthetic direction lives in the built-in `frontend-desi
 
 ## Surfaces
 
-- **claude.ai chat:** all three skills. Visual deliverables go to the Design artifact type, shareable sites to published HTML artifacts; the sandbox renders with Playwright.
+- **claude.ai chat:** all three skills. Visual deliverables go to the Design artifact type, reusable tokens to Design System, shareable sites to published HTML artifacts; the sandbox renders with Playwright.
 - **Claude Code / Codex:** same skills; files go to the repo.
 
 Optional, not configured: UXKIN MCP (`https://uxkin.com/mcp`, paid) for design systems scraped from real sites — add it yourself if wanted.

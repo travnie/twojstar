@@ -29,8 +29,8 @@ Gemini implementation and deeper Cloud workflows: relevant live upstream skill v
 
 ## Upstream
 
-- `android-compose` refs: [android/skills](https://github.com/android/skills) (Apache-2.0) at `6daa53e`, selectively refreshed against `5815d27` (2026-11-14) and `34c494c` (2026-12-04, v1.0.25).
-- `chrome-web` refs: Google Modern Web Guidance 0.0.194 (Apache-2.0), re-verified 2026-11, `chrome-extensions` unchanged through 1.0.3; Chrome Extension Builder 2.3.0 (MIT) for test ideas.
+- `android-compose` refs: [android/skills](https://github.com/android/skills) (Apache-2.0) at `6daa53e`, selectively refreshed against `5815d27` (2026-11-14), `34c494c` (2026-12-04, v1.0.25), `3b5552a` (2026-12-13, v1.0.26) and `c3391a1` (2027-01-02, v1.0.29).
+- `chrome-web` refs: Google Modern Web Guidance 0.0.194 (Apache-2.0), re-verified 2026-11, `chrome-extensions` unchanged through 1.0.5; Chrome Extension Builder 2.3.0 (MIT) for test ideas.
 - Attribution in each skill's `NOTICE.md`; not an official Google product.
 
 ## twojstar package

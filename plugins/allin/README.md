@@ -18,7 +18,7 @@ Live official docs for Claude Code, claude.ai/Cowork, the Claude API, MCP, the A
 | `mcp-docs` - `https://modelcontextprotocol.io/mcp` | MCP spec revisions, SDKs, extensions (Apps, Skills), Inspector |
 | `acp-docs` - `https://agentclientprotocol.com/mcp` | Agent Client Protocol (editor ↔ coding agent): spec v1/v2, libraries, registry, RFDs |
 | `openai-docs` - `https://developers.openai.com/mcp` | OpenAI API, Codex/ChatGPT plugins, Agent Plugins manifest, Apps SDK |
-| `xai-docs` - `https://docs.x.ai/api/mcp` | Grok Build (plugins, skills, hooks, MCP, CLI) and the xAI API |
+| `xai-docs` - `https://docs.grok.com/api/mcp` | Grok Build (plugins, skills, hooks, MCP, CLI) and the xAI API |
 | `mdn-docs` - `https://mcp.mdn.mozilla.net/` | MDN Web Docs (HTML, CSS, JS, Web APIs, HTTP) and browser compatibility data; experimental at Mozilla |
 | `google-developer` - `https://developerknowledge.googleapis.com/mcp` | Google developer docs: Android, Chrome, Firebase, Flutter, Gemini API, Cloud. Tools: `search_documents`, `get_documents`. `answer_query` needs an API key or OAuth, so anonymous use is search + get |
 
@@ -40,7 +40,8 @@ Live official docs for Claude Code, claude.ai/Cowork, the Claude API, MCP, the A
 - **Claude Code:** same, plus `claude plugin validate`, Inspector, local servers, MCPB packing.
 - **Codex / ChatGPT:** `.codex-plugin/plugin.json` overlay; skills are provider-neutral where it matters.
 - **Antigravity:** `agy plugin import claude` or the `.antigravity-plugin/` + `mcp_config.json` overlay from the account build; **Gemini CLI:** needs a `gemini-extension.json`. Neither overlay is kept in this repo: both would duplicate the `mcp.json` URL list.
-- **Grok Build, Copilot CLI:** load this plugin as a Claude Code plugin, no extra files.
+- **Grok Build TUI, Copilot CLI:** load this plugin from the Claude marketplace; the TUI needs the generated `.mcp.json` for MCP servers.
+- **Grok Build desktop (Agents Window, formerly Cursor):** generated `.cursor-plugin/plugin.json`; import the repo in Customize → From GitHub Repository.
 
 Hosts without a bundled MCP (GitHub Copilot, Antigravity, M365): docs fetched from their official sites; GitHub and Microsoft Learn connectors used only if the session already has them.
 
@@ -52,7 +53,7 @@ OpenAI/Codex material: focused API/Codex workflows in `skills/docs-lookup/refere
 
 ## twojstar package
 
-Canonical source here is the portable `plugin.json` + `mcp.json` + `skills/`; the Claude Code marketplace entry and the Codex overlay are generated (`plugins/_shared/`).
+Canonical source here is the portable `plugin.json` + `mcp.json` + `skills/`; the Claude, Grok Build and Codex adapters are generated (`plugins/_shared/`).
 
 ```sh
 python -m pip install -r plugins/_shared/requirements.txt

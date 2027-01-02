@@ -2,6 +2,8 @@
 
 Condensed from Google's `android/skills` `jetpack-compose/jetpack-compose-performance` and `performance/anr-audit-and-fix` (pinned in `NOTICE.md`). Upstream ships per-category reference files with approved fix patterns — fetch the matching one before editing code, not just this summary.
 
+Image-heavy app, high native heap/Graphics, or a Play vitals bitmap warning: upstream `performance/bitmap-memory-analyzer` (adb measurement + attribution to Coil/Glide/Lottie/Compose; fetch it, not condensed here).
+
 ## Before tuning Compose
 Measure release builds only (debuggable ART is not representative), with R8 on and Baseline Profiles for critical journeys. Verify with benchmarks or traces; recomposition counts alone are not a result.
 

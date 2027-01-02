@@ -1,6 +1,6 @@
 # Third-party notices
 
-The bundled `cloudflare` skill and reference tree come from [`cloudflare/skills`](https://github.com/cloudflare/skills) (synced at `a1a43d2`, 2026-12-13) and retain the Apache-2.0 license, which covers the whole plugin, at `skills/cloudflare/LICENSE.txt` (copy: `LICENSE.cloudflare.txt`).
+The bundled `cloudflare` skill and reference tree come from [`cloudflare/skills`](https://github.com/cloudflare/skills) (synced at `632f781`, 2027-01-02) and retain the Apache-2.0 license, which covers the whole plugin, at `skills/cloudflare/LICENSE.txt` (copy: `LICENSE.cloudflare.txt`).
 
 The plugin references Cloudflare's hosted `https://mcp.cloudflare.com/mcp`; the remote service is not redistributed.
 

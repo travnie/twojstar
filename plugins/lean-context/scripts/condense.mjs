@@ -19,7 +19,7 @@ const COMMENT_METHODS = new Set(['get_review_comments', 'get_comments', 'get_rev
 const PR_READ = /__pull_request_read$/
 // Search tools only. Page fetches stay whole: the model asked for that page.
 const DOCS =
-  /__(search_claude_code_docs|search_claude_ai_documentation|search_openai_docs|search_cloudflare_documentation|microsoft_docs_search)$|google[_-]developer[\w-]*__search_documents$|cloudflare__docs$/i
+  /__(search_claude_code_docs|search_claude_ai_documentation|search_openai_docs|search_cloudflare_documentation|microsoft_docs_search|search_model_context_protocol)$|google[_-]developer[\w-]*__search_documents$|cloudflare__docs$/i
 const BLOCK_TAGS = /<\/?(?:details|summary|dl|dd|dt|br|blockquote|p|div|table|thead|tbody|tr|ul|ol|li|h[1-6]|source|hr)\b[^>]*>/gi
 const CELL_TAGS = /<\/?(?:td|th)\b[^>]*>/gi
 const INLINE_TAGS = /<\/?(?:sup|sub|span|strong|em|b|i)\b[^>]*>/gi
@@ -346,6 +346,8 @@ function mapTexts(v, fn) {
 
 /** Returns { output, originals } or undefined when nothing is worth changing. */
 export function transform({ tool_name: tool, tool_input: input, tool_response: response }) {
+  // The caller asked for the raw result in a file; condensing would corrupt that copy.
+  if (input?._save_result_to_file) return undefined
   const texts = []
   mapTexts(response, t => (texts.push(t), t))
   let fn

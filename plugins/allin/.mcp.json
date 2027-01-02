@@ -22,7 +22,7 @@
     },
     "xai-docs": {
       "type": "http",
-      "url": "https://docs.x.ai/api/mcp"
+      "url": "https://docs.grok.com/api/mcp"
     },
     "acp-docs": {
       "type": "http",

@@ -26,13 +26,17 @@ claude.ai only consults a skill based on its `description`, and Claude tends to 
 
 ## 3. Body — rewrite Claude Code assumptions for chat
 
-claude.ai chat (verified Oct 2026; may vary by account) runs a **Claude Code harness in a cloud container** (`CLAUDE_CODE_SESSION_ORIGIN=claude_ai_chat`): `Bash`/`Read`/`Write`, `Skill`, `Agent` (subagents — only when the user asks), `SendUserFile`, `AskUserQuestion`, proxied `git`/`gh`. Still absent: persistent checkout, `settings.json`/hooks, `claude -p`. Other surfaces (mobile, older chats, Codex) may lack the harness — write skills that degrade, don't hard-require it:
+claude.ai chat (verified Jan 2027; may vary by account) runs a **Claude Code harness in a cloud container** (`CLAUDE_CODE_SESSION_ORIGIN=claude_ai_chat`): `Bash`/`Read`/`Write`, `Skill`, `Agent` (subagents — only when the user asks), `SendUserFile`, `AskUserQuestion`, proxied `git`/`gh`. Plugin hooks and agents load there on the unified experience. Still absent: persistent checkout, `settings.json`, a signed-in `claude -p`. Other surfaces (mobile, older chats, Codex) may lack the harness — write skills that degrade, don't hard-require it:
 - **Subagent fan-out** → default inline; fan out only on explicit request.
 - **`/slash-command` references** → describe the action; skills are model-invoked by description (a user typing `/name` is just a request to load it).
 - **`gh ...`** → fine in the chat sandbox via the proxy, REST only (`gh api`; `gh pr …` uses GraphQL and fails), repo must be attached via `add_repo`. Point to `github-ops` instead of restating rules; MCP connector as fallback. Never paste a token.
 - **Builds/tests/deploys** → the repo's Actions workflows, not local runs by default.
-- **`claude -p` / eval-runner loops / browser eval-viewer** → not available; rely on inline review.
+- **`claude -p` / eval-runner loops** → not available (no sign-in in the container); rely on inline review. `claude plugin validate` works.
 - **Filesystem persistence between sessions** → none; don't assume prior outputs survive.
+- **Big connector results** → chat adds `_save_result_to_file` to connector tools: set it, then `grep` the file.
+- **Saving a skill** → `propose_skills` card (SKILL.md only) or a `.skill` file; files on disk are a read-only cache.
+- **Visual and document deliverables** → artifact types (Design, Design System, Slides, Docs, Sheets, Data, Whiteboard, 3D Builds: list them first), not loose HTML.
+- **Live websites** → a browser may be connected (cloud, built-in or Chrome); don't assume `WebFetch` is the only way in.
 - **Tool names:** use current ones (`WebSearch`, `WebFetch`, `SendUserFile`, `AskUserQuestion`, `mcp__visualize__show_widget`) and say "or the host's equivalent" — names drift per surface.
 
 State the environment once at the top (a short blockquote like the `cmd-*` skills use) so the model picks the right path.

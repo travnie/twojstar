@@ -6,7 +6,7 @@ Shapes only. Field lists grow every release — confirm on code.claude.com/docs 
 
 Commands were merged into skills: `commands/deploy.md` and `skills/deploy/SKILL.md` both give `/deploy`. New work → skills (supporting files, auto-loading). Claude Code-only frontmatter extras (`disable-model-invocation`, `allowed-tools` per-turn pre-approval, `disallowed-tools`, `context: fork`, `agent`, `argument-hint`, `model`, `paths`) are ignored or rejected elsewhere — keep portable skills to `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`.
 
-## Agents (`agents/*.md`, Claude Code + Cowork only)
+## Agents (`agents/*.md`, Claude Code, Cowork, unified claude.ai chat)
 
 ```markdown
 ---
@@ -20,7 +20,7 @@ System prompt: role, inputs it gets, steps, output format, what not to do.
 
 The agent starts cold: its prompt must carry everything. Reusable procedure that also matters in chat → make it a skill, keep the agent as a thin wrapper.
 
-## Hooks (`hooks/hooks.json`, Claude Code + Cowork; Codex desktop manual)
+## Hooks (`hooks/hooks.json`, Claude Code, Cowork, unified claude.ai chat; Codex desktop manual)
 
 ```json
 { "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [
@@ -28,9 +28,10 @@ The agent starts cold: its prompt must carry everything. Reusable procedure that
 ```
 
 - Script reads JSON on stdin; returns JSON on stdout (e.g. `hookSpecificOutput.permissionDecision: "deny"` + reason) or exits 2 to block with stderr shown to Claude. Exit 0 with no output = no opinion.
+- A guard that crashes, times out or isn't found lets the action through. `"onFailure": "block"` on the handler (`command`/`http` v2.1.295+, `mcp_tool` v2.1.328+) fails closed.
 - 30+ events now (SessionStart, UserPromptSubmit, Pre/PostToolUse, PostToolUseFailure, PermissionRequest, Stop, SubagentStart/Stop, PreCompact, FileChanged, Worktree*, …) and several handler types — list them from `en/hooks`, never from memory.
 - Hooks are code the user didn't read: scope matchers tightly, fail open on parse errors unless blocking is the point, no network unless stated in README.
-- Chat ignores `hooks.json`; chat-side behavior changes are **mods** (`plugin-authoring` skill).
+- Chat runs `hooks.json` only for accounts on the unified experience; interface changes are **mods** (`plugin-authoring` skill), which the directory lists for Claude Code only.
 
 ## userConfig
 
@@ -52,6 +53,8 @@ The agent starts cold: its prompt must carry everything. Reusable procedure that
 ```
 
 Relative `source` works only when the marketplace is a git repo (cloned whole). Bare-URL marketplaces need `{ "source": "github", "repo": "owner/repo" }` or archive sources. Codex reads `.claude-plugin/marketplace.json` as legacy-compatible, prefers `.agents/plugins/marketplace.json`.
+
+README install line (the validator asks for it): `/plugin install <plugin> --marketplace <owner>/<repo>` (one step, v2.1.275+).
 
 ## Checks
 

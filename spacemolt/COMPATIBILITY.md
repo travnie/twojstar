@@ -1,5 +1,12 @@
 # SpaceMolt compatibility audit
 
+## Upstream follow-up (2027-01-02)
+
+- Official game server v0.859.2 (health, changelog via `get_version`), live OpenAPI (363 paths), docs MCP (342 commands), agent manual and guides.
+- Skill only; every tool/action it names exists in the live OpenAPI. Added: starter ships defend only (v0.842.0), bounties for factionless aggression in lawless space (v0.846.0), faction law and fines, battle feed subscription (v0.857.0), login cap and drone shutdown from 2027-01-15 (v0.858.0), ban errors (v0.833.x), website feeds off limits (v0.855.0), tow prices (v0.854.0), query caps and the 340 s MCP wait.
+- Connection limit re-confirmed in `api.md`: 4 WebSocket connections per account, a 5th closes the oldest (4001 `session_replaced`).
+- SMX and gateway: not re-tested; client-v2 baseline stays 1.5.172. No pilot login or game mutation.
+
 ## Upstream follow-up (2026-12-24)
 
 - Official game server v0.830.0 (published changelog); official client-v2 v1.5.172 (mirrored release binary, sha256 verified).
