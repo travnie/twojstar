@@ -48,7 +48,7 @@ Sign-in differs per server:
 - Automatic browser sign-in: Cloudflare. SpaceMolt asks for the game login inside its tools.
 - Own credentials: GitHub and the four Google Cloud servers have no dynamic client registration, so Grok can't register with them; Admiral needs the operator's `ADMIRAL_TOKEN` as a bearer token.
 
-For the last group add the server to your own Grok config, never to this repository. TUI: `grok mcp add --transport http <name> <url> --header 'Authorization: Bearer ${TOKEN}'`, for GitHub also `--header 'X-MCP-Toolsets: …'` with the value from `plugins/github/mcp.json`. Desktop: a server entry in your [`~/.cursor/mcp.json`](https://docs.grok.com/build/agents-window/mcp), with `headers.Authorization` for a token (GitHub, Admiral) or an `auth` block for your own OAuth client (Google Cloud).
+For the last group add the server to your own Grok config, never to this repository. TUI: `grok mcp add --transport http <name> <url> --header 'Authorization: Bearer ${TOKEN}'`. Desktop: a server entry in your [`~/.cursor/mcp.json`](https://docs.grok.com/build/agents-window/mcp), with `headers.Authorization` for a token (GitHub, Admiral) or an `auth` block for your own OAuth client (Google Cloud). On both, give GitHub the `X-MCP-Toolsets` header from `plugins/github/mcp.json` as well, or its Actions tools stay hidden.
 
 ## Single source of truth
 
