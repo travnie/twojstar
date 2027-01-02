@@ -3,6 +3,9 @@
 const FRAMED_AUDIO_BYTES = 2 * 1024 * 1024;
 const FRAMED_AUDIO_ITEMS = 256;
 const ID3_HEADER_LIMIT = 16;
+const MP3_TAIL_LIMIT = 16;
+const MP3_TAG_ITEM_LIMIT = 256;
+const MP3_GAP_LIMIT = 64 * 1024;
 
 const mp3Rates = [44100, 48000, 32000];
 const mp3Mpeg1Kbps = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -149,6 +152,143 @@ function mp3VbriIndex(bytes, offset, end) {
   return { type, frames, byteCount, entries };
 }
 
+// Read footer candidates backwards without changing the frame scan's EOF.
+const mp3TailLimit = Symbol("MP3 tail limit");
+async function mp3TailTags(file, start, deadline) {
+  let end = file.size;
+  const tags = [];
+  let warning = "";
+  let limited = false;
+  const guard = () => {
+    if (performance.now() >= deadline) throw mp3TailLimit;
+  };
+  const read = async (offset, length) => {
+    guard();
+    if (offset < start || length < 0 || offset + length > file.size) return new Uint8Array();
+    const data = await audioRead(file, offset, length);
+    guard();
+    return data;
+  };
+  const add = (name, from) => {
+    tags.unshift({ name, start: from, end });
+    end = from;
+  };
+  const fail = (name, offset, reason) => {
+    throw new Error(`Possible ${name} at byte ${offset}: ${reason}`);
+  };
+  const ascii = (data, offset, length, value) => audioAscii(data, offset, length) === value;
+  let items = 0;
+  try {
+    if (ascii(await read(end - 128, 3), 0, 3, "TAG")) add("ID3v1", end - 128);
+    while (end > start) {
+      guard();
+      if (tags.length >= MP3_TAIL_LIMIT) throw mp3TailLimit;
+      const footer = await read(Math.max(start, end - 32), Math.min(32, end - start));
+      const n = footer.length;
+      if (n === 32 && ascii(footer, 0, 8, "APETAGEX")) {
+        const at = end - 32;
+        const view = new DataView(footer.buffer, footer.byteOffset, footer.byteLength);
+        const version = view.getUint32(8, true);
+        const size = view.getUint32(12, true);
+        const count = view.getUint32(16, true);
+        const flags = view.getUint32(20, true);
+        const name = version === 1000 ? "APEv1" : "APEv2";
+        if (version !== 1000 && version !== 2000) fail("APE footer", at, "unsupported version");
+        if (size < 32 || size > end - start || count > Math.floor((size - 32) / 9)) fail(name, at, "invalid declared size or item count");
+        if (version === 2000 && (flags & 0x7ffffffe)) fail(name, at, "invalid footer flags");
+        if (footer.subarray(24).some(Boolean)) fail(name, at, "nonzero reserved bytes");
+        const itemStart = end - size;
+        let from = itemStart;
+        if (version === 2000 && (flags & 0x80000000)) {
+          from -= 32;
+          const header = await read(from, 32);
+          if (!ascii(header, 0, 8, "APETAGEX") || header.length !== 32) fail(name, at, "missing declared header");
+          const expected = footer.slice();
+          new DataView(expected.buffer).setUint32(20, (flags | 0x20000000) >>> 0, true);
+          if (!header.every((byte, i) => byte === expected[i])) fail(name, at, "header/footer mismatch");
+        }
+        // Item lengths and key terminators only; value bytes are not interpreted.
+        let cursor = itemStart;
+        for (let i = 0; i < count; i++) {
+          if (++items > MP3_TAG_ITEM_LIMIT) throw mp3TailLimit;
+          if (at - cursor < 9) fail(name, cursor, "incomplete item header");
+          const item = await read(cursor, Math.min(8 + 256, at - cursor));
+          const valueSize = new DataView(item.buffer, item.byteOffset, item.byteLength).getUint32(0, true);
+          const nul = item.indexOf(0, 8);
+          if (nul < 9 || item.subarray(8, nul).some(byte => byte < 32 || byte > 126)) fail(name, cursor, "invalid or unterminated item key");
+          const next = cursor + nul + 1 + valueSize;
+          if (next > at) fail(name, cursor, "item value exceeds tag");
+          cursor = next;
+        }
+        if (cursor !== at) fail(name, cursor, "declared items do not fill tag");
+        add(name, from);
+      } else if (n >= 10 && ascii(footer, n - 10, 3, "3DI")) {
+        const at = end - 10;
+        const id3 = footer.subarray(n - 10);
+        const size = id3Size(id3);
+        if (id3[3] !== 4 || id3[4] === 255 || !(id3[5] & 16) || (id3[5] & 15) || size === null) fail("ID3v2 footer", at, "invalid version, flags or size");
+        const from = end - size - 20;
+        const header = await read(from, 10);
+        if (!ascii(header, 0, 3, "ID3") || header.length !== 10 || id3.subarray(3).some((byte, i) => byte !== header[i + 3])) {
+          fail("ID3v2.4", at, "missing or mismatched header/extent");
+        }
+        add("ID3v2.4 (footer)", from);
+      } else if (n >= 9 && ascii(footer, n - 9, 9, "LYRICS200")) {
+        const at = end - 15;
+        const digits = n >= 15 ? audioAscii(footer, n - 15, 6) : "";
+        if (!/^\d{6}$/.test(digits) || Number(digits) < 11) fail("Lyrics3v2", end - 9, "invalid size");
+        const from = at - Number(digits);
+        if (!ascii(await read(from, 11), 0, 11, "LYRICSBEGIN")) fail("Lyrics3v2", at, "missing begin marker or invalid extent");
+        // Verify field framing without reading lyrics or other field values.
+        let cursor = from + 11;
+        while (cursor < at) {
+          if (++items > MP3_TAG_ITEM_LIMIT) throw mp3TailLimit;
+          if (at - cursor < 8) fail("Lyrics3v2", cursor, "incomplete field header");
+          const field = audioAscii(await read(cursor, 8), 0, 8);
+          if (!/^[A-Z]{3}\d{5}$/.test(field)) fail("Lyrics3v2", cursor, "invalid field header");
+          cursor += 8 + Number(field.slice(3));
+          if (cursor > at) fail("Lyrics3v2", at, "field exceeds tag");
+        }
+        add("Lyrics3v2", from);
+      } else if (n >= 9 && ascii(footer, n - 9, 9, "LYRICSEND")) {
+        const before = end - 9;
+        const windowStart = Math.max(start, before - 5111);
+        const window = await read(windowStart, before - windowStart);
+        const value = new TextDecoder("latin1").decode(window);
+        const index = value.indexOf("LYRICSBEGIN");
+        if (index < 0 || index !== value.lastIndexOf("LYRICSBEGIN") || value.slice(index + 11).includes("LYRICSEND")
+            || window.subarray(index + 11).includes(255)) {
+          fail("Lyrics3v1", before, "missing or ambiguous begin marker within 5100 lyrics bytes");
+        }
+        add("Lyrics3v1", windowStart + index);
+      } else break;
+    }
+  } catch (error) {
+    if (error === mp3TailLimit) limited = true;
+    else warning = error.message;
+  }
+  return { start: end, tags, warning, limited };
+}
+
+function mp3GapCandidate(bytes, offset, length, first, deadline) {
+  const end = Math.min(offset + MP3_GAP_LIMIT, bytes.length, length);
+  for (let candidate = offset + 1; candidate < end; candidate++) {
+    if (!(candidate & 255) && performance.now() >= deadline) return null;
+    if (bytes[candidate] !== 255) continue;
+    let next = candidate;
+    let count = 0;
+    for (; count < 3; count++) {
+      const header = mp3Header(bytes, next);
+      if (!header || header.unsupported || header.version !== first.version || header.sampleRate !== first.sampleRate
+          || next + header.size > bytes.length || next + header.size > length
+          || (header.crcMarked && !mp3ProtectedCrcMatches(bytes, next, header))) break;
+      next += header.size;
+    }
+    if (count === 3) return candidate;
+  }
+  return null;
+}
+
 async function inspectMp3Frames(file, start, deadline) {
   const bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
   const length = file.size - start;
@@ -162,14 +302,17 @@ async function inspectMp3Frames(file, start, deadline) {
   let firstHeader = null;
   let warning = "";
   let limited = false;
+  const trailing = await mp3TailTags(file, start, deadline);
   let tail = "";
+  let gap = null;
   while (offset < length) {
     if (count >= FRAMED_AUDIO_ITEMS || performance.now() >= deadline) {
       limited = true;
       break;
     }
-    if (length - offset === 128 && offset + 128 <= bytes.length && audioAscii(bytes, offset, 3) === "TAG") {
-      tail = " · ID3v1 tail";
+    // Only reconcile a footer-derived extent at a proven frame boundary.
+    if (count && trailing.tags.length && start + offset === trailing.start) {
+      tail = ` · ${trailing.tags.map(tag => tag.name).join(" + ")} tail`;
       break;
     }
     if (offset + 4 > length) {
@@ -184,6 +327,7 @@ async function inspectMp3Frames(file, start, deadline) {
     if (!header || header.unsupported) {
       warning = header?.unsupported ? `Unsupported ${header.unsupported} at byte ${start + offset}`
         : `No Layer III header at expected byte ${start + offset}; gap, damage or unparsed tags/tail`;
+      if (!header && firstHeader) gap = mp3GapCandidate(bytes, offset, length, firstHeader, deadline);
       break;
     }
     if (firstHeader && (header.version !== firstHeader.version || header.sampleRate !== firstHeader.sampleRate)) {
@@ -224,6 +368,13 @@ async function inspectMp3Frames(file, start, deadline) {
     ["MP3 payload check", "Main audio data not checked by protected-region CRC; not decoded here"],
   ];
   if (warning) result.push(["MP3 boundary warning", warning]);
+  if (trailing.tags.length) {
+    const details = trailing.tags.map(tag => `${tag.name} at byte ${tag.start} (${tag.end - tag.start} bytes)`).join("; ");
+    result.push(["MP3 trailing tags", `${details} · ${tail ? "frame boundary matched" : "candidate bounds; frame boundary unverified"}; values not checked`]);
+  }
+  if (trailing.warning) result.push(["MP3 tail warning", trailing.warning]);
+  if (trailing.limited) result.push(["MP3 tail scan", "Partial (limit)"]);
+  if (gap !== null) result.push(["MP3 gap candidate", `${gap - offset} unparsed bytes from byte ${start + offset}; three matching header-sized frames from byte ${start + gap}; scan not resumed`]);
   if (firstIndex) {
     const { type, frames, byteCount, malformed, entries } = firstIndex;
     const vbri = type === "VBRI";

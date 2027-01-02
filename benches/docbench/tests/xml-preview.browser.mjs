@@ -9,7 +9,7 @@ import { paxRecord, tarFixture, tarRecord } from "./tar-fixture.mjs";
 import { isoDirectory, isoDirectoryRecord, isoFixture, isoText } from "./iso-fixture.mjs";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
-import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
+import { framedAudioFixtures, mp3TaggedFixture } from "./framed-audio-fixture.mjs";
 import { aacMp4Fixtures } from "./aac-mp4-fixture.mjs";
 import { mp3CrcFixtures, vbriFixture } from "./mp3-crc-fixture.mjs";
 import { signalWaveFixture, stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
@@ -628,7 +628,7 @@ frame.addEventListener("load", async () => {
     if (!damagedInfo.ok || !damagedInfo.fields.some(([label, value]) => label === "Ogg page CRC" && value.startsWith("1 CRC mismatch"))) {
       throw Error("Corrupt Ogg CRC not diagnosed: " + JSON.stringify(damagedInfo));
     }
-    for (const { name, data } of ${JSON.stringify([...framedAudioFixtures, mp3CrcFixtures.find(item => item.name === "crc-44100-2ch.mp3"), { name: "vbri.mp3", data: Buffer.from(vbriFixture()).toString("base64") }])}) {
+    for (const { name, data } of ${JSON.stringify([...framedAudioFixtures, mp3TaggedFixture, mp3CrcFixtures.find(item => item.name === "crc-44100-2ch.mp3"), { name: "vbri.mp3", data: Buffer.from(vbriFixture()).toString("base64") }])}) {
       const file = win.DocBenchFiles.importFile(new win.File([decodeFixture(data)], name));
       for (let i = 0; i < 100 && readMetadata.hidden; i++) await wait(25);
       if (readMetadata.hidden) throw Error(name + " framed audio metadata action missing");
@@ -641,6 +641,8 @@ frame.addEventListener("load", async () => {
             throw Error(name + " MP3 scan mismatch: " + JSON.stringify(values));
         if (name.startsWith("crc-") && !values["MP3 protected-region CRC"]?.startsWith("0 CRC mismatches in 6 checked protected frames"))
           throw Error(name + " protected CRC mismatch: " + JSON.stringify(values));
+        if (name === "tagged.mp3" && !values["MP3 trailing tags"]?.includes("frame boundary matched"))
+          throw Error("MP3 trailer bounds mismatch: " + JSON.stringify(values));
         if (name === "vbri.mp3" && !values["MP3 index"]?.includes("VBRI · 3 declared MPEG frames"))
           throw Error("VBRI index mismatch: " + JSON.stringify(values));
       } else if (!values["FLAC frame scan"]?.startsWith("2 CRC-8/16 checked frame spans")) {

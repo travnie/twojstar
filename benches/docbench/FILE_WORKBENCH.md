@@ -285,12 +285,14 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 
 24. **Fragmented MP4 run bounds.** Resolve local track/sample description, `trex`/`tfhd` defaults, signed `trun` offsets, explicit/moof-relative/known inherited bases, and sample-size sums. Check nonempty runs within a single `mdat`; bounded metadata-only scan. Unknown/ambiguous references, bases and sizes remain unverified.
 
+25. **MP3 tail and gap diagnostics.** APEv1/v2 item extents, Lyrics3v1/v2 boundaries, appended ID3v2.4 footer/header and ID3v1. Reconcile candidate tail only at an observed MPEG frame boundary; report malformed candidates and partial limits. Bounded lookahead for three compatible frames after an unexpected gap; do not resume scan or compare index counts.
+
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
 - Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
-- Extend structural checks: MP3 main-data diagnostics, additional tag bounds and AAC CRC. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: MP3 main-data diagnostics, other/embedded tag bounds and AAC CRC. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
 - Playback or format-specific gaps with real fixtures and a useful UI.
@@ -532,3 +534,7 @@ ADTS signature/extension routing; same 2 MiB/256-frame/750 ms prefix and leading
 ### Fragmented MP4 follow-up (2027-01-02)
 
 FFmpeg generated black video and AAC silence (two tracks, two fragments, 17 packets; ffprobe cross-check), moof-relative and omitted tfhd base offsets. Synthetic signed offsets, explicit 64-bit bases, chained runs, default/per-sample sizes, unknown references/defaults, malformed headers, entry caps. Fragment coverage distinct from classic tables; no payload, timing continuity, overlap or codec integrity verdict. [ISO BMFF MSE byte stream format](https://www.w3.org/TR/2024/NOTE-mse-byte-stream-format-isobmff-20240718/).
+
+### MP3 tail and gap follow-up (2027-01-02)
+
+[APEv2 layout/flags](https://mutagen-specs.readthedocs.io/en/latest/apev2/apev2.html), [Lyrics3](https://id3.org/Lyrics3), [Lyrics3v2](https://id3.org/Lyrics3v2), [ID3v2.4 structure](https://id3.org/id3v2.4.0-structure). Existing FFmpeg CBR fixture plus synthetic tag chains, invalid extents/flags/matches, fields exceeding tag, false signatures inside frames, frame/item caps and inserted gaps. Footer-first bounded reads independent of prefix; do not shorten the audio scan on a candidate unless the frame chain reaches its boundary. No embedded tag skipping, full payload validation, resync or repair.

@@ -8,6 +8,7 @@ import { readZipIndex } from "../public/zip-index.mjs";
 import worker from "../src/index.ts";
 import { sevenzFixture, sevenzEdgeFixtures, rarFixtures } from "./archive-fixture.mjs";
 import { stereoFlacMd5Fixture } from "./audio-signal-fixture.mjs";
+import { mp3TaggedFixture } from "./framed-audio-fixture.mjs";
 import { aacMp4Fixtures } from "./aac-mp4-fixture.mjs";
 
 const zipPassword = crypto.randomUUID();
@@ -77,6 +78,9 @@ try {
   const signal = await inspectAudioSignalFile(flac, undefined, { mode: "full" });
   check(signal.flacMd5?.status === "match" && signal.flacMd5.actual === "${stereoFlacMd5Fixture.md5}"
     && signal.decodedFrames === ${stereoFlacMd5Fixture.frames}, "Hosted FLAC checksum mismatch: " + JSON.stringify(signal));
+  const mp3Tags = Object.fromEntries((await inspectEmbeddedMetadata(blob("${mp3TaggedFixture.data}"), "media")).fields);
+  check(mp3Tags["MP3 trailing tags"]?.includes("APEv2") && mp3Tags["MP3 trailing tags"]?.includes("frame boundary matched"),
+    "Hosted MP3 trailing tag bounds missing: " + JSON.stringify(mp3Tags));
   for (const { name, data } of ${JSON.stringify(aacMp4Fixtures)}) {
     const metadata = await inspectEmbeddedMetadata(blob(data), "media");
     const values = Object.fromEntries(metadata.fields);
