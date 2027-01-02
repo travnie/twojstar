@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { audioIntegrityFields } from "../public/audio-integrity.mjs";
-import { framedAudioFixtures } from "./framed-audio-fixture.mjs";
+import { framedAudioFixtures, apeTag, id3v1Tag, lyrics3v1Tag, lyrics3v2Tag, footerId3Tag, mp3TaggedFixture } from "./framed-audio-fixture.mjs";
 import { mp3CrcFixtures, vbriFixture } from "./mp3-crc-fixture.mjs";
 
 const fixture = name => Uint8Array.from(Buffer.from(framedAudioFixtures.find(item => item.name === name).data, "base64"));
@@ -246,4 +246,81 @@ test("FLAC prefix byte limit is not confused with an EOF checksum failure", asyn
   const result = await inspect(variablePrefix(), variableFrame(0), new Uint8Array(2 * 1024 * 1024));
   assert.match(result["FLAC frame scan"], /prefix \(limit\)/);
   assert.equal(result["FLAC frame warning"], undefined);
+});
+
+test("MP3 trailers: footer-only APEv1/v2, header/footer APEv2, Lyrics3v1/v2, appended ID3v2.4 and stacked tags", async () => {
+  const good = fixture("cbr.mp3");
+  for (const [name, tag] of [
+    ["APEv1", apeTag({ header: false, version: 1000 })],
+    ["APEv2", apeTag({ header: false })], ["APEv2", apeTag()],
+    ["Lyrics3v1", lyrics3v1Tag()], ["Lyrics3v2", lyrics3v2Tag()],
+    ["ID3v2.4 (footer)", footerId3Tag()],
+  ]) {
+    const fields = await inspect(good, tag, id3v1Tag());
+    assert.match(fields["MP3 frame scan"], /9 header-sized frames.*end reached/);
+    assert.ok(fields["MP3 trailing tags"].includes(`${name} at byte ${good.length} (${tag.length} bytes)`));
+    assert.match(fields["MP3 trailing tags"], /frame boundary matched/);
+    assert.equal(fields["MP3 index comparison"], "Declared counts match observed frame chain");
+    assert.equal(fields["MP3 boundary warning"], undefined);
+    assert.equal(fields["MP3 tail warning"], undefined);
+  }
+  const combined = await inspect(Buffer.from(mp3TaggedFixture.data, "base64"));
+  assert.match(combined["MP3 trailing tags"], /APEv2.*ID3v1.*frame boundary matched/);
+  const stacked = await inspect(good, footerId3Tag(), lyrics3v2Tag(), apeTag(), id3v1Tag());
+  assert.match(stacked["MP3 trailing tags"], /ID3v2.4.*Lyrics3v2.*APEv2.*ID3v1.*frame boundary matched/);
+});
+
+test("MP3 rejects malformed trailer sizes, header/footer pairs, counts and item bounds", async () => {
+  const good = fixture("cbr.mp3");
+  const cases = [
+    [apeTag(), tag => tag.writeUInt32LE(0xffffffff, tag.length - 20), /invalid declared size or item count/],
+    [apeTag(), tag => tag.writeUInt32LE(0x40000000, tag.length - 12), /invalid footer flags/],
+    [apeTag(), tag => tag.writeUInt32LE(2, 16), /header\/footer mismatch/],
+    [apeTag(), tag => tag.writeUInt32LE(999, 32), /item value exceeds tag/],
+    [apeTag({ header: false }), tag => tag.fill(65, 8, 14), /invalid or unterminated item key/],
+    [lyrics3v2Tag(), tag => tag.write("999999", tag.length - 15), /missing begin marker or invalid extent/],
+    [lyrics3v2Tag(), tag => tag.write("99999", 14), /field exceeds tag/],
+    [lyrics3v1Tag(), tag => tag[0] = 88, /missing or ambiguous begin marker/],
+    [footerId3Tag(), tag => tag[5] = 0, /missing or mismatched header/],
+  ];
+  for (const [tag, damage, expected] of cases) {
+    damage(tag);
+    const fields = await inspect(good, tag, id3v1Tag());
+    assert.match(fields["MP3 tail warning"], expected);
+    assert.match(fields["MP3 frame scan"], /stopped/);
+    assert.equal(fields["MP3 index comparison"], undefined);
+  }
+});
+
+test("MP3 suffix candidates are not proven by a signature alone or a prefix-only scan", async () => {
+  const good = fixture("cbr.mp3");
+  const gap = await inspect(good, Buffer.alloc(3), apeTag(), id3v1Tag());
+  assert.match(gap["MP3 trailing tags"], /candidate bounds; frame boundary unverified/);
+  assert.match(gap["MP3 boundary warning"], /expected byte/);
+  assert.equal(gap["MP3 index comparison"], undefined);
+  const frame = good.subarray(271, 479);
+  const large = await inspect(...Array.from({ length: 257 }, () => frame), apeTag(), id3v1Tag());
+  assert.match(large["MP3 frame scan"], /prefix \(limit\)/);
+  assert.match(large["MP3 trailing tags"], /candidate bounds; frame boundary unverified/);
+  const capped = await inspect(good, apeTag({ count: 257 }));
+  assert.equal(capped["MP3 tail scan"], "Partial (limit)");
+  assert.equal(capped["MP3 index comparison"], undefined);
+  // A coincidental ID3v1 marker inside a complete MPEG frame is not excluded.
+  const inside = frame.slice();
+  inside.set([84, 65, 71], inside.length - 128);
+  const result = await inspect(inside);
+  assert.match(result["MP3 frame scan"], /1 header-sized frames.*end reached$/);
+  assert.match(result["MP3 trailing tags"], /frame boundary unverified/);
+});
+
+test("MP3 gap candidate requires three matching frames and never resumes integrity/index scan", async () => {
+  const good = fixture("cbr.mp3");
+  const gap = Buffer.from([0, 0x13, 0x42, 0]);
+  const result = await inspect(good.subarray(0, 479), gap, good.subarray(479));
+  assert.match(result["MP3 gap candidate"], /4 unparsed bytes from byte 479; three matching header-sized frames from byte 483; scan not resumed/);
+  assert.match(result["MP3 frame scan"], /2 header-sized frames.*stopped/);
+  assert.equal(result["MP3 index comparison"], undefined);
+  const frame = good.subarray(271, 479);
+  assert.equal((await inspect(frame, gap, frame, frame))["MP3 gap candidate"], undefined);
+  assert.equal((await inspect(frame, Buffer.alloc(65536), frame, frame, frame))["MP3 gap candidate"], undefined);
 });

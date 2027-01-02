@@ -141,3 +141,46 @@ export const framedAudioFixtures = [
     "WJhaIeU5RVH41GxrHUh9Nrj95if/BWNTQBxZKgAA",
   ].join("") },
 ].map(({ name, gzip }) => ({ name, data: gunzipSync(Buffer.from(gzip, "base64")).toString("base64") }));
+
+// Synthetic tags around the generated CBR fixture. No external media or lyrics.
+export const id3v1Tag = () => {
+  const tag = Buffer.alloc(128);
+  tag.write("TAG");
+  return tag;
+};
+
+export function apeTag({ header = true, version = 2000, count = 1, valueSize = 4 } = {}) {
+  const item = Buffer.alloc(8 + 6 + valueSize);
+  item.writeUInt32LE(valueSize);
+  item.write("Title", 8);
+  item.fill(65, 14);
+  const items = Buffer.concat(Array.from({ length: count }, () => item));
+  const footer = Buffer.alloc(32);
+  footer.write("APETAGEX");
+  footer.writeUInt32LE(version, 8);
+  footer.writeUInt32LE(items.length + 32, 12);
+  footer.writeUInt32LE(count, 16);
+  footer.writeUInt32LE(header ? 0x80000000 : 0, 20);
+  if (!header) return Buffer.concat([items, footer]);
+  const head = Buffer.from(footer);
+  head.writeUInt32LE(0xa0000000, 20);
+  return Buffer.concat([head, items, footer]);
+}
+
+export const lyrics3v1Tag = () => Buffer.from("LYRICSBEGINtestLYRICSEND");
+export function lyrics3v2Tag() {
+  const body = "LYRICSBEGINETT00004test";
+  return Buffer.from(body + String(body.length).padStart(6, "0") + "LYRICS200");
+}
+
+export function footerId3Tag() {
+  const header = Buffer.from([73, 68, 51, 4, 0, 16, 0, 0, 0, 0]);
+  const footer = Buffer.from(header);
+  footer.write("3DI");
+  return Buffer.concat([header, footer]);
+}
+
+export const mp3TaggedFixture = {
+  name: "tagged.mp3",
+  data: Buffer.concat([Buffer.from(framedAudioFixtures[0].data, "base64"), apeTag(), id3v1Tag()]).toString("base64"),
+};
