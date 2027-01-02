@@ -474,3 +474,124 @@ test("MP3 bad protected side info is excluded from declared main-data checks", a
   assert.match(result["MP3 protected-region CRC"], /1 CRC mismatch/);
   assert.equal(result["MP3 main-data warning"], undefined);
 });
+
+test("MP3 index repair restores exact original FFmpeg/LAME fixtures, including trailing tags", async () => {
+  const { repairMp3IndexCounts } = await import("../public/framed-audio-integrity.mjs");
+  for (const { name, data } of [...framedAudioFixtures.filter(f => f.name.endsWith(".mp3")), ...mp3CrcFixtures, mp3TaggedFixture]) {
+    const original = Buffer.from(data, "base64");
+    const damaged = Buffer.from(original);
+    const index = Math.max(damaged.indexOf("Xing"), damaged.indexOf("Info"));
+    damaged.writeUInt32BE(123, index + 8);
+    damaged.writeUInt32BE(77, index + 12);
+    const file = new Blob([damaged]);
+    const result = await repairMp3IndexCounts(file);
+    assert.equal(result.status, "repaired", name + ": " + result.reason);
+    assert.equal(result.changes.length, 2, name);
+    assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), original, name);
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), damaged, name);
+    assert.equal((await repairMp3IndexCounts(result.blob)).status, "unchanged", name);
+    assert.equal((await inspect(await result.blob.arrayBuffer()))["MP3 index comparison"], "Declared counts match observed frame chain", name);
+  }
+});
+
+test("MP3 index repair updates dependent tag CRC only if valid before or after count correction", async () => {
+  const { repairMp3IndexCounts } = await import("../public/framed-audio-integrity.mjs");
+  // Independent bitwise CRC-16/ANSI reference (reflected, seed 0).
+  const crc = bytes => {
+    let v = 0;
+    for (const byte of bytes) {
+      v ^= byte;
+      for (let bit = 0; bit < 8; bit++) v = (v >>> 1) ^ (v & 1 ? 0xa001 : 0);
+    }
+    return v;
+  };
+  for (const [original, sync, crcAt, ffmpeg] of [
+    [fixture("cbr.mp3"), 63, 175, true],
+    [fixture("vbr.mp3"), 44, 175, true],
+    [crcFixture("crc-44100-2ch.mp3"), 0, 190, false],
+  ]) {
+    const damaged = Buffer.from(original);
+    const index = Math.max(damaged.indexOf("Xing"), damaged.indexOf("Info"));
+    damaged.writeUInt32BE(123, index + 8);
+    const input = ffmpeg ? Buffer.alloc(190) : damaged.subarray(sync, sync + crcAt);
+    if (ffmpeg) {
+      // The 182-byte VBR first frame is zero-padded by FFmpeg.
+      damaged.copy(input, 0, sync, sync + (sync === 44 ? 182 : 190));
+      input.writeUInt16BE(0, crcAt);
+    }
+    damaged.writeUInt16BE(crc(input), sync + crcAt);
+    const result = await repairMp3IndexCounts(new Blob([damaged]));
+    assert.equal(result.status, "repaired", result.reason);
+    assert.equal(result.changes.at(-1).label, "Encoder tag CRC");
+    assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), Buffer.from(original));
+    damaged[sync + crcAt] ^= 1;
+    assert.equal((await repairMp3IndexCounts(new Blob([damaged]))).status, "unavailable");
+  }
+});
+
+test("MP3 repair rejects gaps, truncation, duplicate index, CRC and music-data damage, unknown extensions and ambiguous reservoirs", async () => {
+  const { repairMp3IndexCounts } = await import("../public/framed-audio-integrity.mjs");
+  const good = fixture("cbr.mp3");
+  const stale = good.slice();
+  new DataView(stale.buffer).setUint32(92, 123);
+  const variants = [
+    new Blob([stale.subarray(0, -1)]),
+    new Blob([stale, Uint8Array.of(0)]),
+    new Blob([stale, stale.subarray(63)]),
+    new Blob([stale.subarray(0, 479), Uint8Array.of(0), stale.subarray(479)]),
+  ];
+  for (const at of [63 + 21 + 120, 500]) {
+    const damaged = stale.slice();
+    damaged[at] ^= 1;
+    variants.push(new Blob([damaged]));
+  }
+  const protectedBad = crcFixture("crc-44100-2ch.mp3");
+  protectedBad[417 + 6] ^= 1;
+  variants.push(new Blob([protectedBad]));
+  const first = reservoirFrame(1, false);
+  first.bytes.set(new TextEncoder().encode("Xing"), 21);
+  new DataView(first.bytes.buffer).setUint32(25, 1);
+  const second = reservoirFrame(1, false);
+  second.back(first.slots); second.granule(0, 16);
+  variants.push(new Blob([first.bytes, second.bytes]));
+  for (const input of variants) {
+    const outcome = await repairMp3IndexCounts(input);
+    assert.equal(outcome.status, "unavailable", JSON.stringify(outcome));
+    assert.equal(outcome.blob, undefined);
+  }
+});
+
+test("VBRI index repair counts index frame; inconsistent seek totals refused", async () => {
+  const { repairMp3IndexCounts } = await import("../public/framed-audio-integrity.mjs");
+  const good = vbriFixture();
+  const stale = good.slice();
+  const view = new DataView(stale.buffer);
+  view.setUint32(50, 123);
+  view.setUint32(46, 77);
+  const result = await repairMp3IndexCounts(new Blob([stale]));
+  assert.equal(result.status, "repaired", result.reason);
+  assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), good);
+  view.setUint16(62, 1);
+  assert.equal((await repairMp3IndexCounts(new Blob([stale]))).status, "unavailable");
+});
+
+test("MP3 index repair crosses the quick-scan frame and byte caps; cancellation emits no output", async () => {
+  const { repairMp3IndexCounts } = await import("../public/framed-audio-integrity.mjs");
+  const first = reservoirFrame(1, false);
+  first.bytes.set(new TextEncoder().encode("Info"), 21);
+  new DataView(first.bytes.buffer).setUint32(25, 3);
+  const empty = reservoirFrame(1, false);
+  const count = 11_000;
+  const source = new Blob([first.bytes, ...Array.from({ length: count }, () => empty.bytes)]);
+  let progress = 0;
+  const result = await repairMp3IndexCounts(source, { onProgress: () => progress++ });
+  assert.equal(result.status, "repaired", result.reason);
+  assert.equal(result.frames, count);
+  assert.ok(progress > 0);
+  assert.equal(result.blob.size, source.size);
+  assert.equal((await repairMp3IndexCounts(result.blob)).status, "unchanged");
+  const controller = new AbortController();
+  await assert.rejects(repairMp3IndexCounts(source, {
+    signal: controller.signal, onProgress: () => controller.abort(),
+  }), { name: "AbortError" });
+});

@@ -1,6 +1,7 @@
 import { inspectLocalFile } from "./file-signatures.mjs";
 import { readQoiHeader } from "./qoi-decode.mjs";
 import { metadataKind, inspectEmbeddedMetadata, inspectAudioSignalFile } from "./file-metadata.mjs";
+import { repairMp3IndexCounts } from "./framed-audio-integrity.mjs";
 import { readZipIndex } from "./zip-index.mjs";
 import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";
 import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";
@@ -86,6 +87,11 @@ const embeddedPanel = getNode("#files-embedded-metadata");
 const embeddedStatus = getNode("#files-embedded-status");
 const embeddedFields = getNode("#files-embedded-fields");
 const embeddedCover = getNode("#files-embedded-cover");
+const mp3IndexButton = getNode("#files-mp3-index-check");
+const mp3IndexPanel = getNode("#files-mp3-index");
+const mp3IndexStatus = getNode("#files-mp3-index-status");
+const mp3IndexFields = getNode("#files-mp3-index-fields");
+const mp3IndexDownload = getNode("#files-mp3-index-download");
 const signalButton = getNode("#files-analyze-audio");
 const signalPanel = getNode("#files-audio-signal");
 const signalOptions = getNode("#files-signal-options");
@@ -249,6 +255,68 @@ async function readActiveMetadata() {
     if (embeddedJob === controller) {
       embeddedJob = undefined;
       embeddedButton.disabled = false;
+    }
+  }
+}
+
+let mp3IndexJob;
+let mp3IndexCopy;
+function resetMp3Index() {
+  mp3IndexJob?.abort();
+  mp3IndexJob = undefined;
+  mp3IndexCopy = undefined;
+  mp3IndexButton.textContent = "Check MP3 index";
+  mp3IndexPanel.hidden = true;
+  mp3IndexDownload.hidden = true;
+  mp3IndexStatus.textContent = "";
+  mp3IndexFields.replaceChildren();
+}
+
+async function checkActiveMp3Index() {
+  if (mp3IndexJob) {
+    mp3IndexJob.abort();
+    return;
+  }
+  const id = store.activeId();
+  const entry = store.get(id);
+  if (!entry || mp3IndexButton.hidden) return;
+  resetMp3Index();
+  const controller = new AbortController();
+  mp3IndexJob = controller;
+  mp3IndexButton.textContent = "Cancel MP3 scan";
+  mp3IndexPanel.hidden = false;
+  mp3IndexStatus.textContent = "Scanning complete MP3 frame chain…";
+  try {
+    const result = await repairMp3IndexCounts(entry.file, {
+      signal: controller.signal,
+      onProgress: (done, total) => {
+        if (mp3IndexJob === controller && !controller.signal.aborted) {
+          mp3IndexStatus.textContent = `Scanning MP3 index · ${Math.floor(100 * done / total)}%`;
+        }
+      },
+    });
+    if (mp3IndexJob !== controller || store.get(id)?.file !== entry.file || store.activeId() !== id) return;
+    if (controller.signal.aborted) throw new DOMException("Canceled.", "AbortError");
+    if (result.status === "unavailable") {
+      mp3IndexStatus.textContent = `No repair: ${result.reason}`;
+      return;
+    }
+    mp3IndexStatus.textContent = result.status === "unchanged"
+      ? "Index counts match the complete frame chain."
+      : "Corrected counts ready. Audio, seek table and other tags unchanged; payload not decoded.";
+    mp3IndexFields.append(field("Index", result.type), field("Observed frames", String(result.frames)), field("MPEG bytes", String(result.bytes)));
+    for (const change of result.changes) mp3IndexFields.append(field(change.label, `${change.previous} → ${change.expected}`));
+    if (result.status === "repaired") {
+      mp3IndexCopy = { id, file: entry.file, blob: result.blob, name: entry.name.replace(/\.mp3$/i, "") + ".repaired.mp3" };
+      mp3IndexDownload.hidden = false;
+    }
+  } catch (error) {
+    if (mp3IndexJob === controller) mp3IndexStatus.textContent = controller.signal.aborted
+      ? "MP3 scan canceled." : `MP3 scan failed: ${error?.message || String(error)}`;
+  } finally {
+    if (mp3IndexJob === controller) {
+      mp3IndexJob = undefined;
+      mp3IndexButton.textContent = "Check MP3 index";
     }
   }
 }
@@ -2007,6 +2075,8 @@ async function showActive() {
   cancelHash();
   resetEmbeddedMetadata();
   resetAudioSignal();
+  resetMp3Index();
+  mp3IndexButton.hidden = true;
   signalButton.hidden = true;
   signalOptions.hidden = true;
   signalMode.value = "prefix";
@@ -2057,6 +2127,7 @@ async function showActive() {
     appendMetadata(info, performance.now() - start);
     embeddedKind = metadataKind(info.format) || (!info.mismatch ? metadataKind(info.extensionHint) : "");
     embeddedButton.hidden = !embeddedKind;
+    mp3IndexButton.hidden = info.format !== "mp3" && (info.mismatch || info.extensionHint !== "mp3");
     signalButton.hidden = !signalSupported(info);
     signalOptions.hidden = signalButton.hidden;
     const cached = cachedHash(entry);
@@ -2597,6 +2668,12 @@ duplicatesButton.addEventListener("click", () => {
 hashButton.addEventListener("click", () => void hashLocalFile(store.activeId()));
 embeddedButton.addEventListener("click", () => void readActiveMetadata());
 signalButton.addEventListener("click", () => void readActiveAudioSignal());
+mp3IndexButton.addEventListener("click", () => void checkActiveMp3Index());
+mp3IndexDownload.addEventListener("click", () => {
+  const copy = mp3IndexCopy;
+  if (!copy || store.activeId() !== copy.id || store.get(copy.id)?.file !== copy.file) return;
+  downloadArchiveEntry(copy.blob, copy.name);
+});
 signalMode.addEventListener("change", () => {
   signalWindow.hidden = signalMode.value !== "window";
   signalScopeNote.hidden = signalMode.value === "prefix";
@@ -2628,6 +2705,7 @@ new MutationObserver(() => {
     cancelHash();
     resetEmbeddedMetadata();
     resetAudioSignal();
+    resetMp3Index();
     dupController?.abort();
     par2JobController?.abort();
     par2PanelController?.abort();
@@ -2649,6 +2727,7 @@ window.addEventListener("pagehide", (event) => {
   cancelHash();
   resetEmbeddedMetadata();
   resetAudioSignal();
+  resetMp3Index();
   dupController?.abort();
   closeAudioDock();
   releasePreview();

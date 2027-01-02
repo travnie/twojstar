@@ -177,6 +177,8 @@ const filesController = filesWorkspace
   .replace('import { readQoiHeader } from "./qoi-decode.mjs";', "")
   .replace('import { inspectLocalFile } from "./file-signatures.mjs";', "")
   .replace('import { metadataKind, inspectEmbeddedMetadata, inspectAudioSignalFile } from "./file-metadata.mjs";', "")
+  .replace('import { repairMp3IndexCounts } from "./framed-audio-integrity.mjs";', "")
+  .replaceAll("repairMp3IndexCounts(", "portableMp3IndexRepair(")
   .replace('import { readZipIndex } from "./zip-index.mjs";', "")
   .replace('import { runWasmArchiveJob, wasmArchiveEntryReason, wasmArchiveBatchReason } from "./archive-engine.mjs";', "")
   .replace('import { decompressGzipTar, readTarIndex } from "./tar-index.mjs";', "")
@@ -291,6 +293,7 @@ const filesWorkspacePortable = [
   withoutExports(qoiDecoder),
   withoutExports(fileSignatures),
   withoutExports(fileMetadata),
+  ["const portableMp3IndexRepair = (() => {", withoutExports(framedAudioIntegrity), "return repairMp3IndexCounts; })();"].join("\n"),
   withoutExports(archiveEngine),
   withoutExports(zipIndex),
   withoutExports(tarIndex),

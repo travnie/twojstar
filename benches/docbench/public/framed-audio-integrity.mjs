@@ -1,5 +1,5 @@
 // Bounded raw MPEG Layer III / native FLAC structural inspection.
-// No resync-based recovery, payload decoding, or edits.
+// No resync-based recovery or payload decoding. Explicit index-count repair below.
 const FRAMED_AUDIO_BYTES = 2 * 1024 * 1024;
 const FRAMED_AUDIO_ITEMS = 256;
 const ID3_HEADER_LIMIT = 16;
@@ -8,6 +8,9 @@ const MP3_TAG_ITEM_LIMIT = 256;
 const MP3_GAP_LIMIT = 64 * 1024;
 const MP3_TAIL_READ_LIMIT = 1024 * 1024;
 const MP3_TAIL_READ_WINDOW = 16 * 1024;
+const MP3_REPAIR_BYTES = 512 * 1024 * 1024;
+const MP3_REPAIR_FRAMES = 2_000_000;
+const MP3_REPAIR_TIMEOUT = 60_000;
 
 const mp3Rates = [44100, 48000, 32000];
 const mp3Mpeg1Kbps = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -150,10 +153,12 @@ function mp3Index(bytes, offset, header) {
   const size = 8 + (flags & 1 ? 4 : 0) + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0);
   if (flags > 15 || start + size > end) return { type, malformed: true };
   let cursor = start + 8;
-  const frames = flags & 1 ? view.getUint32(cursor) : null;
+  const framesAt = flags & 1 ? cursor : null;
+  const frames = framesAt === null ? null : view.getUint32(framesAt);
   if (flags & 1) cursor += 4;
-  const byteCount = flags & 2 ? view.getUint32(cursor) : null;
-  return { type, frames, byteCount };
+  const byteCountAt = flags & 2 ? cursor : null;
+  const byteCount = byteCountAt === null ? null : view.getUint32(byteCountAt);
+  return { type, frames, byteCount, framesAt, byteCountAt, extensionAt: start + size };
 }
 
 function mp3VbriIndex(bytes, offset, end) {
@@ -175,7 +180,7 @@ function mp3VbriIndex(bytes, offset, end) {
     return { type, malformed: "invalid seek table dimensions" };
   }
   if (start + 26 + entries * entryBytes > end) return { type, malformed: "seek table exceeds frame" };
-  return { type, frames, byteCount, entries };
+  return { type, frames, byteCount, entries, framesAt: start + 14, byteCountAt: start + 10, tableAt: start + 26, scale, entryBytes, framesPerEntry };
 }
 
 // Read footer candidates backwards without changing the frame scan's EOF.
@@ -332,11 +337,16 @@ function mp3GapCandidate(bytes, offset, length, first, deadline) {
   return null;
 }
 
-async function inspectMp3Frames(file, start, deadline) {
-  const bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
+async function inspectMp3Frames(file, start, deadline, full = null) {
+  let bytes = await audioRead(file, start, FRAMED_AUDIO_BYTES);
   const length = file.size - start;
   let offset = 0;
   let count = 0;
+  let windowOffset = 0;
+  let indexFrame = null;
+  let indexSlots = 0;
+  let indexReference = false;
+  let musicCrc = 0;
   let marked = 0;
   let crcErrors = 0;
   let firstCrcError = -1;
@@ -360,7 +370,8 @@ async function inspectMp3Frames(file, start, deadline) {
   let tail = "";
   let gap = null;
   while (offset < length) {
-    if (count >= FRAMED_AUDIO_ITEMS || performance.now() >= deadline) {
+    if (full?.signal?.aborted) throw new DOMException("Canceled.", "AbortError");
+    if (count >= (full ? MP3_REPAIR_FRAMES : FRAMED_AUDIO_ITEMS) || performance.now() >= deadline) {
       limited = true;
       break;
     }
@@ -373,15 +384,25 @@ async function inspectMp3Frames(file, start, deadline) {
       warning = `Unparsed bytes at byte ${start + offset}; incomplete header or tail`;
       break;
     }
-    if (offset + 4 > bytes.length) {
+    let at = offset - windowOffset;
+    if (full && bytes.length - at < 2048 && windowOffset + bytes.length < length) {
+      // Re-read at the next frame boundary; only one bounded window retained.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      full.onProgress?.(offset, length);
+      if (full.signal?.aborted) throw new DOMException("Canceled.", "AbortError");
+      bytes = await audioRead(file, start + offset, FRAMED_AUDIO_BYTES);
+      windowOffset = offset;
+      at = 0;
+    }
+    if (at + 4 > bytes.length) {
       limited = true;
       break;
     }
-    const header = mp3Header(bytes, offset);
+    const header = mp3Header(bytes, at);
     if (!header || header.unsupported) {
       warning = header?.unsupported ? `Unsupported ${header.unsupported} at byte ${start + offset}`
         : `No Layer III header at expected byte ${start + offset}; gap, damage or unparsed tags/tail`;
-      if (!header && firstHeader) gap = mp3GapCandidate(bytes, offset, length, firstHeader, deadline);
+      if (!full && !header && firstHeader) gap = mp3GapCandidate(bytes, offset, length, firstHeader, deadline);
       break;
     }
     if (firstHeader && (header.version !== firstHeader.version || header.sampleRate !== firstHeader.sampleRate)) {
@@ -393,18 +414,22 @@ async function inspectMp3Frames(file, start, deadline) {
       warning = `Frame extent at byte ${start + offset} exceeds EOF by ${missing} byte${missing === 1 ? "" : "s"}`;
       break;
     }
-    if (offset + header.size > bytes.length) {
+    if (at + header.size > bytes.length) {
       limited = true;
       break;
     }
     firstHeader ??= header;
-    const index = mp3Index(bytes, offset, header);
+    const index = mp3Index(bytes, at, header);
     if (index) {
       indexCount++;
-      if (count === 0) firstIndex = index;
+      if (count === 0) {
+        firstIndex = index;
+        if (full) indexFrame = bytes.slice(at, at + header.size);
+      }
     }
     count++;
-    const crcOk = !header.crcMarked || mp3ProtectedCrcMatches(bytes, offset, header);
+    if (full && count > 1) musicCrc = mp3TagCrc(bytes.subarray(at, at + header.size), musicCrc);
+    const crcOk = !header.crcMarked || mp3ProtectedCrcMatches(bytes, at, header);
     if (header.crcMarked) {
       marked++;
       if (!crcOk) {
@@ -413,12 +438,15 @@ async function inspectMp3Frames(file, start, deadline) {
       }
     }
     const slots = header.size - 4 - header.sideInfo - (header.crcMarked ? 2 : 0);
-    const declaration = crcOk ? mp3MainDataDeclaration(bytes, offset, header) : null;
+    const declaration = crcOk ? mp3MainDataDeclaration(bytes, at, header) : null;
     // A signature alone does not establish a metadata-only frame.
     const emptyFirstIndex = count === 1 && index && declaration
       && declaration.back === 0 && declaration.declaredBits === 0;
     if (emptyFirstIndex || !declaration) {
-      if (emptyFirstIndex) mainSkippedIndex++;
+      if (emptyFirstIndex) {
+        mainSkippedIndex++;
+        indexSlots = slots;
+      }
       else mainSkippedCrc++;
       previousMainEnd = null;
     } else {
@@ -426,6 +454,7 @@ async function inspectMp3Frames(file, start, deadline) {
       const { back, declaredBits } = declaration;
       const begin = (mainBytes - back) * 8;
       const end = begin + declaredBits;
+      if (declaredBits && begin < indexSlots * 8 && indexSlots) indexReference = true;
       if (back > mainBytes && declaredBits) {
         prefixRefs++;
         firstPrefix ??= `frame at byte ${start + offset} references ${back - mainBytes} byte(s) before scanned main-data slots`;
@@ -448,6 +477,11 @@ async function inspectMp3Frames(file, start, deadline) {
     offset += header.size;
   }
   const complete = !warning && !limited && (offset === length || Boolean(tail));
+  if (full) return {
+    complete, count, byteCount: offset, warning, limited, trailing, tail,
+    indexCount, firstIndex, indexFrame, metadataOnly: mainSkippedIndex === 1,
+    crcErrors, mainErrors, prefixRefs, indexReference, musicCrc,
+  };
   const result = [
     ["MP3 frame scan", `${count} header-sized frames · ${offset} of ${length} bytes after leading tags · ${complete ? "end reached" : limited ? "prefix (limit)" : "stopped"}${tail}`],
     ["MP3 protected-region CRC", marked
@@ -484,6 +518,110 @@ async function inspectMp3Frames(file, start, deadline) {
     }
   }
   return result;
+}
+
+// Reflected CRC-16/ANSI (initial 0), distinct from MPEG protected-region CRC.
+const mp3TagCrcTable = Uint16Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xa001 : 0);
+  return value;
+});
+function mp3TagCrc(bytes, crc = 0) {
+  for (const byte of bytes) crc = (crc >>> 8) ^ mp3TagCrcTable[(crc ^ byte) & 255];
+  return crc;
+}
+
+// LAME revision 0 checksum covers bytes through the music CRC. FFmpeg's
+// Lavc/Lavf tag writer instead hashes a zero-padded 190-byte frame prefix.
+function mp3ExtendedTagCrc(frame, at, ffmpeg) {
+  if (!ffmpeg) return mp3TagCrc(frame.subarray(0, at));
+  const prefix = new Uint8Array(190);
+  prefix.set(frame.subarray(0, 190));
+  if (at < prefix.length) prefix.fill(0, at, Math.min(at + 2, prefix.length));
+  return mp3TagCrc(prefix);
+}
+
+function mp3CheckVbriTable(scan) {
+  const { entries, tableAt, scale, entryBytes, framesPerEntry } = scan.firstIndex;
+  if (!entries) return true;
+  if (scan.count <= (entries - 1) * framesPerEntry || scan.count > entries * framesPerEntry) return false;
+  let bytes = 0;
+  for (let i = 0; i < entries; i++) {
+    let value = 0;
+    for (let j = 0; j < entryBytes; j++) value = value * 256 + scan.indexFrame[tableAt + i * entryBytes + j];
+    bytes += value * scale;
+    if (bytes > scan.byteCount) return false;
+  }
+  return bytes === scan.byteCount;
+}
+
+// Full, opt-in, bounded scan. Return a Blob only after all guards pass.
+// The original File, tags, MPEG payloads and seek tables remain untouched.
+export async function repairMp3IndexCounts(file, { signal, onProgress } = {}) {
+  const refuse = reason => ({ status: "unavailable", reason });
+  if (signal?.aborted) throw new DOMException("Canceled.", "AbortError");
+  if (file.size > MP3_REPAIR_BYTES) return refuse("File exceeds the 512 MiB repair limit.");
+  const deadline = performance.now() + MP3_REPAIR_TIMEOUT;
+  const id3 = await leadingId3(file, deadline);
+  if (id3.stopped) return refuse("Leading ID3 bounds could not be established.");
+  const scan = await inspectMp3Frames(file, id3.offset, deadline, { signal, onProgress });
+  if (signal?.aborted) throw new DOMException("Canceled.", "AbortError");
+  if (!scan.complete || scan.trailing.warning || scan.trailing.limited || (scan.trailing.tags.length && !scan.tail)) {
+    return refuse(scan.warning || scan.trailing.warning || "Incomplete frame or tail scan.");
+  }
+  if (scan.count < 2 || scan.indexCount !== 1 || !scan.metadataOnly || !scan.firstIndex || scan.firstIndex.malformed) {
+    return refuse("A single well-bounded metadata-only first index frame is required.");
+  }
+  if (scan.crcErrors || scan.mainErrors || scan.prefixRefs || scan.indexReference) {
+    return refuse("CRC or main-data declaration warnings prevent index repair.");
+  }
+  const { firstIndex: index, indexFrame: original } = scan;
+  if (index.framesAt === null && index.byteCountAt === null) return refuse("Index contains no count fields.");
+  const expectedFrames = index.type === "VBRI" ? scan.count : scan.count - 1;
+  const frame = original.slice();
+  const view = new DataView(frame.buffer);
+  const changes = [];
+  const patch = (label, at, expected) => {
+    if (at === null) return;
+    const previous = view.getUint32(at);
+    if (previous === expected) return;
+    view.setUint32(at, expected);
+    changes.push({ label, previous, expected, offset: id3.offset + at });
+  };
+  patch("Frame count", index.framesAt, expectedFrames);
+  patch("MPEG byte count", index.byteCountAt, scan.byteCount);
+  if (!changes.length) return { status: "unchanged", type: index.type, frames: expectedFrames, bytes: scan.byteCount, changes };
+  if (index.type === "VBRI") {
+    if (!mp3CheckVbriTable(scan)) return refuse("VBRI seek table totals disagree with the frame chain.");
+  } else if (original.subarray(index.extensionAt).some(Boolean)) {
+    const ext = index.extensionAt;
+    const encoder = audioAscii(original, ext, 4);
+    const ffmpeg = encoder === "Lavc" || encoder === "Lavf";
+    if (ext + 36 > frame.length || (!ffmpeg && encoder !== "LAME") || original[ext + 9] >> 4) {
+      return refuse("Unknown Xing/Info extension; cannot preserve its integrity.");
+    }
+    const originalView = new DataView(original.buffer);
+    if (originalView.getUint32(ext + 28) !== scan.byteCount || originalView.getUint16(ext + 32) !== scan.musicCrc) {
+      return refuse("Encoder music length or CRC disagrees with the scanned MPEG stream.");
+    }
+    const crcAt = ext + 34;
+    const stored = originalView.getUint16(crcAt);
+    const expected = mp3ExtendedTagCrc(frame, crcAt, ffmpeg);
+    if (stored !== expected) {
+      if (stored !== mp3ExtendedTagCrc(original, crcAt, ffmpeg)) return refuse("Encoder tag CRC does not match the original or corrected counts.");
+      view.setUint16(crcAt, expected);
+      changes.push({ label: "Encoder tag CRC", previous: stored, expected, offset: id3.offset + crcAt });
+    }
+  }
+  const header = mp3Header(frame, 0);
+  if (header.crcMarked && !mp3ProtectedCrcMatches(frame, 0, header)) return refuse("Corrected index would invalidate MPEG protection.");
+  const corrected = mp3Index(frame, 0, header);
+  if (!corrected || corrected.malformed || corrected.type !== index.type
+      || (corrected.frames !== null && corrected.frames !== expectedFrames)
+      || (corrected.byteCount !== null && corrected.byteCount !== scan.byteCount)) return refuse("Corrected index did not verify.");
+  const blob = new Blob([file.slice(0, id3.offset), frame, file.slice(id3.offset + frame.length)], { type: "audio/mpeg" });
+  if (blob.size !== file.size) return refuse("Corrected file size changed.");
+  if (signal?.aborted) throw new DOMException("Canceled.", "AbortError");
+  return { status: "repaired", type: index.type, frames: expectedFrames, bytes: scan.byteCount, changes, blob };
 }
 
 function adtsSync(bytes, offset) {
