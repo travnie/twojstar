@@ -42,7 +42,13 @@ grok inspect --json   # provides.mcpServers must not be 0 for a plugin with MCPs
 
 Desktop app (Agents Window, formerly Cursor): Customize → From GitHub Repository → `https://github.com/travnie/twojstar`, then install the plugins from the imported marketplace. Written from the docs, not tested in the app.
 
-GitHub and the four Google Cloud servers don't support dynamic client registration, so Grok's automatic sign-in can't register with them; their tools stay unavailable until you add your own credentials. TUI: `grok mcp add --transport http <name> <url> --header 'Authorization: Bearer ${TOKEN}'` (short-lived token for Google). Desktop: an [`auth` block with your OAuth client](https://docs.grok.com/build/agents-window/mcp) in `mcp.json`. The other servers need no account or register by themselves.
+Sign-in differs per server:
+
+- No account: the docs servers (`allin`, Google Developer Knowledge, SpaceMolt docs).
+- Automatic browser sign-in: Cloudflare. SpaceMolt asks for the game login inside its tools.
+- Own credentials: GitHub and the four Google Cloud servers have no dynamic client registration, so Grok can't register with them; Admiral needs the operator's `ADMIRAL_TOKEN` as a bearer token.
+
+For the last group add the server to your own Grok config, never to this repository. TUI: `grok mcp add --transport http <name> <url> --header 'Authorization: Bearer ${TOKEN}'`, for GitHub also `--header 'X-MCP-Toolsets: …'` with the value from `plugins/github/mcp.json`. Desktop: a server with an [`auth` block](https://docs.grok.com/build/agents-window/mcp) in your `~/.cursor/mcp.json`.
 
 ## Single source of truth
 
