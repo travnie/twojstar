@@ -12,6 +12,7 @@
 - The legacy escape hatch is slated for **complete removal in AGP 10**; the top-level `kotlin {}` block is the forward-compatible form, so migrating now costs nothing later.
 - **Built-in Kotlin:** if a project opts out with `android.builtInKotlin=false`, it must **also** set `android.newDsl=false`. Setting only one is the classic failure — first the `kotlin.android` plugin is rejected, then you get "Compose Compiler Gradle plugin is required," because AGP 9 doesn't auto-supply it when built-in Kotlin is off. With built-in Kotlin off, apply `kotlin.android` and `org.jetbrains.kotlin.plugin.compose` explicitly.
 - **Hilt vs Kotlin metadata:** Hilt's aggregating step reads Kotlin metadata through a bundled reader that lags the compiler. On a fresh Kotlin bump you may need a `resolutionStrategy.force` on `org.jetbrains.kotlin:kotlin-metadata-jvm` matching your Kotlin version, until Hilt ships a newer reader. If Hilt suddenly fails on classes it compiled fine yesterday, this is why.
+- **AGP ↔ KGP:** AGP 9.0–9.5 bundles KGP 2.2.10. AGP 9.6+ defaults to KGP 2.5.0 when the build declares none (floor 2.2.10; lower fails dependency resolution even with `android.builtInKotlin=false`), so declare the KGP version you mean. Opt-outs disappear in AGP 10.
 - **JDK 17 is a deliberate ceiling** for Android compile targets, not a lag. Don't "upgrade" it as housekeeping.
 
 ## AGP 9 migration recipe (from android/skills)

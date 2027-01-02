@@ -6,7 +6,7 @@ license: Apache-2.0
 
 # MCP servers + apps
 
-The spec moved to **2026-07-28** (stateless: no `initialize` handshake, no `Mcp-Session-Id`, `server/discover`, elicitation/sampling via multi-round-trip results, `resultType` on every result). Hosts and SDKs migrate at different speeds — check `mcp-docs` (`/specification/<rev>/changelog.mdx`) and the SDK changelog before writing protocol-level code, and let the official SDK negotiate versions. Platform rules: `claude-ai-docs` (`/connectors/building/*`), `openai-docs` (`/plugins/build/mcp-server`, `/plugins/reference`).
+The spec moved to **2026-07-28** (stateless: no `initialize` handshake, no `Mcp-Session-Id`, `server/discover`, elicitation/sampling via multi-round-trip results, `resultType` on every result). Next release is targeted for 2027-03-30. Hosts and SDKs migrate at different speeds — check `mcp-docs` (`/specification/<rev>/changelog.mdx`) and the SDK changelog before writing protocol-level code, and let the official SDK negotiate versions. Platform rules: `claude-ai-docs` (`/connectors/building/*`), `openai-docs` (`/plugins/build/mcp-server`, `/plugins/reference`).
 
 ## 1. Pick the shape (ask only what the brief doesn't answer)
 
@@ -18,6 +18,7 @@ The spec moved to **2026-07-28** (stateless: no `initialize` handshake, no `Mcp-
 | Private network, must stay unexposed | Claude API / Managed Agents | Remote HTTP behind an **MCP tunnel** (research preview) → `references/ship.md` |
 | Needs pickers, charts, previews in chat | any | **MCP App** = remote server + `ui://` resources → `references/apps.md` |
 | Ships workflows/know-how with the tools | any | **Skills over MCP** (`io.modelcontextprotocol/skills`, SEP-2640) → `references/skills.md` |
+| Must wake the client when something happens | agents | **Events** (`io.modelcontextprotocol/events`; poll/push/webhook). Claude Code v2.1.345+ beta (poll, push; Pro/Max/Ultra, local interactive terminal, servers added to Claude Code, not connectors), ChatGPT webhook; claude.ai not yet. Long jobs → **Tasks** (`…/tasks`; claude.ai and Claude Code). Check `/extensions/client-matrix` |
 
 Remote default: Cloudflare Worker (`cloudflare` skill if installed), unless the project already has a host. On Workers: new servers use `createMcpHandler` from `agents/mcp/server` with an SDK v2 server factory (stateless, no Durable Object); `McpAgent` is deprecated and feature-frozen since Agents SDK 0.20, only for migrating old servers. State lives in KV/D1/DO keyed by user, not by session. Service bindings for same-account Worker calls. Any other server reached by URL (localhost too): the SDK's own Streamable HTTP transport; one the client launches as a subprocess: `stdio`. Official TS SDK v2 = split packages `@modelcontextprotocol/server` (+ `client`, `node`, `express`); `@modelcontextprotocol/sdk` is the v1 line: new code on v2 (docs index `ts.sdk.modelcontextprotocol.io/v2/llms.txt`); migrate v1 projects with `npx @modelcontextprotocol/codemod@latest v1-to-v2 .`, and until then each module uses one API. Python: FastMCP (jlowin's 3.x, not the frozen 1.0 in `mcp`). Versions: use the exact pin a framework's docs require (Cloudflare Agents pins `@modelcontextprotocol/server`); otherwise `npm install <pkg>`, never versions typed from memory.
 
@@ -37,7 +38,7 @@ Wrapping a REST/OpenAPI API: curate, don't mirror every endpoint (`references/to
 
 ## 3. Auth
 
-Prefer: none → OAuth with CIMD (AS metadata advertises `client_id_metadata_document_supported: true` **and** `none` in `token_endpoint_auth_methods_supported`, else Claude falls back to DCR) → DCR. Callback `https://claude.ai/api/mcp/auth_callback`; Claude Code loopback needs port-agnostic `localhost` + `127.0.0.1`. No `client_credentials`; static header credentials are org-owner beta only. Validate token audience (RFC 8707); never pass the user's token upstream. ChatGPT side declares auth in portable `mcp.json` (`extensions.com.openai.auth`). More: `references/ship.md`.
+Prefer: none → OAuth with CIMD (AS metadata advertises `client_id_metadata_document_supported: true` **and** `none` in `token_endpoint_auth_methods_supported`, else Claude falls back to DCR) → DCR. Callback `https://claude.ai/api/mcp/auth_callback`; Claude Code loopback needs port-agnostic `localhost` + `127.0.0.1`. No `client_credentials`. Static header credentials (`authorization`, `x-api-key`, `x-auth-token`; other names need approval) work for custom connectors on every plan: whoever adds the connector enters the key, and on Team/Enterprise all members share it, so never use it to identify a user. Validate token audience (RFC 8707); never pass the user's token upstream. ChatGPT side declares auth in portable `mcp.json` (`extensions.com.openai.auth`). More: `references/ship.md`.
 
 ## 4. Test
 

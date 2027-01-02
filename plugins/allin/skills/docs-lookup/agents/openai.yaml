@@ -53,7 +53,7 @@ dependencies:
       value: "xai-docs"
       description: "xAI and Grok Build docs"
       transport: "streamable_http"
-      url: "https://docs.x.ai/api/mcp"
+      url: "https://docs.grok.com/api/mcp"
     - type: "mcp"
       value: "google-developer"
       description: "Google developer documentation"

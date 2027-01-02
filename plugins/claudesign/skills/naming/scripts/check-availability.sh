@@ -23,84 +23,64 @@ ok()   { echo -e "  ${GREEN}AVAILABLE${NC}  $1"; }
 taken(){ echo -e "  ${RED}TAKEN${NC}      $1"; }
 warn() { echo -e "  ${YELLOW}UNCLEAR${NC}    $1"; }
 
+# 404 = free, 200 = taken. Anything else (proxy 403, rate limit, no network) is not an answer.
+by_status() { # <label> <url>
+  local code
+  code=$(curl -sL --max-time 20 -A "name-availability-check" -o /dev/null -w "%{http_code}" "$2" 2>/dev/null) || code="000"
+  case "$code" in
+    404) ok "$1" ;;
+    200) taken "$1" ;;
+    *)   warn "$1 (HTTP ${code}, check manually)" ;;
+  esac
+}
+
+check_domain() { # <domain>
+  local domain="$1" result
+  if command -v whois &>/dev/null; then
+    result=$(whois "$domain" 2>&1 || true)
+    if grep -qiE "no match|not found|no data found|no entries|status: free" <<<"$result"; then
+      ok "$domain"
+    elif grep -qiE "registrar:|creation date:|created:|registered on|status: active" <<<"$result"; then
+      taken "$domain"
+    else
+      warn "$domain (whois gave no clear answer)"
+    fi
+    return
+  fi
+  case "$domain" in
+    *.com) by_status "$domain" "https://rdap.verisign.com/com/v1/domain/${domain}" ;;
+    *.dev) by_status "$domain" "https://pubapi.registry.google/rdap/domain/${domain}" ;;
+    *)     warn "$domain (no whois here and no RDAP for this TLD, check at a registrar)" ;;
+  esac
+}
+
 echo "Checking availability for: ${NAME}"
 echo "---"
 
 for platform in "${PLATFORMS[@]}"; do
   case "$platform" in
-    domain)
-      for tld in com dev io; do
-        if command -v whois &>/dev/null; then
-          result=$(whois "${NAME}.${tld}" 2>&1 || true)
-          if echo "$result" | grep -qiE "no match|not found|no data found|available|no entries|status: free|domain not found"; then
-            ok "${NAME}.${tld}"
-          else
-            taken "${NAME}.${tld}"
-          fi
-        else
-          code=$(curl -s -o /dev/null -w "%{http_code}" "https://${NAME}.${tld}" 2>/dev/null) || code="000"
-          if [ "$code" = "000" ]; then
-            warn "${NAME}.${tld} (no whois, no HTTP response — may be available)"
-          else
-            taken "${NAME}.${tld} (HTTP ${code} — site is live)"
-          fi
-        fi
-      done
-      ;;
-    npm)
-      result=$(npm view "$NAME" 2>&1 || true)
-      if echo "$result" | grep -qi "not found\|404\|E404"; then
-        ok "npm: ${NAME}"
-      else
-        taken "npm: ${NAME}"
-      fi
-      ;;
-    pypi)
-      code=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/project/${NAME}/" 2>/dev/null) || code="000"
-      if [ "$code" = "404" ]; then
-        ok "PyPI: ${NAME}"
-      else
-        taken "PyPI: ${NAME} (HTTP ${code})"
-      fi
-      ;;
-    github)
-      code=$(curl -s -o /dev/null -w "%{http_code}" "https://github.com/${NAME}" 2>/dev/null) || code="000"
-      if [ "$code" = "404" ]; then
-        ok "GitHub org: ${NAME}"
-      else
-        taken "GitHub org: ${NAME} (HTTP ${code})"
-      fi
-      ;;
-    crates)
-      code=$(curl -s -o /dev/null -w "%{http_code}" "https://crates.io/api/v1/crates/${NAME}" 2>/dev/null) || code="000"
-      if [ "$code" = "404" ]; then
-        ok "crates.io: ${NAME}"
-      else
-        taken "crates.io: ${NAME} (HTTP ${code})"
-      fi
-      ;;
-    rubygems)
-      code=$(curl -s -o /dev/null -w "%{http_code}" "https://rubygems.org/api/v1/gems/${NAME}.json" 2>/dev/null) || code="000"
-      if [ "$code" = "404" ]; then
-        ok "RubyGems: ${NAME}"
-      else
-        taken "RubyGems: ${NAME} (HTTP ${code})"
-      fi
-      ;;
+    domain)   for tld in com dev io; do check_domain "${NAME}.${tld}"; done ;;
+    npm)      by_status "npm: ${NAME}" "https://registry.npmjs.org/${NAME}" ;;
+    pypi)     by_status "PyPI: ${NAME}" "https://pypi.org/pypi/${NAME}/json" ;;
+    github)   by_status "GitHub org/user: ${NAME}" "https://github.com/${NAME}" ;;
+    crates)   by_status "crates.io: ${NAME}" "https://crates.io/api/v1/crates/${NAME}" ;;
+    rubygems) by_status "RubyGems: ${NAME}" "https://rubygems.org/api/v1/gems/${NAME}.json" ;;
     wp)
-      result=$(curl -s "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=${NAME}" 2>/dev/null) || result="error"
-      if echo "$result" | grep -qi "not found"; then
+      result=$(curl -s --max-time 20 "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=${NAME}" 2>/dev/null) || result=""
+      if grep -qi "plugin not found" <<<"$result"; then
         ok "WP plugin: ${NAME}"
-      else
+      elif grep -q '"slug"' <<<"$result"; then
         taken "WP plugin: ${NAME}"
+      else
+        warn "WP plugin: ${NAME} (no answer, check manually)"
       fi
       ;;
     telegram)
-      body=$(curl -sL "https://t.me/${NAME}" 2>/dev/null) || body=""
-      if echo "$body" | grep -q "tgme_page_title"; then
+      body=$(curl -sL --max-time 20 "https://t.me/${NAME}" 2>/dev/null) || body=""
+      if grep -q "tgme_page_title" <<<"$body"; then
         taken "Telegram: @${NAME}"
       else
-        warn "Telegram: @${NAME} (no public profile found — may be available, verify in app)"
+        warn "Telegram: @${NAME} (no public profile seen, verify in the app)"
       fi
       ;;
     *)
@@ -110,4 +90,4 @@ for platform in "${PLATFORMS[@]}"; do
 done
 
 echo "---"
-echo "Note: automated checks can give false positives. Always verify manually before committing."
+echo "UNCLEAR is not an answer: verify it another way. Verify AVAILABLE too before committing to a name."

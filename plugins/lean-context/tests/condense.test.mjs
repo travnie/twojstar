@@ -215,6 +215,12 @@ test('a cut quoted block keeps its quote prefix', () => {
   assert.match(output[0].text, /\n> … \[code cut\]\n> ```\n/)
 })
 
+test('a result saved to a file is left whole', () => {
+  const event = docs(4, 20000)
+  assert.ok(transform(event))
+  assert.equal(transform({ ...event, tool_input: { _save_result_to_file: true } }), undefined)
+})
+
 test('no cut leaves half a character', () => {
   const emoji = 'a' + '😀'.repeat(1000)
   assert.ok(condense(emoji, 200).isWellFormed())

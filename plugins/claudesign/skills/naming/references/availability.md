@@ -82,7 +82,7 @@ Focus availability effort on platform-specific checks where the exact name may a
 
 **Package registries:**
 - **npm:** `npm view [name]` or check npmjs.com/package/[name]
-- **PyPI:** pypi.org/project/[name]
+- **PyPI:** pypi.org/pypi/[name]/json
 - **crates.io:** crates.io/crates/[name]
 - **Go modules:** pkg.go.dev/[name]
 - **RubyGems:** rubygems.org/gems/[name]
@@ -266,11 +266,11 @@ whois ${NAME}.io | grep -i "no match\|not found"
 
 # GitHub org check
 curl -s -o /dev/null -w "%{http_code}" https://github.com/${NAME}
-# 404 = available, 200 = taken
+# 404 = available, 200 = taken, anything else (403 behind a proxy) = unclear
 
 # npm check
 npm view ${NAME} 2>&1 | grep -i "not found"
 # "not found" = available
 ```
 
-Note: Automate for speed but always verify manually before committing. Automated checks can give false positives.
+Note: Automate for speed but always verify manually before committing. Automated checks can give false positives. `scripts/check-availability.sh` does all of this and marks unanswered checks UNCLEAR.

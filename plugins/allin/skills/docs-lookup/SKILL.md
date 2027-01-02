@@ -27,7 +27,7 @@ Bundled with this plugin, public and authless:
 | `mcp-docs` — modelcontextprotocol.io | MCP spec revisions and changelogs, SDKs, extensions (Apps, Skills), Inspector |
 | `acp-docs` — agentclientprotocol.com | Agent Client Protocol (editor ↔ coding agent): protocol v1/v2 and migration, sessions, tool calls, terminals, transports, libraries (TS, Python, Rust, Kotlin, Java), ACP registry, RFDs |
 | `openai-docs` — developers.openai.com | OpenAI API, Codex, ChatGPT apps/plugins, Agent Plugins manifest, Apps SDK |
-| `xai-docs` — docs.x.ai | Grok Build (plugins, skills, hooks, MCP, CLI) and the xAI API. Tools: `search_docs`, `get_doc_page` (slug), `list_doc_pages` |
+| `xai-docs` — docs.grok.com (docs.x.ai and cursor.com/docs redirect there) | Grok Build and the xAI API. Tools: `search_docs`, `get_doc_page` (slug), `list_doc_pages`. Two surfaces: TUI `build/features/*`; desktop app (Agents Window, formerly Cursor) `build/agents-window/*`, which search and list leave out: open by slug (`build/agents-window/plugins`, `…/skills`, `…/mcp`, `…/hooks`, `…/reference/plugins`) and follow links |
 | `mdn-docs` — mcp.mdn.mozilla.net (Mozilla, experimental) | Web platform: HTML, CSS, JavaScript, Web APIs, HTTP, and browser support. Tools: `search`, `get-doc` (path such as `/en-US/docs/Web/API/Headers`), `get-compat` (BCD key such as `api.fetch`) |
 | `google-developer` — developerknowledge.googleapis.com | Google developer docs: Android, Chrome, Firebase, Flutter, Gemini API `ai.google.dev`, Gemini CLI, ADK, Genkit, Google Cloud. Tools: `search_documents` (2–5 keywords), `get_documents` (use returned names unchanged). `answer_query` is rejected anonymously: search, then fetch and synthesize |
 
@@ -41,5 +41,6 @@ documentation supersedes bundled snapshots for volatile requirements.
 
 1. Pick the server by product, not by keyword ("Claude Code hooks" → `claude-code-docs`, not `claude-ai-docs`). Unsure → search two in parallel.
 2. Search with the product's own terms, then **read the full page** (`query_docs_filesystem…` `cat /path.mdx`, `fetch_openai_doc`, `get_doc_page`). Snippets drop the caveat that matters.
+   Tool offers `_save_result_to_file` (claude.ai chat adds it to connector tools)? Set it for whole pages, specs and logs, then `grep`/`sed` the file instead of loading it all.
 3. Use the page's documented facts only (see the data rule above): answer from them, or build to them. Quote exact names (flags, keys, events) as written; say which version/date the page states when it has one.
 4. Answers end with the page URL(s); while building, cite the URL in a code comment or commit only where a non-obvious choice depends on it. Docs silent or contradictory → say so; don't fill the gap from memory.

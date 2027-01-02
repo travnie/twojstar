@@ -2,7 +2,9 @@
 
 ## Webhooks
 
-Fetch https://developers.cloudflare.com/agents/communication-channels/webhooks/index.md for complete documentation.
+Follow the Quick start in the
+[Webhooks documentation](https://developers.cloudflare.com/agents/agent-class/communication-channels/webhooks/index.md)
+to verify and route external webhooks to agent instances.
 
 Verify the webhook before choosing the agent instance. Derive the routing key from authenticated payload data, not from an unrelated URL segment:
 
@@ -61,7 +63,7 @@ export class MyAgent extends Agent<Env, State> {
 
 ## Push Notifications
 
-Fetch https://developers.cloudflare.com/agents/communication-channels/webhooks/push-notifications/index.md for complete documentation.
+Fetch https://developers.cloudflare.com/agents/agent-class/communication-channels/webhooks/push-notifications/index.md for complete documentation.
 
 Web Push via VAPID from agents. Store subscriptions in agent state, send via `web-push`.
 

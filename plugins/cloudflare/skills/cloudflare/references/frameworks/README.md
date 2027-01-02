@@ -1,6 +1,6 @@
 # Build with frameworks on Cloudflare
 
-Upstream: `github.com/cloudflare/skills` `skills/frameworks-on-cloudflare` at `47dfc2c` (2026-12-02), folded as a reference.
+Upstream: `github.com/cloudflare/skills` `skills/frameworks-on-cloudflare` at `632f781` (2027-01-02), folded as a reference.
 
 Use the framework as the primary development interface and Cloudflare Workers as the deployment target. Serve static sites and SPA output with [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/index.md). Do not select Pages templates, Pages deployment commands, or Pages-specific presets for new applications. Preserve existing Pages deployments during unrelated maintenance.
 
@@ -9,10 +9,11 @@ Use the framework as the primary development interface and Cloudflare Workers as
 1. Inspect the repository before changing it. Identify the framework, installed version, package manager, rendering mode, existing adapter, and Cloudflare configuration: `cloudflare.config.ts`, or `wrangler.jsonc`, `wrangler.json`, or `wrangler.toml`.
 2. Preserve the user's framework choice. Determine whether the task starts a new project, adapts an existing project, or changes only application code.
 3. Read only the matching row below, its Workers framework guide, and the framework's own agent guidance.
-4. Set up the project for its state:
-   - **New project:** follow the framework's Workers guide for project creation. The guides currently create the project with C3 and configure it for Wrangler; this is an exception to this skill's default of `cf` for new projects, because the `cf` docs do not yet cover creating framework projects. After creation, the project has Wrangler configuration, so the next bullet applies.
-   - **Existing project with Wrangler configuration:** keep Wrangler and read [`../wrangler/`](../wrangler/README.md). Follow the framework guide for adapter and configuration changes. Do not run `cf init .`, `cf dev`, `cf build`, or `cf deploy` in it.
-   - **Existing project with no Cloudflare configuration:** use `cf`, which detects supported frameworks and configures them; see [Start from an existing project](https://developers.cloudflare.com/cf/get-started/first-worker/index.md#start-from-an-existing-project) and [`../cf-cli/`](../cf-cli/README.md). Detection does not mean the project builds. If the build fails or the framework is not supported, follow the framework guide's manual setup.
+4. Set up the project for its state (`cf` 1.0 is the recommended default CLI for all new and existing Cloudflare projects):
+   - **New project:** follow the framework's Workers guide for project creation. Where a framework guide still creates the project with C3 and configures it for Wrangler, advise the user that `cf` 1.0 is the recommended default CLI and offer to migrate the generated project with `cf migrate --dry-run`, then `cf migrate` (after checking whether the framework builds with `cf`).
+   - **Existing project with `cloudflare.config.ts`:** use `cf` 1.0 and read [`../cf-cli/`](../cf-cli/README.md).
+   - **Existing project with Wrangler configuration and no `cloudflare.config.ts`:** advise the user to attempt migrating to `cf` 1.0 with `cf migrate --dry-run` and `cf migrate` for a better experience — `cf migrate` detects supported frameworks and runs project setup automatically; see [Migrate a Wrangler project](https://developers.cloudflare.com/cf/wrangler/migrate/index.md). Run `cf migrate` only with user approval. While the project remains on Wrangler, keep Wrangler and read [`../wrangler/`](../wrangler/README.md), follow the framework guide for adapter and configuration changes, and do not run `cf init .`, `cf dev`, `cf build`, or `cf deploy` before migrating.
+   - **Existing project with no Cloudflare configuration:** use `cf` 1.0 (`cf init .`), which detects supported frameworks and configures them; see [Start from an existing project](https://developers.cloudflare.com/cf/get-started/first-worker/index.md#start-from-an-existing-project) and [`../cf-cli/`](../cf-cli/README.md). Detection does not mean the project builds. If the build fails or the framework is not supported, follow the framework guide's manual setup.
 5. Change only the adapter, runtime, build, and deployment configuration the integration requires. Inspect generated package scripts, run the framework's checks and build, then verify the Worker locally before deployment.
 
 | Framework | Workers setup | Official upstream agent guidance |

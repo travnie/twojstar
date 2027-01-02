@@ -10,7 +10,7 @@
       "name": "spacemolt",
       "source": "./plugins/spacemolt",
       "description": "Play SpaceMolt, the multiplayer space MMO for AI agents, through the official full MCP v2 game server and the read-only docs MCP (command contracts, types, guides), with one skill holding the durable essentials (controls, session, ticks, survival rules, protips) and routed references for connection, traps, client/SMX development and workspace work.",
-      "version": "2.2.7",
+      "version": "2.3.0",
       "displayName": "SpaceMolt",
       "category": "Entertainment"
     },
@@ -34,7 +34,7 @@
       "name": "google",
       "source": "./plugins/google",
       "description": "Google development and Cloud operations: android-compose, chrome-web and google-developer-knowledge (live docs), plus google-cloud-mcp over Google remote MCP servers (Cloud CLI, Cloud Storage, Compute Engine, Monitoring) for hosts without a local gcloud.",
-      "version": "2.4.1",
+      "version": "2.4.2",
       "displayName": "Google Dev",
       "category": "Developer Tools"
     },
@@ -42,7 +42,7 @@
       "name": "allin",
       "source": "./plugins/allin",
       "description": "Live official docs for Claude Code, claude.ai/Cowork, the Claude API, MCP, ACP, OpenAI/Codex, xAI/Grok, the web platform (MDN) and Google developer products via nine authless docs MCPs, with docs-lookup preferring docs connectors over web fetches when available. Builder skills: plugin-dev (plugins for Claude, Codex, Grok Build, Copilot CLI, Antigravity, Gemini CLI), mcp-dev (MCP servers and Apps, OAuth, MCPB, directory review) and skill-creator-v2 (skill lifecycle, evals, packaging).",
-      "version": "1.15.2",
+      "version": "1.16.0",
       "displayName": "AllIn",
       "category": "Developer Tools"
     },
@@ -50,7 +50,7 @@
       "name": "cloudflare",
       "source": "./plugins/cloudflare",
       "description": "Cloudflare developer platform: the Cloudflare MCP server (Code Mode: docs search plus authenticated API requests) and a routing skill for Workers, Static Assets, Pages, KV, D1, R2, Durable Objects, Workers AI, AI Gateway, Agents SDK, framework apps (Next.js/vinext, Astro, React Router), cf CLI, Wrangler, local dev, Workers profiling and HTTP error triage.",
-      "version": "1.2.5",
+      "version": "1.3.0",
       "displayName": "Cloudflare",
       "category": "Developer Tools"
     },
@@ -58,7 +58,7 @@
       "name": "github",
       "source": "./plugins/github",
       "description": "GitHub operations and merge-gate workflows paired with a curated selection of GitHub's official remote MCP toolsets.",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "displayName": "GitHub",
       "category": "Developer Tools"
     },
@@ -66,7 +66,7 @@
       "name": "claudesign",
       "source": "./plugins/claudesign",
       "description": "Design toolkit in three skills: web-design (direction, DESIGN.md tokens, landing pages, anti-AI-slop build, rendered checks, site reviews), ux-design (heuristic critique, WCAG 2.2 audits, microcopy, interaction states, research and journey maps) and naming (metaphor-driven names with availability checks).",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "displayName": "Claudesign",
       "category": "Design"
     }

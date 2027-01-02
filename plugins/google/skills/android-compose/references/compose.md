@@ -27,6 +27,8 @@ Never add `android:configChanges` or `android:screenOrientation` to dodge recrea
 Keyboard shortcuts, tooltips, custom pointer icons and tabletop posture are part of the upstream adaptive workflow now; pull the current guide via live docs when the task targets ChromeOS/desktop windows or foldables. Don't add them to a phone-only change.
 
 ## Compose Styles
+Material 2 → 3: follow upstream `jetpack-compose/migration/compose-m2-to-m3-migration` (fetch it; not condensed here).
+
 Upstream withdrew its Styles skill (2026-10). `androidx.compose.foundation.style` was alpha; treat any Styles work as live-docs-only and don't introduce it unasked.
 
 Source (reviewed snapshot): https://github.com/android/skills/tree/6daa53ef27fa2aa87827d183a85c06cedceca833/jetpack-compose

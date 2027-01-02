@@ -15,11 +15,14 @@ Live state and current official help beat this short checklist. Consult [officia
 - A client timeout or interrupted long poll does **not** undo travel, jump or other accepted work. Read status/queue before retrying.
 - `attack` **starts/joins ongoing combat**; it is not a shot-per-call button. Don't re-issue it: read battle status each tick and change stance or target there. Faction allies can be called in. Escape can be blocked by tackle. `default_stance` (if exposed) sets opening posture for involuntary future fights; it changes ship state even though not tick-limited.
 - `get_nearby` lists at most 50 players; `total_players` is the full count.
+- Stranded: `distress_signal` `tow` calls a Salvage Authority tug (fee grows with distance and hazard, waived when you are nearly broke; `help` has the current price), arrives within minutes. Other distress types only post a rescue mission someone may take.
 - A fleet member that is not the leader can't `distress_signal tow` (`in_fleet`): leave the fleet first.
 - `switch_ship` works at any station storing the ship, shipyard or not.
 - Docking needs a station at your POI and access. Stations under attack may shut docking; an empty fuel tank while docked still needs refueling.
 - `get_notifications` may **consume** notifications. Use `clear=false` only if the connected tool exposes it. Do not discard unread events.
-- Drones use persistent scripts and continue acting each tick after deployment; their load/bandwidth and damage constraints still matter. Never assume drones dock with you.
+- `cargo scan` (`scan` with `mode=cargo`) works mid-battle; the target is told.
+- Passengers are only generated for stations with public docking.
+- Drones use persistent scripts and continue acting each tick after deployment; their load/bandwidth and damage constraints still matter. Never assume drones dock with you. Scout scripts can `SUBSCRIBE` to presence at their POI instead of looping `SCAN` (updates carry `drone_id`).
 - Crafting/production and shipments can continue asynchronously. Undocked field workshops use cargo and pause during pilot actions, transit or battle. Check job, storage and mission status before ordering a duplicate.
 - Captured hulls are not instantly yours at a garage. Boarding trades combat safety for a separate prize recovery and crew/fuel problem.
 - Markets, mission rewards, police levels, module requirements, fuel costs and prices are dynamic. Read live state and catalog rather than trusting an old route or guide.

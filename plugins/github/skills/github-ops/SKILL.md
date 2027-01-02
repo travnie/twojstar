@@ -33,7 +33,8 @@ If an Actions workflow already covers the job (build, lint, tests, generators, d
 - **Repo scope:** only repositories attached to the session (an `add_repo`-style tool; request write/push access for API writes). Unattached → 403 `GitHub access to this repository is not enabled for this session`. Public repos still clone without attaching. Dot-named repos (`owner/.github`) may not attach; use the MCP connector for those.
 - **Clone:** `git clone --depth 1 https://github.com/OWNER/REPO`, one at a time, with a long timeout. Concurrent git operations per repo are capped: on 429 wait and retry once. Before pushing from a shallow clone, fetch the default branch (`git fetch origin "$(gh api repos/OWNER/REPO --jq .default_branch)"`), or the push can fail with 413.
 - **GraphQL is blocked**, so `gh pr view/create/edit/merge/list/checks`, `gh repo list` and `gh release list` fail with 403. Use REST: `gh api repos/OWNER/REPO/...`. Proxy-only REST routes replace the GraphQL-only parts: `GET .../pulls/N/ccr/review_threads`, `POST .../pulls/N/ccr/comments/ID/resolve` (`/unresolve`), `PUT|DELETE .../pulls/N/ccr/auto_merge`, `POST .../pulls/N/ccr/ready_for_review`, `POST .../pulls/N/ccr/convert_to_draft`.
-- **Also blocked:** search endpoints (use MCP `search_*`), Actions secrets (the user sets them in the UI), branch deletion (ask the user; so don't push scratch branches).
+- **Search works:** `gh api 'search/code?q=repo:O/R+term'`, `search/issues`, `search/repositories` (verified 2027-01-02; were blocked before), as do MCP `search_*`.
+- **Also blocked:** `users/NAME`, `advisories` and most other non-repo paths (`user` works), Actions secrets (the user sets them in the UI), branch deletion (ask the user; so don't push scratch branches).
 - **Works here** (unlike the working-branch limit in Claude Code cloud sessions above): `git push` to any new branch, `gh run list`, `gh run view ID --log-failed`, REST reads of pulls, reviews, comments, check runs and `rules/branches/BASE`, `POST .../pulls` to open a PR, `PUT .../pulls/N/merge`.
 
 **No checkout** — claude.ai chat, or a repo you are not going to clone: use the MCP tools as described below; reach for `gh` only if a token actually exists (auth check below).
@@ -68,7 +69,7 @@ The one rule that bites: **`create_or_update_file` requires the current blob SHA
 
 **Prefer `push_files` whenever more than one file changes together** — it lands them in a single atomic commit and needs no SHA. This is the right tool for lockstep edits (two files that must agree, e.g. a config mirrored across a worker and a generator): one commit, no half-applied state, no SHA juggling.
 
-Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments; `resolve_thread`/`unresolve_thread` methods take the `PRRT_…` id from `pull_request_read(get_review_comments)`), `get_latest_release`/`list_releases`, `update_dependabot_alert`/`update_code_scanning_alert` (open/dismissed; dismissal needs a reason), `update_secret_scanning_alert` (open/resolved; resolution needs a reason), `list_code_quality_findings`. Toolsets vary by server version and connector URL: go by the live tool list. `search_code` is repo-wide and fast; reach for it before cloning to grep.
+Other MCP tools: `create_branch`, `delete_file`, `merge_pull_request`, `pull_request_review_write` (+ `add_comment_to_pending_review` for inline comments; `resolve_thread`/`unresolve_thread` methods take the `PRRT_…` id from `pull_request_read(get_review_comments)`), `get_latest_release`/`list_releases`, `update_dependabot_alert`/`update_code_scanning_alert` (open/dismissed; dismissal needs a reason), `update_secret_scanning_alert` (open/resolved; resolution needs a reason), `list_code_quality_findings`, `get_file_blame` (who last touched a line, no clone). The security and quality ones need their own toolsets, which this plugin's default selection leaves out. In claude.ai chat set `_save_result_to_file` on logs, diffs and big file reads and `grep` the file. Toolsets vary by server version and connector URL: go by the live tool list. `search_code` is repo-wide and fast; reach for it before cloning to grep.
 
 ## gh path: auth and install
 
@@ -143,7 +144,7 @@ The parts that are non-obvious or that bite:
 
 Dependabot may ignore commands posted by bot accounts; if one gets no response, ask the user to post it.
 
-To vet a bump before merging, MCP `check_dependency_vulnerabilities` takes a dependency list and returns advisories with fixed versions — pair it with `list_commits`/the PR diff rather than trusting the changelog link.
+To vet a bump before merging, read `gh api --paginate 'advisories?ecosystem=npm&affects=PKG@VERSION'` where global endpoints are reachable, or the Dependabot PR body's advisory list — pair it with `list_commits`/the PR diff rather than trusting the changelog link.
 
 ## Gotchas
 

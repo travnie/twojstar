@@ -8,7 +8,8 @@
 | `oauth_cimd` | supported; chosen only when AS metadata advertises CIMD support + `none` token auth method |
 | `oauth_dcr` | supported; fallback; registers a client per connection |
 | Anthropic-held client creds | partner gives client id/secret, consent-gated (contact Anthropic) |
-| `static_headers` | beta, limited orgs; org Owner enters key once |
+| `static_headers` | custom connectors on all plans (Free to Enterprise); the person adding it enters the key, on Team/Enterprise an Owner does for everyone |
+| custom URL / client creds entered at connect time | contact `mcp-review@anthropic.com` |
 | `client_credentials` (M2M) | not supported |
 
 Server side: RFC 8414 AS metadata + protected-resource metadata, validate audience, refresh tokens, no token passthrough. SDK helpers (`mcpAuthRouter`, `bearerAuth`, proxy provider) or a host that runs the AS (Cloudflare `workers-oauth-provider`). Token storage: stateless remote → none; MCPB/local → OS keychain, never plaintext.

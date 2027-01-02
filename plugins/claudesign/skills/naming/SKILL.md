@@ -108,13 +108,13 @@ Do this before any domain or platform checks — it's the most common kill reaso
 
 **Dictionary word shortcut:** If a candidate is a common English dictionary word (single word, commonly known), skip exact-match TLD checks (`.com`, `.dev`, `.io`, `.app`, `.co`) — they are taken. Go directly to prefix variants (`get[name].com`, `use[name].com`), suffix variants (`[name]dev.com`, `[name]guide.com`), and alternative TLDs (`.site`, `.sh`). Only run exact-match TLD checks for invented words, uncommon words, or compound names.
 
-**Use the bundled availability script** for fast batch checking. It's plain, dependency-light bash — no `${CLAUDE_SKILL_DIR}` needed; run it by the path this skill is mounted at (in claude.ai chat that's normally under `/mnt/skills/`, e.g. `/mnt/skills/plugins/naming/`; in Claude Code it's wherever the skill directory lives):
+**Use the bundled availability script** for fast batch checking. Plain bash + `curl`; run it from this skill's base directory (printed when the skill loads):
 
 ```bash
-bash /mnt/skills/plugins/naming/scripts/check-availability.sh [name] domain npm github pypi telegram
+bash <skill base dir>/scripts/check-availability.sh [name] domain npm github pypi telegram
 ```
 
-Pass only the platforms relevant to the naming brief. Run it for each surviving semifinalist. The script checks domain (`whois` for `.com`/`.dev`/`.io`, falling back to a plain HTTP check if `whois` isn't installed — common in claude.ai's sandbox), npm, PyPI, GitHub org, crates.io, RubyGems, WP plugin slug, and Telegram.
+Pass only the platforms relevant to the naming brief. Run it for each surviving semifinalist. It answers AVAILABLE, TAKEN or UNCLEAR. UNCLEAR means the service refused or didn't answer (sandbox proxies block GitHub pages and most RDAP hosts): check that one by web search or ask the user, never report it as taken or free. Covers domain (`whois`, else registry RDAP for `.com`/`.dev`, `.io` only with `whois`), npm, PyPI, GitHub org, crates.io, RubyGems, WP plugin slug, and Telegram.
 
 **For checks the script doesn't cover** (app stores, social handles), use web search.
 
@@ -123,7 +123,7 @@ Pass only the platforms relevant to the naming brief. Run it for each surviving 
 **3. Domain checks (Bash — whois):**
 - At minimum check `.com` and the most relevant TLD for the product type
 - Bash: `whois [name].com 2>&1 | grep -iE "no match|not found|no data found|available"` — match = available
-- If whois is not installed or fails, fall back to: `curl -s -o /dev/null -w "%{http_code}" https://[name].com` — but note this only checks if a site is live, not domain registration
+- No whois → registry RDAP: `curl -s -o /dev/null -w "%{http_code}" https://rdap.verisign.com/com/v1/domain/[name].com` (`.dev`/`.app`: `https://pubapi.registry.google/rdap/domain/[name].[tld]`) — 200 = registered, 404 = free, else unclear. `.io` has no RDAP: registrar search. A dead website proves nothing
 - If exact `.com` is taken, also check prefix variants: `whois get[name].com`, `whois use[name].com`
 
 **4. Platform-specific checks (based on naming brief):**
@@ -133,13 +133,13 @@ Run whichever of these the naming brief requires:
 | Platform | How to check |
 | -------- | ----------- |
 | **npm** | Bash: `npm view [name] 2>&1` — "not found" = available |
-| **PyPI** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://pypi.org/project/[name]/` — 404 = available |
-| **GitHub org** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://github.com/[name]` — 404 = available |
+| **PyPI** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://pypi.org/pypi/[name]/json` — 404 = available (the project page answers 200 for any name) |
+| **GitHub org** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://github.com/[name]` — 404 = available, 200 = taken, 403 = blocked by a sandbox proxy; then GitHub MCP `search_users` `user:[name]` |
 | **GitHub repo** | Bash: `git ls-remote https://github.com/[org]/[name] HEAD 2>&1` — `could not read Username` = no public repo (free or private). `gh repo view` fails in the chat sandbox (repo-scoped proxy) — don't use it there |
-| **crates.io** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://crates.io/api/v1/crates/[name]` — 404 = available |
+| **crates.io** | Bash: `curl -s -A "name-check" -o /dev/null -w "%{http_code}" https://crates.io/api/v1/crates/[name]` — 404 = available (403 without a User-Agent) |
 | **RubyGems** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://rubygems.org/api/v1/gems/[name].json` — 404 = available |
 | **WP plugin slug** | Bash: `curl -s "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=[name]"` — `"Plugin not found"` in response = available |
-| **Telegram** | Bash: `curl -s -o /dev/null -w "%{http_code}" https://t.me/[name]` — 404 = available |
+| **Telegram** | Bash: `curl -fsSL https://t.me/[name]` — `tgme_page_title` in the page = taken; page without it = no public profile, verify in the app; curl error = unclear |
 | **App stores** | Web search: `"[name]" site:apps.apple.com` or `"[name]" site:play.google.com` |
 | **Social handles** | Web search: `site:x.com/[name]`, `site:instagram.com/[name]` |
 

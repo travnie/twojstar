@@ -1,6 +1,6 @@
 {
   "name": "allin",
-  "version": "1.15.2",
+  "version": "1.16.0",
   "description": "Live official docs for Claude Code, claude.ai/Cowork, the Claude API, MCP, ACP, OpenAI/Codex, xAI/Grok, the web platform (MDN) and Google developer products via nine authless docs MCPs, with docs-lookup preferring docs connectors over web fetches when available. Builder skills: plugin-dev (plugins for Claude, Codex, Grok Build, Copilot CLI, Antigravity, Gemini CLI), mcp-dev (MCP servers and Apps, OAuth, MCPB, directory review) and skill-creator-v2 (skill lifecycle, evals, packaging).",
   "author": {
     "name": "travnie",
@@ -22,6 +22,7 @@
     "codex",
     "docs",
     "grok",
+    "cursor",
     "copilot",
     "antigravity",
     "gemini-cli"
@@ -54,7 +55,7 @@
     },
     "xai-docs": {
       "type": "http",
-      "url": "https://docs.x.ai/api/mcp"
+      "url": "https://docs.grok.com/api/mcp"
     },
     "acp-docs": {
       "type": "http",
