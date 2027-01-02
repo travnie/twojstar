@@ -28,7 +28,7 @@ Plugin MCPs are declared in each plugin's generated `.claude-plugin/plugin.json`
 
 ## Install in claude.ai
 
-Customize → Plugins → Add → Add marketplace → `travnie/twojstar`. Installed plugins then follow the repository; no ZIP uploads. Connect each MCP server once.
+Customize → Plugins → Add → Add marketplace → `travnie/twojstar`, then add the plugins you want from it. Installed plugins then follow the repository; no ZIP uploads. Connect each MCP server once.
 
 ## Install in Grok Build
 
@@ -40,7 +40,9 @@ grok plugin install allin@twojstar --trust
 grok inspect --json   # provides.mcpServers must not be 0 for a plugin with MCPs
 ```
 
-Desktop app (Agents Window, formerly Cursor): Customize → From GitHub Repository → `travnie/twojstar`.
+Desktop app (Agents Window, formerly Cursor): Customize → From GitHub Repository → `https://github.com/travnie/twojstar`, then install the plugins from the imported marketplace. Written from the docs, not tested in the app.
+
+GitHub and the four Google Cloud servers don't support dynamic client registration, so Grok's automatic sign-in can't register with them; their tools stay unavailable until you add your own credentials. TUI: `grok mcp add --transport http <name> <url> --header 'Authorization: Bearer ${TOKEN}'` (short-lived token for Google). Desktop: an [`auth` block with your OAuth client](https://docs.grok.com/build/agents-window/mcp) in `mcp.json`. The other servers need no account or register by themselves.
 
 ## Single source of truth
 
@@ -49,7 +51,7 @@ Desktop app (Agents Window, formerly Cursor): Customize → From GitHub Reposito
 - `*/mcp.json`: remote MCP endpoint URLs
 - `*/skills/`: original bundled skills
 - `*/branding.json`: explicit plugin/MCP/skill image slots; checked against native icon fields
-- `.cursor-plugin/marketplace.json`, `*/.cursor-plugin/plugin.json` and `*/.mcp.json`: **generated Grok Build adapters**, do not edit.
+- `.cursor-plugin/marketplace.json`, `*/.cursor-plugin/plugin.json` and, for plugins with MCP servers, `*/.mcp.json`: **generated Grok Build adapters**, do not edit.
 - `.claude-plugin/marketplace.json` and `*/.claude-plugin/plugin.json`: **generated Claude adapters**, do not edit; the per-plugin manifest carries the icon, listing URLs and inline MCP servers that Anthropic's directory reads.
 - `docs/plugins/{SUPPORT,PRIVACY,TERMS}.md`: listing pages linked from every manifest
 

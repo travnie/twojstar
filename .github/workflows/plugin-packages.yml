@@ -4,8 +4,11 @@ on:
   pull_request:
     paths:
       - "plugins/**"
-      - ".claude-plugin/**"
-      - ".cursor-plugin/**"
+      - "**/.claude-plugin/**"
+      - "**/.cursor-plugin/**"
+      - "spacemolt/admiral/plugin.json"
+      - "spacemolt/admiral/mcp.json"
+      - "spacemolt/admiral/.mcp.json"
       - "benches/docbench/plugin/**"
       - "spacemolt/scripts/package_plugin.py"
       - "spacemolt/scripts/test_plugin_package.py"
@@ -15,8 +18,11 @@ on:
     branches: [main]
     paths:
       - "plugins/**"
-      - ".claude-plugin/**"
-      - ".cursor-plugin/**"
+      - "**/.claude-plugin/**"
+      - "**/.cursor-plugin/**"
+      - "spacemolt/admiral/plugin.json"
+      - "spacemolt/admiral/mcp.json"
+      - "spacemolt/admiral/.mcp.json"
       - "benches/docbench/plugin/**"
       - "spacemolt/scripts/package_plugin.py"
       - "spacemolt/scripts/test_plugin_package.py"

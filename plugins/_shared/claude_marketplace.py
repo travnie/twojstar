@@ -78,6 +78,13 @@ def cursor_manifest(portable: dict, category: str, servers: dict[str, dict]) -> 
     return manifest
 
 
+def leftovers(manifests: dict[Path, dict]) -> list[Path]:
+    """Generated .mcp.json of plugins that no longer declare servers; Grok would keep loading them."""
+    roots = {path.parents[1] for path in manifests if path.parent.name == ".claude-plugin"}
+    return sorted(root / ".mcp.json" for root in roots
+                  if root / ".mcp.json" not in manifests and (root / ".mcp.json").exists())
+
+
 def catalog() -> tuple[dict, dict[Path, dict]]:
     codex = json.loads(SOURCE.read_text(encoding="utf-8"))
     result = {
@@ -169,7 +176,7 @@ def main() -> int:
     rendered = {path: json.dumps(data, indent=2, ensure_ascii=False) + "\n" for path, data in outputs.items()}
     if args.check:
         stale = [path for path, text in rendered.items()
-                 if not path.is_file() or path.read_text(encoding="utf-8") != text]
+                 if not path.is_file() or path.read_text(encoding="utf-8") != text] + leftovers(manifests)
         if stale:
             for path in stale:
                 print(f"stale: {path.relative_to(ROOT)}")
@@ -181,6 +188,9 @@ def main() -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         print(f"Updated {path.relative_to(ROOT)}")
+    for path in leftovers(manifests):
+        path.unlink()
+        print(f"Removed {path.relative_to(ROOT)}")
     return 0
 
 
