@@ -173,11 +173,12 @@ export function lyrics3v2Tag() {
   return Buffer.from(body + String(body.length).padStart(6, "0") + "LYRICS200");
 }
 
-export function footerId3Tag() {
-  const header = Buffer.from([73, 68, 51, 4, 0, 16, 0, 0, 0, 0]);
+export function footerId3Tag({ payload = Buffer.alloc(0) } = {}) {
+  const size = payload.length;
+  const header = Buffer.from([73, 68, 51, 4, 0, 16, (size >>> 21) & 127, (size >>> 14) & 127, (size >>> 7) & 127, size & 127]);
   const footer = Buffer.from(header);
   footer.write("3DI");
-  return Buffer.concat([header, footer]);
+  return Buffer.concat([header, payload, footer]);
 }
 
 export const mp3TaggedFixture = {
