@@ -281,14 +281,16 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 
 22. **MP3 protected-region CRC and VBRI.** CRC-16 of protected header bits/side info for MPEG-1/2/2.5 Layer III; protected-frame coverage and first mismatch offset. VBRI v1 index/TOC bounds, complete-chain comparison; LAME protected Xing/Info supported. No main-data verification.
 
-23. **AAC/ADTS and MP4/M4A structural checks.** ADTS frame extents/configuration and declared blocks, ISO BMFF bounded box walk and classic sample table counts/chunk ranges with proven local references. No AAC CRC, fragment sample mapping or payload verification. See [AAC/MP4 evaluation](#aacmp4-integrity-evaluation-2026-12-31).
+23. **AAC/ADTS and MP4/M4A structural checks.** ADTS frame extents/configuration and declared blocks, ISO BMFF bounded box walk and classic sample table counts/chunk ranges with proven local references. No AAC CRC or payload verification. See [AAC/MP4 evaluation](#aacmp4-integrity-evaluation-2026-12-31).
+
+24. **Fragmented MP4 run bounds.** Resolve local track/sample description, `trex`/`tfhd` defaults, signed `trun` offsets, explicit/moof-relative/known inherited bases, and sample-size sums. Check nonempty runs within a single `mdat`; bounded metadata-only scan. Unknown/ambiguous references, bases and sizes remain unverified.
 
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
 - Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
-- Extend structural checks: MP3 main-data diagnostics, additional tag bounds, AAC CRC and fragmented MP4 sample mappings. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: MP3 main-data diagnostics, additional tag bounds and AAC CRC. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
 - Playback or format-specific gaps with real fixtures and a useful UI.
@@ -525,4 +527,8 @@ Sources: [FFmpeg ADTS parser](https://ffmpeg.org/doxygen/trunk/adts__header_8c_s
 
 FFmpeg 7.1.6 silence: seven ADTS frames, M4A seven samples/one chunk, fragmented MP4 initial empty tables. Existing AVC fixtures exercise stts/ctts/stss and variable sizes. Synthetic co64/stz2 (4/8/16-bit), constant stsz, multiple stsc runs, large offsets, extended/EOF/UUID box bounds. Mutated headers/counts, truncation, external references, caps. No decoder required for structural findings.
 
-ADTS signature/extension routing; same 2 MiB/256-frame/750 ms prefix and leading ID3v2 bounds. No raw-data-block syntax or CRC validation. MP4 starts at leading ftyp; 256 box headers, 2 MiB metadata reads, 100,000 variable entries/table, 750 ms. Read only known container/table headers and relevant entries; skip media payload. stsd/dref entry bounds, stsz/stz2, stco/co64, stsc, stts/ctts and stss, cross-count checks. Nonempty chunks must fit wholly in a top-level mdat only when data references are proven local; external/ambiguous references, unsupported table versions and fragment samples remain unchecked. No global integrity guarantee or repair.
+ADTS signature/extension routing; same 2 MiB/256-frame/750 ms prefix and leading ID3v2 bounds. No raw-data-block syntax or CRC validation. MP4 starts at leading ftyp; 256 box headers, 2 MiB metadata reads, 100,000 variable entries/table, 750 ms. Read only known container/table headers and relevant entries; skip media payload. stsd/dref entry bounds, stsz/stz2, stco/co64, stsc, stts/ctts and stss, cross-count checks. Nonempty chunks must fit wholly in a top-level mdat only when data references are proven local; external/ambiguous references, unsupported table versions remain unchecked. Fragment samples were unchecked in this initial evaluation; see shipped follow-up above. No global integrity guarantee or repair.
+
+### Fragmented MP4 follow-up (2027-01-02)
+
+FFmpeg generated black video and AAC silence (two tracks, two fragments, 17 packets; ffprobe cross-check), moof-relative and omitted tfhd base offsets. Synthetic signed offsets, explicit 64-bit bases, chained runs, default/per-sample sizes, unknown references/defaults, malformed headers, entry caps. Fragment coverage distinct from classic tables; no payload, timing continuity, overlap or codec integrity verdict. [ISO BMFF MSE byte stream format](https://www.w3.org/TR/2024/NOTE-mse-byte-stream-format-isobmff-20240718/).

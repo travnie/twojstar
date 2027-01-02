@@ -81,7 +81,7 @@ try {
     const metadata = await inspectEmbeddedMetadata(blob(data), "media");
     const values = Object.fromEntries(metadata.fields);
     check(name.endsWith(".aac") ? values["ADTS frame scan"]?.includes("7 header-sized frames")
-      : name === "frag.mp4" ? values["MP4 sample table scan"]?.includes("fragment samples not checked")
+      : name === "frag.mp4" ? values["MP4 fragment scan"]?.includes("1 nonempty run ranges within mdat")
       : values["MP4 track 1 tables"]?.includes("nonempty chunk ranges within mdat"),
       "Hosted AAC/MP4 structural scan missing: " + JSON.stringify(values));
   }

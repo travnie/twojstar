@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { audioIntegrityFields } from "../public/audio-integrity.mjs";
 import { inspectMp4Integrity } from "../public/mp4-integrity.mjs";
-import { aacMp4Fixtures } from "./aac-mp4-fixture.mjs";
+import { aacMp4Fixtures, multiFragmentFixtures } from "./aac-mp4-fixture.mjs";
 import { videoFixtures } from "./video-fixture.mjs";
 
 const fixture = name => Buffer.from(aacMp4Fixtures.find(item => item.name === name).data, "base64");
@@ -25,8 +25,8 @@ test("FFmpeg ADTS AAC, M4A and video MP4 structures", async () => {
     assert.equal(result["MP4 track 1 warning"], undefined, name);
   }
   const frag = await inspect(fixture("frag.mp4"));
-  assert.match(frag["MP4 sample table scan"], /fragment samples not checked/);
-  assert.match(frag["MP4 track 1 tables"], /0 declared samples.*fragment samples not checked/);
+  assert.match(frag["MP4 fragment scan"], /1 nonempty run ranges within mdat.*0 unverified runs/);
+  assert.match(frag["MP4 track 1 tables"], /0 declared samples.*no chunk ranges/);
 });
 
 test("ADTS boundaries, configuration changes, CRC presence and capped coverage", async () => {
@@ -153,4 +153,100 @@ test("MP4 limits are not damage verdicts; large mdat payload is never read", asy
   const capped = await inspect(ftyp, moov);
   assert.match(capped["MP4 sample table scan"], /partial \(limit\)/);
   assert.equal(capped["MP4 track 1 warning"], undefined);
+});
+
+const flagged = (type, flags, ...parts) => box(type, u32(flags), ...parts);
+function fragmentInit({ external = false, trex = true, defaultSize = 3, secondTrack = true } = {}) {
+  const track = id => {
+    const sample = Buffer.alloc(8);
+    sample.writeUInt16BE(1, 6);
+    return box("trak", full("tkhd", u32(0, 0, id)), box("mdia", box("minf",
+      box("dinf", full("dref", u32(1), box("url ", u32(external ? 0 : 1)))),
+      box("stbl", full("stsd", u32(1), box("mp4a", sample)),
+        full("stts", u32(0)), full("stsc", u32(0)), full("stsz", u32(0, 0)), full("stco", u32(0))))));
+  };
+  const tracks = secondTrack ? [1, 2] : [1];
+  return box("moov", ...tracks.map(track), box("mvex",
+    ...tracks.flatMap(id => trex ? [full("trex", u32(id, 1, 1024, defaultSize, 0))] : [])));
+}
+
+function syntheticFragment({ init = fragmentInit(), build, payload = 32 } = {}) {
+  const head = Buffer.concat([ftyp, init]);
+  const moof = offset => box("moof", full("mfhd", u32(1)), ...build(offset, head.length));
+  const fragment = moof(moof(0).length + 8);
+  return Buffer.concat([head, fragment, box("mdat", Buffer.alloc(payload))]);
+}
+const traf = (header, ...runs) => box("traf", header, ...runs);
+const tfhd = (id, flags = 0, ...fields) => flagged("tfhd", flags, u32(id), ...fields);
+const trun = (count, flags = 0, ...fields) => flagged("trun", flags, u32(count), ...fields);
+
+test("fragment ranges: default sizes, per-sample sizes, chained runs and implicit traf bases", async () => {
+  const raw = syntheticFragment({ build: offset => [
+    traf(tfhd(1, 0x20000), trun(2, 1, u32(offset)), trun(2, 0x300, u32(10, 4, 10, 5))),
+    traf(tfhd(2, 16, u32(2)), trun(3)),
+  ], payload: 21 });
+  const result = await inspect(raw);
+  assert.match(result["MP4 fragment scan"], /3 of 3.*7 declared samples.*3 nonempty run ranges within mdat.*0 unverified/);
+  assert.equal(result["MP4 fragment warning"], undefined);
+  const bad = Buffer.from(raw);
+  bad.writeUInt32BE(50, bad.indexOf("trun", bad.indexOf("trun") + 4) + 16);
+  assert.match((await inspect(bad))["MP4 fragment warning"], /outside local mdat payloads/);
+});
+
+test("fragment ranges: explicit 64-bit base, signed offsets and exact mdat bounds", async () => {
+  const make = base => syntheticFragment({ build: (offset, start) => {
+    const value = Buffer.alloc(8);
+    value.writeBigUInt64BE(base ?? BigInt(start + offset + 8));
+    return [traf(tfhd(1, 1, value), trun(2, 1, u32(0xfffffff8)))];
+  }, payload: 6 });
+  const good = await inspect(make());
+  assert.match(good["MP4 fragment scan"], /1 nonempty run ranges within mdat.*0 unverified/);
+  assert.match((await inspect(make(2n ** 63n)))["MP4 fragment warning"], /9223372036854775800.*outside local mdat/);
+  assert.match((await inspect(make(0n)))["MP4 fragment warning"], /byte -8.*outside local mdat/);
+  const crossing = syntheticFragment({ build: offset => [traf(tfhd(1), trun(2, 1, u32(offset + 1)))], payload: 6 });
+  assert.match((await inspect(crossing))["MP4 fragment warning"], /outside local mdat/);
+});
+
+test("unknown fragment references, sizes and inherited bases are not damage verdicts", async () => {
+  for (const init of [fragmentInit({ external: true }), fragmentInit({ trex: false }), fragmentInit({ defaultSize: 0 })]) {
+    const raw = syntheticFragment({ init, build: offset => [traf(tfhd(1), trun(2, 1, u32(offset + 999)))] });
+    const result = await inspect(raw);
+    assert.match(result["MP4 fragment scan"], /0 nonempty run ranges.*1 unverified runs/);
+    assert.match(result["MP4 fragment limitations"], /data reference not proven local|unknown size or base/);
+    assert.equal(result["MP4 fragment warning"], undefined);
+  }
+  const mixed = syntheticFragment({ build: offset => [
+    traf(tfhd(99), trun(1, 1, u32(offset))),
+    traf(tfhd(2), trun(1)), // no proven inherited base
+    traf(tfhd(2, 0x20000), trun(1, 1, u32(offset))),
+  ] });
+  assert.match((await inspect(mixed))["MP4 fragment scan"], /1 nonempty run ranges.*2 unverified/);
+});
+
+test("fragment malformed flags, extents, duplicate headers, and scan limits", async () => {
+  const cases = [
+    [offset => traf(tfhd(1), trun(10, 0x201, u32(offset))), /declared run entries exceed box/],
+    [() => traf(tfhd(1, 1), trun(1)), /optional fields exceed box/],
+    [() => traf(tfhd(1), tfhd(1), trun(1)), /expected exactly one tfhd/],
+    [() => traf(tfhd(1, 0x10000), trun(1)), /duration-is-empty/],
+  ];
+  for (const [build, pattern] of cases) {
+    const result = await inspect(syntheticFragment({ build: offset => [build(offset)] }));
+    assert.match(result["MP4 fragment warning"], pattern);
+    assert.match(result["MP4 fragment scan"], /1 unverified runs/);
+  }
+  const unsupported = await inspect(syntheticFragment({ build: () => [traf(tfhd(1), trun(1, 0x100000))] }));
+  assert.match(unsupported["MP4 fragment limitations"], /unsupported trun/);
+  assert.equal(unsupported["MP4 fragment warning"], undefined);
+  const capped = await inspect(syntheticFragment({ build: () => [traf(tfhd(1), trun(100_001, 0x200, Buffer.alloc(100_001 * 4)))] }));
+  assert.match(capped["MP4 fragment scan"], /partial\/unchecked/);
+  assert.equal(capped["MP4 fragment warning"], undefined);
+});
+
+test("real FFmpeg two-track, two-fragment files agree with ffprobe packet counts", async () => {
+  for (const { name, data } of multiFragmentFixtures) {
+    const result = await inspect(data);
+    assert.match(result["MP4 fragment scan"], /2 movie fragments · 4 track fragments · 4 of 4.*17 declared samples.*4 nonempty run ranges within mdat.*0 unverified/, name);
+    assert.equal(result["MP4 fragment warning"], undefined, name);
+  }
 });
