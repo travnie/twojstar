@@ -404,7 +404,9 @@ function reservoirFrame(version, stereo) {
 test("MP3 main-data declarations: real CBR/VBR and all protected variants", async () => {
   for (const { name, data } of [...framedAudioFixtures.filter(f => f.name.endsWith(".mp3")), ...mp3CrcFixtures]) {
     const result = await inspect(Buffer.from(data, "base64"));
-    assert.match(result["MP3 main-data bounds"], /1 index, 0 CRC-failed frames skipped · 0 unavailable-prefix references · 0 inconsistent declarations$/, name);
+    const count = ({ "cbr.mp3": 9, "vbr.mp3": 9, "mpeg2.mp3": 10, "mpeg25.mp3": 7 })[name]
+      ?? (name.includes("44100") ? 6 : name.includes("22050") ? 7 : 5);
+    assert.equal(result["MP3 main-data bounds"], `${count - 1} of ${count} frames checked · 1 index, 0 CRC-failed frames skipped · 0 unavailable-prefix references · 0 inconsistent declarations`, name);
     assert.equal(result["MP3 main-data warning"], undefined, name);
     assert.equal(result["MP3 reservoir prefix note"], undefined, name);
   }
@@ -442,6 +444,24 @@ test("MP3 main-data checks last channel/granule of MPEG-1/2/2.5 mono and stereo"
       afterEmpty.back(first.slots + empty.slots - 8);
       assert.equal((await inspect(first.bytes, empty.bytes, afterEmpty.bytes))["MP3 main-data warning"], undefined);
     }
+  }
+});
+
+test("MP3 index signatures do not hide nonempty or later declarations", async () => {
+  for (const [type, start] of [["Xing", 21], ["Info", 21], ["VBRI", 36]]) {
+    const first = reservoirFrame(1, false);
+    const bad = reservoirFrame(1, false);
+    bad.granule(0, 4095);
+    bad.bytes.set(new TextEncoder().encode(type), start);
+    for (const frames of [[bad.bytes], [first.bytes, bad.bytes]]) {
+      const result = await inspect(...frames);
+      assert.match(result["MP3 main-data warning"], /declares 4095 bits/);
+      assert.match(result["MP3 main-data bounds"], new RegExp(`^${frames.length} of ${frames.length} frames checked · 0 index`));
+    }
+    const empty = reservoirFrame(1, false);
+    empty.bytes.set(new TextEncoder().encode(type), start);
+    const result = await inspect(first.bytes, empty.bytes);
+    assert.match(result["MP3 main-data bounds"], /^2 of 2 frames checked · 0 index/);
   }
 });
 

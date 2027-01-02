@@ -413,14 +413,17 @@ async function inspectMp3Frames(file, start, deadline) {
       }
     }
     const slots = header.size - 4 - header.sideInfo - (header.crcMarked ? 2 : 0);
-    if (index || !crcOk) {
-      // Do not infer bit ranges from an index frame or CRC-failed side info.
-      if (index) mainSkippedIndex++;
+    const declaration = crcOk ? mp3MainDataDeclaration(bytes, offset, header) : null;
+    // A signature alone does not establish a metadata-only frame.
+    const emptyFirstIndex = count === 1 && index && declaration
+      && declaration.back === 0 && declaration.declaredBits === 0;
+    if (emptyFirstIndex || !declaration) {
+      if (emptyFirstIndex) mainSkippedIndex++;
       else mainSkippedCrc++;
       previousMainEnd = null;
     } else {
       mainChecked++;
-      const { back, declaredBits } = mp3MainDataDeclaration(bytes, offset, header);
+      const { back, declaredBits } = declaration;
       const begin = (mainBytes - back) * 8;
       const end = begin + declaredBits;
       if (back > mainBytes && declaredBits) {
