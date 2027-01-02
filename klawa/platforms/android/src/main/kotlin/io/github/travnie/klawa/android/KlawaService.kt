@@ -163,6 +163,8 @@ class KlawaService : InputMethodService() {
 
         keysContainer = LinearLayout(context).also { container ->
             container.orientation = LinearLayout.VERTICAL
+            // Keys keep their order and brackets their shape on right-to-left locales.
+            container.layoutDirection = View.LAYOUT_DIRECTION_LTR
             addView(container, matchWidth())
         }
         addView(bottomRow())
@@ -433,9 +435,7 @@ class KlawaService : InputMethodService() {
         themePainter.paint(container, activePalette)
         applyKeyTypography(container)
 
-        pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
-        shiftButton?.isEnabled = characterPage == CharacterPage.LETTERS
-        shiftButton?.text = if (uppercase) "⇧ ON" else "⇧"
+        refreshPageButtons()
     }
 
     private fun keyRow(keys: String): LinearLayout = LinearLayout(this).apply {
@@ -447,6 +447,7 @@ class KlawaService : InputMethodService() {
 
     private fun bottomRow(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
 
         addView(keyButton("🌐") { switchToNextInputMethod(false) }, weighted(barHeight()))
 
@@ -454,7 +455,7 @@ class KlawaService : InputMethodService() {
             addView(button, weighted(barHeight()))
         }
 
-        shiftButton = keyButton("⇧") { toggleUppercase() }.also { button ->
+        shiftButton = keyButton("⇧") { toggleShift() }.also { button ->
             addView(button, weighted(barHeight()))
         }
 
@@ -561,16 +562,29 @@ class KlawaService : InputMethodService() {
     private fun toggleCharacterPage() {
         characterPage = when (characterPage) {
             CharacterPage.LETTERS -> CharacterPage.NUMBERS
-            CharacterPage.NUMBERS -> CharacterPage.LETTERS
+            CharacterPage.NUMBERS, CharacterPage.SYMBOLS -> CharacterPage.LETTERS
         }
-        if (characterPage == CharacterPage.NUMBERS) uppercase = false
+        if (characterPage != CharacterPage.LETTERS) uppercase = false
         rebuildCharacterRows()
     }
 
-    private fun toggleUppercase() {
-        if (characterPage != CharacterPage.LETTERS) return
-        uppercase = !uppercase
+    private fun toggleShift() {
+        when (characterPage) {
+            CharacterPage.LETTERS -> uppercase = !uppercase
+            CharacterPage.NUMBERS -> characterPage = CharacterPage.SYMBOLS
+            CharacterPage.SYMBOLS -> characterPage = CharacterPage.NUMBERS
+        }
         rebuildCharacterRows()
+    }
+
+    private fun refreshPageButtons() {
+        pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
+        shiftButton?.isEnabled = true
+        shiftButton?.text = when (characterPage) {
+            CharacterPage.LETTERS -> if (uppercase) "⇧ ON" else "⇧"
+            CharacterPage.NUMBERS -> "#+="
+            CharacterPage.SYMBOLS -> "123"
+        }
     }
 
     private fun append(text: String) {
@@ -961,9 +975,7 @@ class KlawaService : InputMethodService() {
         modeButton?.text = register.name.lowercase().replaceFirstChar { it.titlecase() }
         revertButton?.isEnabled =
             !sensitiveField && renderedSource == buffer.toString() && renderedText.isNotBlank()
-        pageButton?.text = if (characterPage == CharacterPage.LETTERS) "123" else "ABC"
-        shiftButton?.isEnabled = characterPage == CharacterPage.LETTERS
-        shiftButton?.text = if (uppercase) "⇧ ON" else "⇧"
+        refreshPageButtons()
         enterButton?.text = enterLabel(activeEditorInfo)
         refreshEngineView()
 
