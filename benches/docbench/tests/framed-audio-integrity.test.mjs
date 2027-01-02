@@ -255,6 +255,7 @@ test("MP3 trailers: footer-only APEv1/v2, header/footer APEv2, Lyrics3v1/v2, app
     ["APEv2", apeTag({ header: false })], ["APEv2", apeTag()],
     ["Lyrics3v1", lyrics3v1Tag()], ["Lyrics3v2", lyrics3v2Tag()],
     ["ID3v2.4 (footer)", footerId3Tag()],
+    ["ID3v2.4 (footer)", footerId3Tag({ payload: Buffer.from([84,73,84,50,0,0,0,2,0,0,3,65]) })],
   ]) {
     const fields = await inspect(good, tag, id3v1Tag());
     assert.match(fields["MP3 frame scan"], /9 header-sized frames.*end reached/);
@@ -274,7 +275,10 @@ test("MP3 rejects malformed trailer sizes, header/footer pairs, counts and item 
   const good = fixture("cbr.mp3");
   const cases = [
     [apeTag(), tag => tag.writeUInt32LE(0xffffffff, tag.length - 20), /invalid declared size or item count/],
+    [apeTag(), tag => tag.writeUInt32LE(999, tag.length - 16), /invalid declared size or item count/],
     [apeTag(), tag => tag.writeUInt32LE(0x40000000, tag.length - 12), /invalid footer flags/],
+    [apeTag({ header: false }), tag => tag.writeUInt32LE(0x20000000, tag.length - 12), /invalid footer flags/],
+    [apeTag({ header: false }), tag => tag[9] = 0, /invalid or unterminated item key/],
     [apeTag(), tag => tag.writeUInt32LE(2, 16), /header\/footer mismatch/],
     [apeTag(), tag => tag.writeUInt32LE(999, 32), /item value exceeds tag/],
     [apeTag({ header: false }), tag => tag.fill(65, 8, 14), /invalid or unterminated item key/],
@@ -323,4 +327,49 @@ test("MP3 gap candidate requires three matching frames and never resumes integri
   const frame = good.subarray(271, 479);
   assert.equal((await inspect(frame, gap, frame, frame))["MP3 gap candidate"], undefined);
   assert.equal((await inspect(frame, Buffer.alloc(65536), frame, frame, frame))["MP3 gap candidate"], undefined);
+});
+
+test("MP3 trailers: distinguish payload nonconformance from bounds and accept the APE read-only flag", async () => {
+  const good = fixture("cbr.mp3");
+  const lyrics = lyrics3v1Tag();
+  lyrics[11] = 255;
+  const ape = apeTag({ header: false });
+  ape.writeUInt32LE(1, ape.length - 12);
+  const fields = await inspect(good, lyrics, ape, id3v1Tag());
+  assert.match(fields["MP3 trailing tags"], /Lyrics3v1.*APEv2.*frame boundary matched/);
+  assert.match(fields["MP3 tail notes"], /prohibited 0xFF lyric bytes; extent retained/);
+  assert.equal(fields["MP3 tail warning"], undefined);
+  assert.equal(fields["MP3 index comparison"], "Declared counts match observed frame chain");
+});
+
+test("MP3 incomplete tail scan cannot certify an otherwise aligned suffix", async () => {
+  const good = fixture("cbr.mp3");
+  const tags = Array.from({ length: 16 }, () => footerId3Tag());
+  const fields = await inspect(good, ...tags);
+  assert.equal(fields["MP3 tail scan"], "Partial (limit)");
+  assert.match(fields["MP3 trailing tags"], /frame boundary unverified/);
+  assert.equal(fields["MP3 index comparison"], undefined);
+});
+
+test("MP3 gap candidates include CRC-damaged header-sized frames without resuming scan", async () => {
+  const frame = crcFixture("crc-44100-2ch.mp3").subarray(417, 834);
+  const bad = frame.slice();
+  bad[6] ^= 1;
+  const fields = await inspect(frame, Buffer.from([0, 19, 66, 0]), frame, bad, frame);
+  assert.match(fields["MP3 gap candidate"], /4 unparsed bytes.*1 candidate protected-region CRC mismatch/);
+  assert.match(fields["MP3 frame scan"], /1 header-sized frames.*stopped/);
+});
+
+test("MP3 footer scanning batches small item headers outside the prefix", async () => {
+  const good = fixture("cbr.mp3");
+  const data = new Blob([good, Buffer.alloc(2 * 1024 * 1024), apeTag({ count: 256 })]);
+  let reads = 0;
+  const file = {
+    size: data.size,
+    slice(...args) { reads++; return data.slice(...args); },
+  };
+  const { inspectFramedAudioIntegrity } = await import("../public/framed-audio-integrity.mjs");
+  const fields = Object.fromEntries(await inspectFramedAudioIntegrity(file, performance.now() + 750));
+  assert.match(fields["MP3 trailing tags"], /APEv2.*frame boundary unverified/);
+  assert.ok(reads < 16, `expected batched reads, got ${reads}`);
 });
