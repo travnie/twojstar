@@ -113,6 +113,30 @@ function mp3ProtectedCrcMatches(bytes, offset, header) {
   return crc === (bytes[offset + 4] * 256 + bytes[offset + 5]);
 }
 
+// RFC 3119 §2: main_data_begin references the concatenated main-data slots,
+// excluding frame headers, CRCs and side information. Inspect declarations only.
+function mp3MainDataDeclaration(bytes, offset, header) {
+  const fullRate = header.version === 3;
+  const mono = header.sideInfo === (fullRate ? 17 : 9);
+  const channels = mono ? 1 : 2;
+  const side = offset + 4 + (header.crcMarked ? 2 : 0);
+  const bits = (at, width) => {
+    let value = 0;
+    for (let i = at; i < at + width; i++) {
+      value = (value << 1) | ((bytes[side + (i >> 3)] >> (7 - (i & 7))) & 1);
+    }
+    return value;
+  };
+  const back = bits(0, fullRate ? 9 : 8);
+  const firstGranule = fullRate ? 9 + (mono ? 5 : 3) + channels * 4 : 8 + channels;
+  const stride = fullRate ? 59 : 63;
+  let declaredBits = 0;
+  for (let i = 0; i < channels * (fullRate ? 2 : 1); i++) {
+    declaredBits += bits(firstGranule + i * stride, 12);
+  }
+  return { back, declaredBits };
+}
+
 function mp3Index(bytes, offset, header) {
   // LAME writes Xing/Info at the same offset even with CRC protection.
   // VBRI instead has a fixed offset of 36 bytes from the MPEG header.
@@ -319,6 +343,15 @@ async function inspectMp3Frames(file, start, deadline) {
   let indexCount = 0;
   let firstIndex = null;
   let firstHeader = null;
+  let mainBytes = 0;
+  let mainChecked = 0;
+  let mainSkippedIndex = 0;
+  let mainSkippedCrc = 0;
+  let previousMainEnd = null;
+  let prefixRefs = 0;
+  let firstPrefix = null;
+  let mainErrors = 0;
+  let firstMainError = null;
   let warning = "";
   let limited = false;
   // Reserve most remaining time for the forward frame scan.
@@ -371,13 +404,43 @@ async function inspectMp3Frames(file, start, deadline) {
       if (count === 0) firstIndex = index;
     }
     count++;
+    const crcOk = !header.crcMarked || mp3ProtectedCrcMatches(bytes, offset, header);
     if (header.crcMarked) {
       marked++;
-      if (!mp3ProtectedCrcMatches(bytes, offset, header)) {
+      if (!crcOk) {
         crcErrors++;
         if (firstCrcError < 0) firstCrcError = start + offset;
       }
     }
+    const slots = header.size - 4 - header.sideInfo - (header.crcMarked ? 2 : 0);
+    if (index || !crcOk) {
+      // Do not infer bit ranges from an index frame or CRC-failed side info.
+      if (index) mainSkippedIndex++;
+      else mainSkippedCrc++;
+      previousMainEnd = null;
+    } else {
+      mainChecked++;
+      const { back, declaredBits } = mp3MainDataDeclaration(bytes, offset, header);
+      const begin = (mainBytes - back) * 8;
+      const end = begin + declaredBits;
+      if (back > mainBytes && declaredBits) {
+        prefixRefs++;
+        firstPrefix ??= `frame at byte ${start + offset} references ${back - mainBytes} byte(s) before scanned main-data slots`;
+      }
+      let problem = "";
+      if (end > (mainBytes + slots) * 8) {
+        problem = `frame at byte ${start + offset} declares ${declaredBits} bits, ${(back + slots) * 8} available through frame end`;
+      } else if (declaredBits && previousMainEnd !== null && begin < previousMainEnd) {
+        problem = `frame at byte ${start + offset} overlaps preceding declared main data by ${previousMainEnd - begin} bit(s)`;
+      }
+      if (problem) {
+        mainErrors++;
+        firstMainError ??= problem;
+      }
+      // A malformed/empty declaration cannot establish a subsequent overlap.
+      previousMainEnd = problem || !declaredBits ? null : end;
+    }
+    mainBytes += slots;
     offset += header.size;
   }
   const complete = !warning && !limited && (offset === length || Boolean(tail));
@@ -386,9 +449,12 @@ async function inspectMp3Frames(file, start, deadline) {
     ["MP3 protected-region CRC", marked
       ? `${crcErrors} CRC mismatch${crcErrors === 1 ? "" : "es"} in ${marked} checked protected frames of ${count} scanned${crcErrors ? ` · first frame at byte ${firstCrcError}` : ""}`
       : "No CRC-protected frames in scanned region"],
-    ["MP3 payload check", "Main audio data not checked by protected-region CRC; not decoded here"],
+    ["MP3 main-data bounds", `${mainChecked} of ${count} frames checked · ${mainSkippedIndex} index, ${mainSkippedCrc} CRC-failed frames skipped · ${prefixRefs} unavailable-prefix references · ${mainErrors} inconsistent declarations`],
+    ["MP3 payload check", "Main audio data not checked by protected-region CRC; declarations only, scalefactors/Huffman data not decoded here"],
   ];
   if (warning) result.push(["MP3 boundary warning", warning]);
+  if (firstPrefix) result.push(["MP3 reservoir prefix note", `${prefixRefs} frame(s); first ${firstPrefix}; may be a clipped stream`]);
+  if (firstMainError) result.push(["MP3 main-data warning", `${mainErrors} frame(s); first ${firstMainError}`]);
   if (trailing.tags.length) {
     const details = trailing.tags.map(tag => `${tag.name} at byte ${tag.start} (${tag.end - tag.start} bytes)`).join("; ");
     result.push(["MP3 trailing tags", `${details} · ${tail ? "frame boundary matched" : "candidate bounds; frame boundary unverified"}; values not checked`]);

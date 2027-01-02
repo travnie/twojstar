@@ -373,3 +373,75 @@ test("MP3 footer scanning batches small item headers outside the prefix", async 
   assert.match(fields["MP3 trailing tags"], /APEv2.*frame boundary unverified/);
   assert.ok(reads < 16, `expected batched reads, got ${reads}`);
 });
+
+function writeSideBits(bytes, start, width, value) {
+  for (let i = 0; i < width; i++) {
+    const bit = start + i;
+    const index = 4 + (bit >> 3);
+    const mask = 1 << (7 - (bit & 7));
+    bytes[index] = (bytes[index] & ~mask) | ((value >> (width - 1 - i)) & 1 ? mask : 0);
+  }
+}
+
+// Independent synthetic side-info layouts; no claim that these decode.
+function reservoirFrame(version, stereo) {
+  const full = version === 1;
+  const rate = full ? 44100 : version === 2 ? 22050 : 11025;
+  const kbps = full ? 64 : version === 2 ? 32 : 16;
+  const size = Math.floor((full ? 144000 : 72000) * kbps / rate);
+  const bytes = new Uint8Array(size);
+  bytes.set([255, full ? 0xfb : version === 2 ? 0xf3 : 0xe3, full ? 0x50 : version === 2 ? 0x40 : 0x20, stereo ? 0 : 0xc0]);
+  const channels = stereo ? 2 : 1;
+  const side = full ? (stereo ? 32 : 17) : (stereo ? 17 : 9);
+  return {
+    bytes, slots: size - 4 - side,
+    back: value => writeSideBits(bytes, 0, full ? 9 : 8, value),
+    granule: (i, value) => writeSideBits(bytes, (full ? (stereo ? 20 : 18) : 8 + channels) + i * (full ? 59 : 63), 12, value),
+    entries: channels * (full ? 2 : 1),
+  };
+}
+
+test("MP3 main-data declarations: real CBR/VBR and all protected variants", async () => {
+  for (const { name, data } of [...framedAudioFixtures.filter(f => f.name.endsWith(".mp3")), ...mp3CrcFixtures]) {
+    const result = await inspect(Buffer.from(data, "base64"));
+    assert.match(result["MP3 main-data bounds"], /1 index, 0 CRC-failed frames skipped · 0 unavailable-prefix references · 0 inconsistent declarations$/, name);
+    assert.equal(result["MP3 main-data warning"], undefined, name);
+    assert.equal(result["MP3 reservoir prefix note"], undefined, name);
+  }
+});
+
+test("MP3 main-data checks last channel/granule of MPEG-1/2/2.5 mono and stereo", async () => {
+  for (const version of [1, 2, 2.5]) {
+    for (const stereo of [false, true]) {
+      const bad = reservoirFrame(version, stereo);
+      bad.granule(bad.entries - 1, 4095);
+      const result = await inspect(bad.bytes);
+      assert.match(result["MP3 main-data warning"], /frame at byte 0 declares 4095 bits/);
+      assert.match(result["MP3 main-data bounds"], /1 inconsistent declarations/);
+      assert.equal(result["MP3 boundary warning"], undefined);
+      const clipped = reservoirFrame(version, stereo);
+      clipped.back(7); clipped.granule(0, 32);
+      const missing = await inspect(clipped.bytes);
+      assert.match(missing["MP3 reservoir prefix note"], /references 7 byte\(s\) before scanned main-data slots/);
+      assert.equal(missing["MP3 main-data warning"], undefined);
+      const first = reservoirFrame(version, stereo);
+      const second = reservoirFrame(version, stereo);
+      first.granule(0, 64); second.back(first.slots); second.granule(0, 16);
+      const overlap = await inspect(first.bytes, second.bytes);
+      assert.match(overlap["MP3 main-data warning"], /overlaps preceding declared main data by 64 bit/);
+      const adjacent = reservoirFrame(version, stereo);
+      adjacent.back(first.slots - 8); adjacent.granule(0, 16);
+      assert.equal((await inspect(first.bytes, adjacent.bytes))["MP3 main-data warning"], undefined);
+    }
+  }
+});
+
+test("MP3 bad protected side info is excluded from declared main-data checks", async () => {
+  const mp3 = crcFixture("crc-44100-2ch.mp3");
+  const bad = mp3.slice();
+  bad[417 + 6] ^= 0xff;
+  const result = await inspect(bad);
+  assert.match(result["MP3 main-data bounds"], /4 of 6 frames checked · 1 index, 1 CRC-failed frames skipped/);
+  assert.match(result["MP3 protected-region CRC"], /1 CRC mismatch/);
+  assert.equal(result["MP3 main-data warning"], undefined);
+});

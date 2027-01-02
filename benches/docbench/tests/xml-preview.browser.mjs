@@ -639,6 +639,8 @@ frame.addEventListener("load", async () => {
       if (name.endsWith(".mp3")) {
         if (values["MP3 index comparison"] !== "Declared counts match observed frame chain")
             throw Error(name + " MP3 scan mismatch: " + JSON.stringify(values));
+        if (!values["MP3 main-data bounds"]?.includes("0 unavailable-prefix references · 0 inconsistent declarations"))
+          throw Error(name + " MP3 declaration bounds mismatch: " + JSON.stringify(values));
         if (name.startsWith("crc-") && !values["MP3 protected-region CRC"]?.startsWith("0 CRC mismatches in 6 checked protected frames"))
           throw Error(name + " protected CRC mismatch: " + JSON.stringify(values));
         if (name === "tagged.mp3" && !values["MP3 trailing tags"]?.includes("frame boundary matched"))

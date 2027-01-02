@@ -287,12 +287,14 @@ Do not mandate repeated runs, hardware rankings or benchmarks before an experime
 
 25. **MP3 tail and gap diagnostics.** APEv1/v2 item extents, Lyrics3v1/v2 boundaries, appended ID3v2.4 footer/header and ID3v1. Reconcile candidate tail only at an observed MPEG frame boundary; report malformed candidates and partial limits. Bounded lookahead for three compatible frames after an unexpected gap; do not resume scan or compare index counts.
 
+26. **MP3 main-data declaration bounds.** MPEG-1/2/2.5 mono/stereo side-info back-reference and summed granule/channel bit lengths. Detect unavailable prefix, declarations beyond frame slots or overlapping adjacent nonempty ranges; skip index and CRC-failed side info. No Huffman/scalefactor validation.
+
 Performance work covers lazy document parsers and repairs, PDF runtime reuse and faster file-list updates. See the [README](README.md) for shipped limits.
 
 ### Proposed order
 
 - Compare codec-specific decoded checks; distinguish genuine gaps from priming/padding, edits and intentional silence.
-- Extend structural checks: MP3 main-data diagnostics, other/embedded tag bounds and AAC CRC. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
+- Extend structural checks: Other/embedded tag bounds, AAC CRC and deeper codec checks as warranted. Distinguish unparsed bytes from known tags/padding; report offsets and exact scan coverage.
 - Repair/salvage, explicit export: rebuild only unambiguous malformed headers or indexes; remux validated packets without transcoding where possible; preserve known metadata, report skipped bytes and gaps, verify output with the same checks. Never repair by merely rewriting CRCs. Unknown/damaged samples cannot be recovered exactly without a backup or PAR2 parity.
 - Optional signal cleanup (preview/A-B): DC removal, gain, trimmed silence, declick/declipping/noise reduction where evidence warrants. Export a copy; label processing/lossy re-encoding and avoid claims of restoring originals.
 - Playback or format-specific gaps with real fixtures and a useful UI.
@@ -538,3 +540,7 @@ FFmpeg generated black video and AAC silence (two tracks, two fragments, 17 pack
 ### MP3 tail and gap follow-up (2027-01-02)
 
 [APEv2 layout/flags](https://mutagen-specs.readthedocs.io/en/latest/apev2/apev2.html), [Lyrics3](https://id3.org/Lyrics3), [Lyrics3v2](https://id3.org/Lyrics3v2), [ID3v2.4 structure](https://id3.org/id3v2.4.0-structure). Existing FFmpeg CBR fixture plus synthetic tag chains, invalid extents/flags/matches, fields exceeding tag, false signatures inside frames, frame/item caps and inserted gaps. Footer-first bounded reads reuse the audio prefix and 16 KiB item windows, max 1 MiB extra reads and one third of remaining time; malformed/limited candidate chains never certify index counts. ID3 footer size excludes both 10-byte blocks; APE read-only bit is legal. Lyrics3v1 byte nonconformance and candidate frame CRC errors reported separately from extents; do not shorten the audio scan on a candidate unless the frame chain reaches its boundary. No embedded tag skipping, full payload validation, resync or repair.
+
+### MP3 main-data declaration follow-up (2027-01-02)
+
+[RFC 3119 §2](https://www.rfc-editor.org/rfc/rfc3119#section-2), [FFmpeg Layer III side-info parser](https://www.ffmpeg.org/doxygen/4.1/mpegaudiodec__template_8c_source.html). Concatenate physical main-data slots excluding headers/CRC/side info; resolve byte back-reference, sum declared scalefactor/Huffman bit lengths across granules/channels. Distinguish missing prefix from impossible range and adjacent overlap. Keep CRC-failed/index side info out of checks; no decoded-content or full stream guarantee. Existing real FFmpeg/LAME fixtures, synthetic last granule/channel mutations (all six MPEG layouts), clipped prefix, overlap/adjacency and CRC-failed side-info regression.

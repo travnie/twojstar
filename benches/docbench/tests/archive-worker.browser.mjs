@@ -81,6 +81,8 @@ try {
   const mp3Tags = Object.fromEntries((await inspectEmbeddedMetadata(blob("${mp3TaggedFixture.data}"), "media")).fields);
   check(mp3Tags["MP3 trailing tags"]?.includes("APEv2") && mp3Tags["MP3 trailing tags"]?.includes("frame boundary matched"),
     "Hosted MP3 trailing tag bounds missing: " + JSON.stringify(mp3Tags));
+  check(mp3Tags["MP3 main-data bounds"]?.includes("0 unavailable-prefix references · 0 inconsistent declarations"),
+    "Hosted MP3 declaration bounds missing: " + JSON.stringify(mp3Tags));
   for (const { name, data } of ${JSON.stringify(aacMp4Fixtures)}) {
     const metadata = await inspectEmbeddedMetadata(blob(data), "media");
     const values = Object.fromEntries(metadata.fields);
